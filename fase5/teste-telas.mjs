@@ -1,0 +1,70 @@
+import {createRequire} from 'node:module'
+import {strict as assert} from 'node:assert'
+import {banco} from './banco.mjs'
+import {servir} from './servidor.mjs'
+const {chromium}=createRequire(import.meta.url)('playwright')
+const db=banco(true)
+let app,browser
+try{
+  await db.iniciar()
+  app=await servir(db,0)
+  browser=await chromium.launch({executablePath:'/usr/bin/chromium'})
+  for(const width of [390,1366]){
+    const p=await browser.newPage({viewport:{width,height:844},timezoneId:'America/Sao_Paulo',hasTouch:width===390})
+    const erros=[]
+    p.on('pageerror',e=>erros.push(e.message))
+    p.on('console',m=>{if(m.type()==='error')erros.push(m.text())})
+    p.setDefaultTimeout(5000)
+    const botao=name=>p.getByRole('button',{name,exact:true}).first().click()
+    const esperar=async aberta=>p.locator('.shopStatus[data-open="'+aberta+'"]').first().waitFor()
+    await p.goto(app.origem)
+    await esperar(true)
+    await botao('Ajustes')
+    await botao('Fechar loja')
+    await esperar(false)
+    await p.locator('.profile select').selectOption('Cliente')
+    await esperar(false)
+    await p.locator('.profile select').selectOption('Dono')
+    await p.locator('header nav button').nth(3).click()
+    const meta=10000+width+0.5
+    await p.locator('.report summary').filter({hasText:'Meta mensal'}).click()
+    await botao('Simular outra meta')
+    await p.locator('input[name=target]').fill(String(meta).replace('.',','))
+    await botao('Salvar meta')
+    await p.locator('dialog').waitFor({state:'hidden'})
+    assert.equal((await db.consultar()).goal,meta)
+    await botao('Registrar despesa')
+    const item="Óleo d'argan "+width
+    await p.locator('[name=item]').fill(item)
+    await p.locator('[name=category]').selectOption('Produtos')
+    await p.locator('[name=amount]').fill('38,50')
+    await p.locator('dialog .primary').click()
+    await p.locator('dialog').waitFor({state:'hidden'})
+    await p.reload()
+    await esperar(false)
+    await p.locator('header nav button').nth(3).click()
+    await p.locator('.report summary').filter({hasText:'Meta mensal'}).click()
+    await botao('Simular outra meta')
+    assert.equal(Number(await p.locator('input[name=target]').inputValue()),meta)
+    await p.keyboard.press('Escape')
+    await p.locator('#metHistory summary').click()
+    await p.locator('#metHistory .between').filter({hasText:item}).waitFor()
+    const estado=await db.consultar()
+    assert.equal(estado.open,false)
+    const lancamentos=estado.expenses.filter(e=>e.item===item)
+    assert.equal(lancamentos.length,1)
+    assert.equal(lancamentos[0].amount,38.50)
+    assert.equal(lancamentos[0].category,'Produtos')
+    await botao('Ajustes')
+    await botao('Abrir loja')
+    await esperar(true)
+    assert.equal((await db.consultar()).open,true)
+    assert.deepEqual(erros,[])
+    await p.close()
+    console.log(width+' px • Estado para cliente e dono, lançamento, meta mensal, recarga, histórico e reabertura conferidos.')
+  }
+}finally{
+  await browser?.close()
+  await app?.fechar()
+  await db.encerrar()
+}

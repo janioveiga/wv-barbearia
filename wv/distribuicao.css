@@ -1,0 +1,30 @@
+.metRoot{--metGreen:#41cb88;--metRed:#fa7373;--metBlue:#689ff4;--metGray:#999}
+[data-theme=light] .metRoot{--metGreen:#168051;--metRed:#c83940;--metBlue:#2564bf;--metGray:#888}
+.metRoot .metGood{color:var(--metGreen)}
+.metRoot .metBad{color:var(--metRed)}
+.metRoot .metGrid .metBalance>h2,.metRoot .metGrid .metRevenue>h2{font-size:clamp(34px,4vw,52px);margin:6px 0}
+.metRoot .metPizza{display:grid;grid-template-columns:min(37%,176px) 1fr;gap:clamp(16px,2vw,34px);align-items:center;margin:20px 0;container-type:inline-size}
+.metPizza svg{display:block;width:100%}
+.metPizza ul{list-style:none;padding:0;margin:0}
+.metPizza li{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:3px 6px;padding:10px 0;font-size:14px}
+.metPizza li+li{border-top:1px solid var(--line)}
+.metPizza li strong{font-size:20px;grid-column:1/-1}
+.metPizza li small{color:var(--soft);font-size:14px}
+.metDot{display:inline-block;vertical-align:1px;border-radius:50%;width:10px;height:10px;margin-right:8px}
+.metRoot .metVisitors .metTrack{background:var(--metGray);height:12px}
+.metGrid .metTotal{border-top:1px solid var(--line);margin-top:12px;padding-top:14px!important}
+.metGrid .metCosts h2{margin:0}
+.metCosts button{margin-top:14px}
+.metCosts details .between{padding:6px 0}
+.metRoot .metTrend{font-size:13px}
+.metRoot .metLedger p{margin-top:12px}
+@container(max-width:370px){.metPizza li{font-size:13px}.metPizza li strong{font-size:18px}.metPizza li small{font-size:12px}}
+.metVisit .between,.metVisitors .between{padding:6px 0}
+.metGrid .metCosts>.between:first-child{padding-top:0}
+.metGrid .metPeople>h2{margin-bottom:16px}
+.metRoot .metRevenue .metTotal+p{margin:8px 0 0}
+.metGrid>.metVisit{padding-top:14px}
+.metVisitors .metTrack{margin-top:12px}
+.serviceTotals th+th{padding-left:8px}
+.serviceTotals tfoot{font-weight:700}
+@media(max-width:370px){.metRoot .serviceTotals{font-size:12px}}

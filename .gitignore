@@ -1,0 +1,12 @@
+.wv-tooling/
+.agents/
+.orbit-os/
+downloads/
+node_modules/
+*.zip
+*.env
+.env*
+*.dump
+*.gpg
+**/__pycache__/
+fase4/supabase/.temp/

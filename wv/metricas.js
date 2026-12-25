@@ -1,0 +1,205 @@
+let metPeriod = 'Mês'
+let metDay = 0
+const metCategories = ['Aluguel','Água e energia','Internet','Produtos','Equipamentos','Manutenção','Impostos','Outras despesas']
+const metExpenses = [{item:'Creme de barbear',category:'Produtos',amount:85,day:0},{item:'Aluguel da loja',category:'Aluguel',amount:940,day:1-dateAt(0).getDate()}]
+function metDateValue(day) {
+  const date=dateAt(day)
+  return [date.getFullYear(),pad(date.getMonth()+1),pad(date.getDate())].join('-')
+}
+function metDateLabel(day) {
+  return dateAt(day).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})
+}
+function metChooseDay(input) {
+  if(!input.value){metPeriod='Hoje';render();return}
+  if(!input.validity.valid) return
+  const day=metFromDate(input.value)
+  if(day< -65||day>0||!Number.isInteger(day))return
+  metDay=day
+  metPeriod='Dia'
+  render()
+  document.getElementById('metDate')?.focus({preventScroll:true})
+}
+function metFromDate(date) {
+  return (Date.parse(date)-Date.parse(metDateValue(0)))/86400000
+}
+function metForecastReport() {
+  const past=bookings.filter(b=>b.day>=-30&&b.day<0&&['Concluído','Faltou','Cancelado'].includes(b.status))
+  const completed=past.filter(b=>b.status==='Concluído').length
+  const attendance=past.length?completed/past.length:null
+  const days=Array.from({length:7},(_,i)=>{
+    const visits=bookings.filter(b=>b.day===i+1&&active(b))
+    const scheduled=visits.reduce((a,b)=>a+Math.round(b.price*100),0)
+    return {date:metDateLabel(i+1),scheduled,estimate:attendance===null?null:Math.round(scheduled*attendance)}
+  })
+  const total=days.reduce((a,b)=>a+b.estimate,0)
+  return `<details class="report" id="metForecast"><summary>Previsão para os próximos 7 dias</summary>
+  <p>${attendance===null?'Ainda não há histórico suficiente para estimar o faturamento.':'Faturamento estimado de <strong>'+money(total/100)+'</strong> com as reservas de amanhã até '+days[6].date+'.'}</p>
+  <table class="metTable"><thead><tr><th>Dia</th><th>Agendado</th><th>Estimativa</th></tr></thead>
+  <tbody>${days.map(d=>`<tr><th scope="row">${d.date}</th><td>${money(d.scheduled/100)}</td><td>${d.estimate===null?'—':money(d.estimate/100)}</td></tr>`).join('')}</tbody></table>
+  <p class="muted">${attendance===null?'Mostramos apenas os valores já agendados.':'Nos últimos 30 dias, '+completed+' de '+past.length+' reservas terminaram em atendimento ('+metRatio(completed,past.length)+'). Aplicamos essa proporção ao valor agendado de cada dia. Faltas e cancelamentos reduzem a previsão.'}</p></details>`
+}
+function metExpenseHistory(expenses) {
+  if(!expenses.length)return ''
+  return `<details id="metHistory"><summary>Histórico de despesas (${expenses.length})</summary>
+    ${[...expenses].sort((a,b)=>b.day-a.day).map(e=>`<div class="between"><span>${esc(e.item)}<br><small>${metDateLabel(e.day)} · ${esc(e.category)}</small></span><b>${money(e.amount)}</b></div>`).join('')}</details>`
+}
+function metMoney(raw) {
+  const value = String(raw).trim().replace(',', '.')
+  return /^\d{1,7}(\.\d{1,2})?$/.test(value) ? Math.round(Number(value)*100)/100 : 0
+}
+function metExpense() {
+  if(role !== 'Dono') return
+  modal('Registrar despesa', `<form onsubmit="event.preventDefault();metAdd(this);return false">
+  <label>Descrição<input name="item" required maxlength="55" placeholder="Material de limpeza"></label>
+  <label>Categoria<select name="category" required>${metCategories.map(c=>`<option ${c==='Outras despesas'?'selected':''}>${esc(c)}</option>`).join('')}</select></label>
+  <label>Valor em reais<input name="amount" inputmode="decimal" placeholder="0,00" required></label>
+  <label>Data de pagamento<input name="when" type="date" value="${metDateValue(metPeriod==='Dia'?metDay:0)}" min="${metDateValue(-65)}" max="${metDateValue(0)}" required></label>
+  <button class="primary" style="margin-top:16px">Registrar despesa</button></form>`)
+}
+async function metAdd(form) {
+  if(role !== 'Dono') return
+  const amount=metMoney(form.elements.amount.value), item=form.elements.namedItem("item").value.trim(), day=metFromDate(form.elements.when.value)
+  const category=form.elements.category.value
+  if(!amount || !item || !metCategories.includes(category) || !Number.isInteger(day) || day>0 || day< -65) return toast('Confira descrição, data e valor.')
+  if(wvLocal){
+    if(localBusy)return
+    const payload={item,category,amount,date:metDateValue(day)}
+    const fingerprint=JSON.stringify(payload)
+    if(form.dataset.draft!==fingerprint){
+      form.dataset.draft=fingerprint
+      form.dataset.expenseId=crypto.randomUUID()
+    }
+    const button=form.querySelector('button')
+    button.disabled=true
+    const ok=await localRequest('POST','despesas',{...payload,id:form.dataset.expenseId})
+    button.disabled=false
+    if(!ok)return
+    if(!form.isConnected){render();return}
+  }else metExpenses.unshift({item,amount,day,category})
+  closeModal();render();toast('Despesa registrada em '+metDateLabel(day)+'.')
+}
+function metRatio(a,b) {return b?Math.round(a/b*100)+'%':'—'}
+function metBar(fill,color='var(--ink)') {
+  return `<div class="metTrack"><div style="background:${color};width:${Math.max(0,Math.min(100,fill))}%"></div></div>`
+}
+function metGoal(income,ticket) {
+  if(role!=='Dono') return
+  modal('Simular meta mensal',`<form onsubmit="event.preventDefault();metSave(this.elements.target.value);return false">
+    <label>Meta em reais<input name="target" inputmode="decimal" required value="${settings.goal}" oninput="metPreview(this.value,${income},${ticket})"></label>
+    <p>Faturado no mês · ${money(income)}</p><p id="metPreview" aria-live="polite"></p>
+    <button class="primary">Salvar meta</button></form>`)
+  metPreview(settings.goal,income,ticket)
+}
+function metPreview(val,income,ticket) {
+  const target=metMoney(val), left=target-income
+  const now=dateAt(0),last=new Date(now.getFullYear(),now.getMonth()+1,0).getDate()
+  const days=last-now.getDate()+1
+  const estimate=Array.from({length:days},(_,i)=>Math.floor(availableMinutes(i,i?settings.start:Math.max(settings.start,NOW),settings.end)/(40+settings.prep))).reduce((a,b)=>a+b,0)
+  const info=document.getElementById('metPreview')
+  info.textContent=!target?'Informe uma meta positiva.':left<=0?'Meta atingida.':'Faltam '+money(left)+(ticket?' · Cerca de '+Math.ceil(left/ticket)+' atendimentos com ticket de '+money(ticket):'')
+  if(target&&left>0)info.textContent+=' · '+days+' dias corridos contando hoje · '+money(left/days)+' por dia. Projeção pelo ritmo atual de '+money(income/now.getDate()*last)+'. Capacidade teórica restante de '+estimate+' cortes de 40 minutos, incluindo os já agendados e considerando o turno diário.'+(ticket&&estimate*ticket<left?' A meta ultrapassa essa estimativa.':'')
+}
+async function metSave(val) {
+  if(role!=='Dono') return
+  const goal=metMoney(val)
+  if(!goal) return toast('Confira o valor da meta.')
+  if(wvLocal){
+    const form=$('sheet').querySelector('form')
+    if(!await localRequest('PUT','meta',{goal}))return
+    if(!form?.isConnected){render();return}
+  }else settings.goal=goal
+  closeModal();render();toast('Meta atualizada.')
+}
+function metricas() {
+  const owner=role==='Dono', today=dateAt(0), monthStart=1-today.getDate()
+  const end=metPeriod==='Dia'?metDay:0
+  const start=metPeriod==='Dia'?metDay:metPeriod==='Hoje'?0:metPeriod==='Semana'?-((today.getDay()+6)%7):monthStart
+  const inRange=b=>b.day>=start&&b.day<=end
+  const all=bookings.filter(b=>b.status==='Concluído'&&b.day<=0)
+  const done=all.filter(inRange), month=all.filter(b=>b.day>=monthStart)
+  const total=list=>list.reduce((v,b)=>v+Math.round(b.price*100),0)/100
+  const income=total(done), cash=total(all.filter(b=>b.paid&&inRange({day:b.receivedDay??b.day}))), monthly=total(month)
+  const prior=start-(end-start+1)
+  const previous=total(all.filter(b=>b.day>=prior&&b.day<start))
+  const count=status=>bookings.filter(b=>inRange(b)&&b.status===status).length
+  const unique=list=>new Set(list.map(b=>b.clientId))
+  const visitors=unique(done), past=unique(all.filter(b=>b.day<start))
+  const repeat=[...visitors].filter(name=>past.has(name)).length
+  const base=all.filter(b=>b.day>=-60&&b.day<=-31&&!all.some(x=>x.clientId===b.clientId&&x.day<b.day)).sort((a,b)=>a.day-b.day)
+  const returned=[...unique(base)].filter(name=>{
+    const first=base.find(b=>b.clientId===name).day
+    return all.some(b=>b.clientId===name&&b.day>first&&b.day<=first+30)
+  }).length
+  const duration=b=>(b.min??services[b.service].min)+(b.prep??settings.prep)
+  const hours=settings.end-settings.start
+  const occ=metRatio(done.reduce((v,b)=>v+duration(b),0),Array.from({length:1+end-start},(_,i)=>availableMinutes(start+i)).reduce((a,b)=>a+b,0))
+  const hourly=start===end
+  // Uma mudança no expediente não pode apagar vendas feitas no turno anterior.
+  const firstMinute=done.reduce((v,b)=>Math.min(v,clock(b.time)),settings.start)
+  const lastMinute=done.reduce((v,b)=>Math.max(v,clock(b.time)+1),settings.end)
+  const bins=Array.from({length:hourly?Math.ceil((lastMinute-firstMinute)/120):1+end-start},(_,i)=>hourly?firstMinute+i*120:start+i)
+  const labels=bins.map(v=>hourly?hour(v):metDateLabel(v))
+  const values=bins.map(v=>total(done.filter(b=>hourly?clock(b.time)>=v&&clock(b.time)<v+120:b.day===v)))
+  const expenses=metExpenses.filter(inRange), cost=expenses.reduce((v,e)=>v+Math.round(e.amount*100),0)/100
+  const metrics=[['Ocupação',occ],['Faltas',count('Faltou')],['Cancelamentos',count('Cancelado')]]
+  const byService=services.map((s,i)=>{
+    const visits=done.filter(b=>b.service===i)
+    return {name:s.name,count:visits.length,revenue:total(visits)}
+  }).filter(s=>s.count).sort((a,b)=>b.revenue-a.revenue)
+  const heat=Array.from({length:Math.ceil(hours/60)},(_,i)=>{
+    const lo=settings.start+i*60,hi=Math.min(lo+60,settings.end)
+    const minutes=done.reduce((sum,b)=>sum+Math.max(0,Math.min(hi,clock(b.time)+duration(b))-Math.max(lo,clock(b.time))),0)
+    const free=Array.from({length:1+end-start},(_,i)=>availableMinutes(start+i,lo,hi)).reduce((a,b)=>a+b,0)
+    const rate=free?minutes/free:0
+    return `<div class="barRow"><span>${hour(lo)}</span>${metBar(100*rate)}<b>${metRatio(minutes,free)}</b></div>`
+  }).join('')
+  return `<style>
+.metRoot{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.metRoot .between{flex-wrap:wrap;gap:8px}
+.metRoot h2,.metRoot h3,.metRoot p{margin:0 0 12px}
+.metRoot summary{cursor:pointer;padding:12px 0;min-height:48px}
+.metTable{width:100%;border-collapse:collapse;margin:12px 0 16px;font-size:14px}
+.metTable th,.metTable td{padding:10px 0;text-align:right;border-bottom:1px solid var(--line)}
+.metTable th:first-child{text-align:left}
+.metCalendar{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.metCalendar input{font-size:16px;max-width:165px;min-height:48px}
+.metCalendar input.selected{border-color:var(--ink)}
+.metRange{margin:8px 0}
+.metGrid{display:grid;grid-template-columns:${owner?'1.25fr 1fr':'minmax(0,1fr)'};gap:28px 46px;margin:24px 0}
+.metGrid>*{min-width:0;border-top:1px solid var(--line)}
+.metTrack{background:var(--line);height:8px;margin:8px 0 16px;border-radius:3px;overflow:hidden}
+.metTrack>div{height:100%}
+.metRoot .muted{font-size:14px}
+@media(max-width:760px){.metGrid{grid-template-columns:1fr}}
+</style><div class="metRoot"><div class="between">
+<div class="row periods">${['Hoje','Semana','Mês'].map(p=>`<button class="${p===metPeriod?'primary':'btn'}" aria-pressed="${p===metPeriod}" onclick="metPeriod='${p}';render();document.querySelector('.periods [aria-pressed=true]').focus({preventScroll:true})">${p}</button>`).join('')}</div>
+<label class="metCalendar"><span>${icon('Calendar')} ${metPeriod==='Dia'?dateAt(metDay).toLocaleDateString('pt-BR'):'Escolher dia'}</span><input aria-label="Escolher dia" type="date" id="metDate" class="${metPeriod==='Dia'?'selected':''}" min="${metDateValue(-65)}" max="${metDateValue(0)}" value="${metPeriod==='Dia'?metDateValue(metDay):''}" onclick="if(this.showPicker)try{this.showPicker()}catch{}" onchange="metChooseDay(this)"></label></div>
+<p class="muted metRange" aria-live="polite">${start===end?dayLabel(start):'De '+metDateLabel(start)+' a '+metDateLabel(end)}</p>
+<div class="metGrid"><section class="panel metRevenue"><div class="eyebrow">Faturamento</div><h2>${money(income)}</h2>
+${prior>=-65?metTrend(income,previous,prior,start-1):''}
+${metGraph(values,labels)}
+${owner?`<div class="between"><span>Recebido no período</span><b>${money(cash)}</b></div>
+<div class="between"><span>A receber dos atendimentos</span><b>${money(total(done.filter(b=>!b.paid)))}</b></div>
+<div class="between metTotal"><span>Saldo em caixa</span><b class="${metTone(cash-cost)}">${money((Math.round(cash*100)-Math.round(cost*100))/100)}</b></div>
+<p class="muted">O saldo considera o que você recebeu. O lucro inclui serviços ainda não pagos. Ambos descontam despesas.</p>`:''}</section>
+${owner?metBalance(income,cost,done.length):metVisitSummary(done.length,income)}
+<section class="panel metPeople"><h2>Clientes e retorno</h2>
+${metVisitors(visitors.size,repeat)}
+<p class="muted">Clientes recorrentes já tinham vindo antes do período escolhido.</p>
+<details><summary>Retorno em 30 dias · ${metRatio(returned,unique(base).size)}</summary>
+<p class="muted">${returned} de ${unique(base).size} clientes que vieram pela primeira vez entre ${metDateLabel(-60)} e ${metDateLabel(-31)} voltaram em até 30 dias. Essa janela é calculada a partir de hoje.</p></details></section>
+${owner?metBreakdown(expenses,cost):''}</div>
+${metForecastReport()}
+<details class="report"><summary>Ocupação, faltas e cancelamentos</summary>
+${metrics.map(([k,v])=>`<div class="between"><span>${k}</span><b class="${v>0&&['Faltas','Cancelamentos'].includes(k)?'metBad':''}">${v}</b></div>`).join('')}
+<h3>Ocupação por horário</h3><p class="muted">Parte do tempo disponível usada em serviços concluídos e na preparação entre clientes.</p>${heat}</details>
+<details class="report"><summary>Serviços realizados</summary>
+${byService.length?`<table class="metTable serviceTotals">
+<thead><tr><th>Serviço</th><th>Quantidade</th><th>Faturamento</th></tr></thead>
+<tbody>${byService.map(s=>`<tr><th scope="row">${esc(s.name)}</th><td>${s.count}</td><td>${money(s.revenue)}</td></tr>`).join('')}</tbody>
+<tfoot><tr><th>Total</th><td>${done.length}</td><td>${money(income)}</td></tr></tfoot></table>`:'<p class="muted">Nenhum serviço concluído neste período.</p>'}</details>
+${owner?`<details class="report"><summary>Meta mensal · ${metRatio(monthly,settings.goal)}</summary><div class="between"><b>${money(monthly)}</b><span>de ${money(settings.goal)}</span></div>${metBar(100*monthly/settings.goal)}
+<p class="${monthly>=settings.goal?'metGood':''}">${monthly>=settings.goal?'Você alcançou a meta deste mês.':'Faltam '+money(settings.goal-monthly)+' para a meta deste mês.'}</p>
+<button class="btn" onclick="metGoal(${monthly},${month.length?monthly/month.length:0})">Simular outra meta</button></details>`:''}
+</div>`
+}
