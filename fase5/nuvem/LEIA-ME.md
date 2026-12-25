@@ -1,6 +1,6 @@
 # WV · Piloto de turnos no Supabase
 
-**Preparado e testado localmente.** Em 25/12/2026 a conexão disponível listou uma organização e nenhum projeto. Nada foi criado ou enviado à nuvem. O piloto é separado da demonstração com seletor de perfis. Só cobre acesso da equipe por e-mail e senha e leitura e gravação do próprio turno. Dados fictícios apenas.
+**Banco remoto ativo em São Paulo.** Em 25/12/2026, o projeto WV Barbearia recebeu as duas migrações em evidencias/supabase-remoto.json. As 12 tabelas têm proteção por linha. O ensaio com identidade simulada foi desfeito e não deixou registros. Ainda não há usuário vinculado. O piloto é separado da demonstração com seletor de perfis. Só cobre acesso da equipe por e-mail e senha e leitura e gravação do próprio turno. Dados fictícios apenas.
 
 ## Fluxo
 
@@ -8,10 +8,14 @@ O servidor Node em 127.0.0.1 entrega a página, o endereço do projeto e a chave
 
 O banco identifica o perfil por auth.uid(), exige e-mail confirmado e exatamente um vínculo profissional. As funções públicas wv_meu_perfil, wv_turno e wv_salvar_turno permitem acessar somente o turno vinculado. A tabela guarda o último autor e a última data. Ainda falta um histórico completo e proteção contra duas edições simultâneas do mesmo turno. Este piloto restringe a consulta direta às tabelas inclusive para o dono. Clientes, despesas, pagamentos, catálogo, reservas e WhatsApp não estão ligados à nuvem.
 
-## Ativação pendente de aprovação
+## Estado de ativação
+
+O projeto já existe. Não execute de novo a instalação. O conector não altera o cadastro público do Supabase Auth e o navegador compartilhado não iniciou. Em Authentication → Sign In / Providers, desative Allow new users to sign up e salve antes de convidar a equipe. O cadastro anônimo já está desativado e a confirmação de e-mail está habilitada. A API recusou acesso ao perfil sem login. O servidor neste ambiente pode ser iniciado em fase5/nuvem com `node --env-file=.env servidor.mjs`. A configuração fica fora do pacote por segurança.
+
+## Referência para instalação em ambiente novo
 
 1. Conferir custo zero na organização escolhida. Usar somente projeto novo de teste em São Paulo. Verificar que o banco está vazio. Desabilitar cadastro aberto e anônimo, exigir e-mail confirmado e manter somente public exposto na API de dados. Nunca expor wv_interno.
-2. Na pasta fase5/nuvem, gerar o SQL com `bash preparar.sh > /tmp/wv-piloto.sql`. Conferir e executar uma vez em uma única transação no projeto vazio. Ele reúne as cinco migrações e aplica as restrições específicas do piloto. Não usar o envio automático das migrações isoladas, nem perfis-teste.sql, nem as cargas fictícias do servidor local. Para voltar atrás antes da confirmação, desfazer a transação. Em projeto preenchido, não reaplicar.
+2. Na pasta fase5/nuvem, gerar o SQL com `bash preparar.sh > /tmp/wv-piloto.sql`. Conferir e executar uma vez em uma única transação no projeto vazio. Ele reúne as cinco migrações, as restrições do piloto e os ajustes de desempenho. Na nuvem a extensão btree_gist foi criada no esquema extensions. Não usar o envio automático das migrações isoladas, nem perfis-teste.sql, nem as cargas fictícias do servidor local. Para voltar atrás antes da confirmação, desfazer a transação. Em projeto preenchido, não reaplicar.
 3. Com autorização para a conta, o administrador vincula um usuário de teste com e-mail já confirmado. Usar uma cópia de vincular-dono.sql e substituir apenas o valor nulo de conta pelo identificador desse usuário. O arquivo original recusa execução sem esse dado. Não compartilhar senha ou chave secreta.
 4. Configurar SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY no ambiente do processo. Usar só a chave sb_publishable_ do projeto. Com Node 24, executar `node servidor.mjs` nesta pasta e abrir http://127.0.0.1:4178. Não publicar a porta. Entrar, gravar 19 minutos de preparo, sair, entrar em outra sessão, conferir a leitura e restaurar o valor inicial.
 5. Antes de produção, revisar acessos e logs, exigir autenticação forte, testar migração e restauração externa, definir descarte de dados e eliminar os perfis simulados no aplicativo principal. Não há cópia automática entre o Docker e o Supabase.

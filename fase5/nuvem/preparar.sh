@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 echo 'begin;'
-for arquivo in ../../fase4/supabase/migrations/{001_wv,002_meta,003_agenda,004_pausas,005_turnos}.sql piloto.sql; do
+for arquivo in ../../fase4/supabase/migrations/{001_wv,002_meta,003_agenda,004_pausas,005_turnos}.sql piloto.sql desempenho.sql; do
  cat "$arquivo"
  echo
 done

@@ -12,6 +12,7 @@ done
  echo 'create role anon; create role authenticated;'
  cat ../../fase4/perfis-teste.sql
  bash preparar.sh
+ cat conferir-turno.sql
  cat teste.sql
  echo "insert into auth.users(id,email_confirmed_at) values ('10000000-0000-4000-8000-000000000001',now());"
  sed "s/conta uuid := null/conta uuid := '10000000-0000-4000-8000-000000000001'/" vincular-dono.sql
