@@ -1,8 +1,10 @@
 // IDs numéricos mantêm os botões da tela estáveis durante atualizações.
 const localIds=new Map()
+let clientDrafts=[]
 const localStatuses={agendado:'Agendado',iniciado:'Em atendimento',concluido:'Concluído',falta:'Faltou',cancelado:'Cancelado'}
 function applyAgenda(data,profileName){
- const drafts=bookings.filter(b=>b.mine)
+ if(role==='Cliente')clientDrafts=bookings.filter(b=>b.mine)
+ const drafts=profileName==='Cliente'?clientDrafts:[]
  const records=profileName==='Cliente'?
   data.slots.map(s=>({id:++seq,day:metFromDate(s.date),time:s.time,min:s.min,prep:s.prep,status:'Agendado'})):
   data.bookings.map(row=>{
@@ -14,7 +16,7 @@ function applyAgenda(data,profileName){
   })
  bookings.splice(0,bookings.length,...records,...drafts)
 }
-async function localAgenda(profileName,method='GET',body){
+async function localAgenda(profileName,method='GET',body,contacts){
  if(!wvLocal)return true
  if(offline||localBusy){toast('Aguarde a conexão para atualizar a agenda.');return false}
  localBusy=true
@@ -42,7 +44,10 @@ async function localAgenda(profileName,method='GET',body){
    }
    throw Error()
   }
-  applyAgenda(await response.json(),profileName)
+  const data=await response.json()
+  if(!Array.isArray(profileName==='Cliente'?data.slots:data.bookings))throw Error()
+  if(contacts)applyClients(contacts)
+  applyAgenda(data,profileName)
   return true
  }catch{
   toast('Não foi possível confirmar a agenda. Recarregue para conferir antes de repetir.')
@@ -65,7 +70,7 @@ async function localUpdate(b,status,paid,undoing=false){
  const saved=await localAgenda(role,'PUT',{id:b.uuid,version:b.version,client:b.client,
    service:b.service,date:metDateValue(b.day),time:b.time,status:code,paid})
  if(!saved)return
- if(undoing)historyActions.pop()
- else historyActions.push({...b})
+ // Cada desfazer vale somente para a versão que esta sessão gravou.
+ historyActions=undoing?[]:[{...b,undoVersion:byId(b.id).version}]
  updated(b.id)
 }

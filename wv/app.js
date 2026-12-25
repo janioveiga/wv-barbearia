@@ -74,7 +74,8 @@ async function profile(s){
   const selector=document.querySelector('.profile select')
   selector.disabled=true
   $('root').inert=true
-  const loaded=await localClients(s)&&await localAgenda(s)
+  const contacts=await localClients(s,null,true)
+  const loaded=contacts&&await localAgenda(s,'GET',undefined,contacts)
   if(loaded)historyActions=[]
   $('root').inert=false
   if(!loaded){
@@ -138,23 +139,29 @@ function timeline(d,short=false){
 function agenda(){return title('Lucas','Agenda',newBtn())+`<section class="panel"><div class="between agendaHead"><button aria-label="Dia anterior" onclick="day--;render();document.querySelector('.agendaHead button').focus({preventScroll:true})">${icon('ChevronLeft')}</button><h2>${day===0?'Hoje, '+dateAt(0).toLocaleDateString('pt-BR',{day:'numeric',month:'long'}):dayLabel(day)}</h2><button aria-label="Próximo dia" onclick="day++;render();document.querySelector('.agendaHead button:last-child').focus({preventScroll:true})">${icon('ChevronRight')}</button></div>
 <div class="between">${day?'<button class="link" onclick="day=0;render()">Hoje</button>':'<span></span>'}<button onclick="blockTime()" ${offline?'disabled':''}>${icon('Lock')} Bloquear horário</button></div>${timeline(day)}</section>`}
 const byId=id=>bookings.find(b=>b.id===id)
+function canUndo(b){
+ const last=historyActions.at(-1)
+ return !!last&&last.id===b.id&&(!b.uuid||last.undoVersion===b.version)
+}
 function detail(id){
  let b=byId(id)
  modal(b.name,`<p>${dateLabel(b.day)} · ${b.time} · ${esc(services[b.service].name)} · ${money(b.price)}</p><p class="accent">${b.status}${b.paid?' · Pago':''}</p><div class="stack">
- ${active(b)?`<button class="primary" onclick="finish(${id})">Concluir atendimento</button>
+ ${active(b)&&b.day>0?`<p>O atendimento pode ser concluído no dia da reserva.</p>
+ <button class="btn" onclick="editBook(${id})" ${offline?'disabled':''}>Remarcar</button>
+ <button onclick="ask(${id},'Cancelado')" ${offline?'disabled':''}>Cancelar reserva</button>`:active(b)?`<button class="primary" onclick="finish(${id})">Concluir atendimento</button>
  ${b.status==='Agendado'?`<button class="btn" onclick="change(${id},'Em atendimento')">Iniciar atendimento</button>`:''}
  <button class="btn" onclick="editBook(${id})" ${offline?'disabled':''}>Remarcar</button>
  <button class="btn" onclick="ask(${id},'Faltou')">Registrar falta</button><button onclick="ask(${id},'Cancelado')" ${offline?'disabled':''}>Cancelar reserva</button>`:b.status==='Concluído'&&!b.paid?`<button class="primary" onclick="change(${id},'Concluído',true)">Registrar recebimento</button>`:''}
- ${historyActions.at(-1)?.id===id?'<button class="btn" onclick="undo()">Desfazer última alteração</button>':''}</div>`)
+ ${canUndo(b)?'<button class="btn" onclick="undo()">Desfazer última alteração</button>':''}</div>`)
 }
 function ask(id,status){modal(status==='Faltou'?'Registrar falta?':'Cancelar reserva?',`<p>${esc(byId(id).name)} · ${byId(id).time}</p><button class="primary" onclick="change(${id},'${status}')">Confirmar</button>`)}
 function finish(id){
  let b=byId(id)
  modal('Concluir atendimento',`<p>${esc(b.name)} · ${b.time}</p><h2>${esc(services[b.service].name)} · ${money(b.price)}</h2><p>O cliente já pagou?</p><div class="stack"><button class="primary" onclick="change(${id},'Concluído',true)">Recebi tudo</button><button class="btn" onclick="change(${id},'Concluído')">Ainda não recebi</button></div>`)
 }
-function change(id,status,paid=false){let b=byId(id);if(b.uuid)return localUpdate(b,status,paid);historyActions.push({...b});Object.assign(b,{status,paid,receivedDay:paid?0:null});updated(id)}
+function change(id,status,paid=false){let b=byId(id);if(b.day>0&&status!=='Cancelado')return toast('Aguarde o dia da reserva.');if(b.uuid)return localUpdate(b,status,paid);historyActions.push({...b});Object.assign(b,{status,paid,receivedDay:paid?0:null});updated(id)}
 function updated(id){if(offline)pending.add(id);closeModal();render();toast(offline?'A mudança fica nesta aba até a conexão voltar.':'Atendimento atualizado.')}
-function undo(){let prev=historyActions.at(-1),b=byId(prev.id);if(active(prev)&&!active(b)&&list(prev.day).some(x=>x.id!==prev.id&&active(x)&&clock(x.time)<clock(prev.time)+prev.min+settings.prep&&clock(prev.time)<clock(x.time)+x.min+settings.prep))return toast('Conflito com outra reserva');if(b.uuid)return localUpdate(b,prev.status,prev.paid,true);Object.assign(b,historyActions.pop());updated(prev.id)}
+function undo(){let prev=historyActions.at(-1),b=byId(prev?.id);if(!b||!canUndo(b))return toast('O atendimento mudou. Confira a agenda.');if(active(prev)&&!active(b)&&list(prev.day).some(x=>x.id!==prev.id&&active(x)&&clock(x.time)<clock(prev.time)+prev.min+settings.prep&&clock(prev.time)<clock(x.time)+x.min+settings.prep))return toast('Conflito com outra reserva');if(b.uuid)return localUpdate(b,prev.status,prev.paid,true);Object.assign(b,historyActions.pop());updated(prev.id)}
 
 function availableMinutes(d,from=settings.start,to=settings.end){
  const blocked=blocks.filter(b=>b.day===d).reduce((v,b)=>v+Math.max(0,Math.min(to,b.end)-Math.max(from,b.start)),0)

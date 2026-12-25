@@ -43,7 +43,7 @@ async function startWV(){
 
 // A posição na lista é local. O UUID nunca depende da ordem dos resultados.
 const localIndices=new Map()
-async function localClients(profileName,customer){
+async function localClients(profileName,customer,stage=false){
  if(!wvLocal)return true
  if(localBusy||offline)return false
  localBusy=true
@@ -65,16 +65,8 @@ async function localClients(profileName,customer){
    if(!response.ok)throw Error()
    rows=(await response.json()).clients
   }
-  for(const i of localIndices.values()){
-   delete people[i]
-   eqContacts.delete(i)
-  }
-  for(const {id,name,contact} of rows){
-   if(!localIndices.has(id))localIndices.set(id,people.length)
-   const i=localIndices.get(id)
-   people[i]=name
-   eqContacts.set(i,contact)
-  }
+  if(stage)return rows
+  applyClients(rows)
   return true
  }catch{
   toast('Não foi possível confirmar os cadastros. Confira a conexão e tente novamente.')
@@ -102,4 +94,17 @@ async function localRegister(name,contact){
   return null
  }
  return ok?localIndices.get(id)??null:null
+}
+
+function applyClients(rows){
+  for(const i of localIndices.values()){
+   delete people[i]
+   eqContacts.delete(i)
+  }
+  for(const {id,name,contact} of rows){
+   if(!localIndices.has(id))localIndices.set(id,people.length)
+   const i=localIndices.get(id)
+   people[i]=name
+   eqContacts.set(i,contact)
+  }
 }

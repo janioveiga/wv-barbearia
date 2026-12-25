@@ -465,6 +465,9 @@ main .schedule:has(>details:only-child){padding-block:4px}
 main .metRoot .metGrid:has(.wvValues[open]) .metBalance{justify-content:start}
 main .metRoot .metGrid .metBalance .metPizza{max-height:280px}
 main :is(.cfgGrid,.cli-grid,.metGrid) :is(h2,h3){overflow-wrap:break-word}
+main .metRoot .metCalendar:focus-within{outline:2px solid var(--ink);outline-offset:3px}
+main.wrap .cli-wrap .emptyPanel{margin-block:var(--gutter)}
+main .metRoot .metGrid details .between{padding-block:var(--row)}
 
 .ident{padding:5vw;max-width:1200px;margin:auto}.head{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #444;padding-bottom:24px}
 .signature{width:min(480px,95%);margin:70px auto;text-align:center}.signature svg{width:78%}.signature strong{display:block;font-size:clamp(15px,4vw,36px);letter-spacing:.34em;margin-left:.34em}.palette{display:flex;flex-wrap:wrap;margin:20px 0 45px}.swatch{flex:1;min-width:100px;min-height:96px;padding:15px;display:flex;align-items:end;font-weight:600}.samples{display:flex;gap:50px;flex-wrap:wrap}.samples>div{flex:auto}.samples h2{font-size:44px;margin-top:15px}

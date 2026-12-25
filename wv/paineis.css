@@ -144,3 +144,6 @@ main .schedule:has(>details:only-child){padding-block:4px}
 main .metRoot .metGrid:has(.wvValues[open]) .metBalance{justify-content:start}
 main .metRoot .metGrid .metBalance .metPizza{max-height:280px}
 main :is(.cfgGrid,.cli-grid,.metGrid) :is(h2,h3){overflow-wrap:break-word}
+main .metRoot .metCalendar:focus-within{outline:2px solid var(--ink);outline-offset:3px}
+main.wrap .cli-wrap .emptyPanel{margin-block:var(--gutter)}
+main .metRoot .metGrid details .between{padding-block:var(--row)}
