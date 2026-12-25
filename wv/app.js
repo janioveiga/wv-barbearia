@@ -43,7 +43,7 @@ function slots(d,s,ignore){
  for(let m=a.start;m+len<=a.end;m+=a.step){
   if(m+d*1440<NOW+a.lead)continue
   if(blocks.some(b=>b.day===d&&m<b.end&&m+len>b.start))continue
-  if(!bookings.some(b=>b.day===d&&b.id!==ignore&&!['Cancelado','Faltou'].includes(b.status)&&clock(b.time)<m+len&&clock(b.time)+(b.min??services[b.service].min)+a.prep>m))out.push(hour(m))
+  if(!bookings.some(b=>b.day===d&&b.id!==ignore&&!['Cancelado','Faltou'].includes(b.status)&&clock(b.time)<m+len&&clock(b.time)+(b.min??services[b.service].min)+(b.prep??a.prep)>m))out.push(hour(m))
  }
  return out
 }
@@ -106,7 +106,7 @@ function render(){
  <label class="profile"><select ${offline?'disabled':''} aria-label="Perfil de demonstração" onchange="profile(this.value)">${['Dono','Barbeiro','Cliente'].map(t=>`<option ${t===role?'selected':''}>${t}</option>`).join('')}</select></label></div></div></header>
  <main class="wrap">${offline?`<div class="banner">${icon('WifiOff')} Sem conexão · Última atualização às 13h50 · ${pending.size===1?'1 alteração pendente':pending.size+' alterações pendentes'} · Simulação</div>`:''}
  ${role==='Cliente'?cliente():[home,agenda,clients,metricas,config][page]()}
- <footer>WV Barbearia · Demonstração com dados fictícios${wvLocal?' · Agenda da equipe, pagamentos, clientes, funcionamento, despesas e meta salvos localmente':''}</footer></main>`
+ <footer>WV Barbearia · Demonstração com dados fictícios${wvLocal?' · Turno, agenda da equipe, pagamentos, clientes, funcionamento, despesas e meta salvos localmente':''}</footer></main>`
  if(page===3&&role!=='Cliente')metLineLayout()
  if(lastView===view)document.querySelectorAll('main details').forEach(d=>{if(openDetails.has(detailKey(d)))d.open=true})
  const main=document.querySelector('main')
@@ -182,7 +182,7 @@ function finish(id){
 }
 function change(id,status,paid=false){let b=byId(id);if(b.day>0&&status!=='Cancelado')return toast('Aguarde o dia da reserva.');if(b.uuid)return localUpdate(b,status,paid);historyActions.push({...b});Object.assign(b,{status,paid,receivedDay:paid?0:null});updated(id)}
 function updated(id){if(offline)pending.add(id);closeModal();render();toast(offline?'A mudança fica nesta aba até a conexão voltar.':'Atendimento atualizado.')}
-function undo(){let prev=historyActions.at(-1),b=byId(prev?.id);if(!b||!canUndo(b))return toast('O atendimento mudou. Confira a agenda.');if(active(prev)&&!active(b)&&list(prev.day).some(x=>x.id!==prev.id&&active(x)&&clock(x.time)<clock(prev.time)+prev.min+settings.prep&&clock(prev.time)<clock(x.time)+x.min+settings.prep))return toast('Conflito com outra reserva');if(b.uuid)return localUpdate(b,prev.status,prev.paid,true);Object.assign(b,historyActions.pop());updated(prev.id)}
+function undo(){let prev=historyActions.at(-1),b=byId(prev?.id);if(!b||!canUndo(b))return toast('O atendimento mudou. Confira a agenda.');if(active(prev)&&!active(b)&&list(prev.day).some(x=>x.id!==prev.id&&active(x)&&clock(x.time)<clock(prev.time)+prev.min+(prev.prep??settings.prep)&&clock(prev.time)<clock(x.time)+x.min+(x.prep??settings.prep)))return toast('Conflito com outra reserva');if(b.uuid)return localUpdate(b,prev.status,prev.paid,true);Object.assign(b,historyActions.pop());updated(prev.id)}
 
 function availableMinutes(d,from=settings.start,to=settings.end){
  const blocked=blocks.filter(b=>b.day===d).reduce((v,b)=>v+Math.max(0,Math.min(to,b.end)-Math.max(from,b.start)),0)

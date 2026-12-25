@@ -32,7 +32,6 @@ function cfgStore(f,i){
  cfgCommit('Serviço salvo')
 }
 function cfgHours(){
- if(wvLocal)return toast('A agenda local usa o turno das 9 às 19 horas. Simule alterações no protótipo avulso.')
  if(offline||role==='Cliente')return
  const input=(label,key,type='number',max=120,min=0)=>`<label>${label}<input required name="${key}" ${role==='Barbeiro'&&['step','lead','cancel'].includes(key)?'readonly':''} type="${type}" ${type==='time'?'':'min="'+min+'" max="'+max+'"'} value="${type==='time'?hour(settings[key]):settings[key]}"></label>`
  modal('Turno e reservas',`<form class="stack" onsubmit="event.preventDefault();cfgSchedule(this);return false">
@@ -42,19 +41,32 @@ function cfgHours(){
  ${input('Antecedência mínima para agendar, em minutos','lead','number',10080)}
  ${input('Horas de antecedência para cancelar ou remarcar','cancel','number',168)}
  ${role==='Barbeiro'?'<small>O dono define as opções de horário e os prazos de reserva.</small>':''}
- <output class="accent"></output><button class="primary">Salvar horários</button></form>`)
+ <output class="accent" tabindex="-1" role="alert"></output><button class="primary">Salvar horários</button></form>`)
 }
-function cfgSchedule(f){
+async function cfgSchedule(f){
+ const error=message=>{
+  const note=f.querySelector('output')
+  note.textContent=message
+  note.focus()
+ }
  if(offline||role==='Cliente')return
  const v=k=>f.elements[k].value,start=clock(v('start')),end=clock(v('end')),step=+v('step'),prep=+v('prep'),lead=+v('lead'),cancel=+v('cancel')
  if(step<1||end<=start||services.some(s=>s.min+prep>end-start)){
- f.querySelector('output').textContent='Confira o turno. Todos os serviços precisam caber com o preparo.';return
+ return error('Ajuste o início ou o fim do turno. É preciso ter tempo para o serviço mais longo e o preparo.')
  }
  if(role==='Barbeiro'&&(settings.step!==step||settings.lead!==lead||settings.cancel!==cancel))return
- const conflicts=bookings.filter(b=>b.day>=0&&active(b)&&(clock(b.time)<start||clock(b.time)+b.min+prep>end||list(b.day).some(x=>active(x)&&clock(x.time)>clock(b.time)&&clock(x.time)<clock(b.time)+b.min+prep)))
+ const conflicts=bookings.filter(b=>b.day>=0&&active(b)&&(clock(b.time)<start||clock(b.time)+b.min+(b.prep??settings.prep)>end))
  const warning=conflicts.length===1?'Uma reserva pode ficar':'Há '+conflicts.length+' reservas que podem ficar'
- if(conflicts.length&&!confirm(warning+' fora do turno ou sem tempo de preparo. Manter as reservas e salvar os novos horários?'))return
- Object.assign(settings,{start,end,step,prep,lead,cancel})
+ if(conflicts.length&&!confirm(warning+' fora do turno. Manter as reservas e salvar os novos horários?'))return
+ const data={start,end,step,prep,lead,cancel}
+ if(wvLocal){
+  const controls=[...f.elements].filter(el=>!el.disabled)
+  controls.forEach(el=>el.disabled=true)
+  const issue=await localSaveShift(data)
+  controls.forEach(el=>el.disabled=false)
+  if(!f.isConnected||!$('sheet').open){render();return}
+  if(issue)return error(issue)
+ }else Object.assign(settings,data)
  cfgCommit('Horários salvos. As reservas foram mantidas.')
 }
 function cfgAlerts(f){
@@ -65,7 +77,7 @@ function cfgAlerts(f){
 }
 function config(){
  const s=settings,owner=role==='Dono',a=owner?s:cfgOther
- const action=(fn,text,enabled=owner)=>enabled&&(!wvLocal||fn==='cfgToggle()')?`<button class="cfgEdit" onclick="${fn}" ${offline?'disabled':''}>${text}</button>`:''
+ const action=(fn,text,enabled=owner)=>enabled&&(!wvLocal||fn==='cfgToggle()'||fn==='cfgHours()')?`<button class="cfgEdit" onclick="${fn}" ${offline?'disabled':''}>${text}</button>`:''
  const mins=n=>n===1?'1 minuto':n+' minutos'
  const rows=[
   ['Expediente',hour(s.start)+' às '+hour(s.end)],
@@ -106,7 +118,6 @@ function config(){
  <section><div class="cfgLine cfgHeading"><h2>${shopStatus(true)}</h2>${action('cfgToggle()',s.open?'Fechar loja':'Abrir loja')}</div>
  ${s.open?'':'<p class="cfgNote">Os clientes ainda podem reservar horários disponíveis.</p>'}</section>
  <section><div class="cfgLine cfgHeading"><h2>Turno e reservas</h2>${action('cfgHours()','Editar turno',true)}</div>
- ${wvLocal?'<p class="cfgNote">O turno é fixo nesta versão local.</p>':''}
  ${rows.map(([k,v])=>`<div class="cfgLine cfgRule"><span>${k}</span><b>${v}</b></div>`).join('')}</section>
  <section><div class="cfgLine cfgHeading"><h2>Serviços</h2>${action('cfgService('+services.length+')','Novo serviço')}</div>
  ${wvLocal?'<p class="cfgNote">A agenda local usa este catálogo fixo.</p>':''}

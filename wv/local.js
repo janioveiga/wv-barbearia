@@ -108,3 +108,29 @@ function applyClients(rows){
    eqContacts.set(i,contact)
   }
 }
+
+// Só aceita as regras de agenda. Evita misturar outros ajustes à resposta do turno.
+function localShift({start,end,step,prep,lead,cancel}){
+ if(![start,end,step,prep,lead,cancel].every(Number.isInteger)||start<0||end>=1440||end<=start||
+    step<1||step>120||prep<0||prep>120||lead<0||lead>10080||cancel<0||cancel>168||
+    services.some(s=>s.min+prep>end-start))throw Error('Turno inválido.')
+ return {start,end,step,prep,lead,cancel}
+}
+async function localSaveShift(data){
+ if(!wvLocal||!localReady||offline||localBusy||role==='Cliente')return 'Aguarde a conexão para salvar o turno.'
+ localBusy=true
+ try{
+  const response=await fetch('/api/turno',{
+   method:'PUT',cache:'no-store',mode:'same-origin',signal:AbortSignal.timeout(10000),
+   headers:{'X-WV-Perfil':role,'Content-Type':'application/json'},body:JSON.stringify(data)
+  })
+  if(response.status===403)return 'O dono define os intervalos e prazos da agenda. Recarregue para conferir as regras.'
+  if(response.status===400)return 'Confira o expediente e os prazos antes de salvar.'
+  if(response.status===409)return 'As regras mudaram. Recarregue a página para conferir o turno.'
+  if(!response.ok)throw Error()
+  Object.assign(settings,localShift(await response.json()))
+  return ''
+ }catch{
+  return 'Não foi possível confirmar o turno. Confira a conexão e tente salvar novamente.'
+ }finally{localBusy=false}
+}

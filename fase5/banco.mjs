@@ -66,6 +66,7 @@ export function banco(teste=false) {
       ${await arquivo('supabase/migrations/002_meta.sql')}
       ${await arquivo('supabase/migrations/003_agenda.sql')}
       ${await arquivo('supabase/migrations/004_pausas.sql')}
+      ${await arquivo('supabase/migrations/005_turnos.sql')}
       insert into servicos(id,loja_id,nome,preco,duracao,preparo) values
         ${catalogo.map(([titulo,preco,min],i)=>`('${servicoId(i)}','${loja}','${titulo}',${preco},${min},5)`).join(',')}
         on conflict(id) do nothing;
@@ -134,6 +135,31 @@ export function banco(teste=false) {
   }
   const momento=" 'date',to_char(r.inicio,'YYYY-MM-DD'),'time',to_char(r.inicio,'HH24:MI'),'min',r.duracao,'prep',r.preparo "
   const lucas=`(select id from profissionais where loja_id='${loja}' and usuario_id='${barbeiro}')`
+  async function turno(perfil,dados){
+    if(!['Dono','Barbeiro','Cliente'].includes(perfil)||(perfil==='Cliente'&&dados!==undefined))
+      throw Object.assign(Error('Perfil inválido.'),{status:403})
+    // Só a demonstração local usa o profissional para consultar a disponibilidade do cliente.
+    const usuario=perfil==='Dono'?dono:barbeiro
+    const json=Buffer.from(JSON.stringify(dados??{})).toString('base64')
+    const operacao=dados===undefined
+      ?`public.wv_turno('${loja}',${lucas})`
+      :`public.wv_salvar_turno('${loja}',${lucas},convert_from(decode('${json}','base64'),'UTF8')::jsonb)`
+    try{
+      const saida=await sql(String.raw`\set VERBOSITY verbose
+        begin;
+        set local role authenticated;
+        set local request.jwt.claim.sub='${usuario}';
+        set local statement_timeout='4s';
+        ${dados===undefined?'':'select pg_advisory_xact_lock(5003);'}
+        select ${operacao};
+        commit;`)
+      return JSON.parse(saida)
+    }catch(e){
+      if(/ERROR:\s+42501:/.test(e.message))throw Object.assign(Error('Perfil inválido.'),{status:403})
+      if(/ERROR:\s+23514:/.test(e.message))throw Object.assign(Error('Turno inválido.'),{status:400})
+      throw e
+    }
+  }
   async function ocupados(){
     const saida=await sql(`begin;
       set local role authenticated;
@@ -206,5 +232,5 @@ export function banco(teste=false) {
     if(teste)await docker(['rm','-fv',nome])
     else await docker(['stop',nome])
   }
-  return {iniciar,consultar,clientes,agenda,ocupados,pausas,encerrar,reiniciar:async()=>{await docker(['stop',nome]);await iniciar()}}
+  return {iniciar,consultar,clientes,agenda,ocupados,pausas,turno,encerrar,reiniciar:async()=>{await docker(['stop',nome]);await iniciar()}}
 }

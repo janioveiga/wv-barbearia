@@ -82,7 +82,7 @@ async function eqSave(id){
  if(b){
    if(b.uuid){
      if(!await localSaveBooking(b,b.clientId,d,time,service))return
-   }else Object.assign(b,{day:d,time,status:'Agendado'})
+   }else Object.assign(b,{day:d,time,prep:settings.prep,status:'Agendado'})
    historyActions=historyActions.filter(x=>x.id!==id)
  }else{
    const name=eqClean($('eqName').value),choice=$('eqPerson').value

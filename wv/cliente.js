@@ -94,7 +94,7 @@ function cliReserve(confirmado=false){
   if(!cliAvailable().includes(s.time)){closeModal();cliPick('time','');return toast('Escolha outro horário.')}
   if(!confirmado) return modal(b?'Confirmar remarcação?':'Confirmar reserva?',`<p>André Lima · ${esc(srv.name)} com Lucas</p><p>${b?'De '+esc(dateLabel(b.day))+' às '+b.time+' para ':''}<strong>${esc(dateLabel(s.day))} às ${s.time}</strong></p><p>${minutes(b?.min??srv.min)} · ${money(b?b.price:srv.price)} · Pagamento no local</p><p class="muted">Você pode remarcar ou cancelar até ${hours(settings.cancel)} antes.</p><label class="row"><input type="checkbox" id="optin" ${b?.reminder?'checked':''}>Receber lembrete pelo WhatsApp (simulação)</label><div class="cli-actions"><button class="btn" onclick="closeModal()">Voltar</button><button class="primary" onclick="cliReserve(true)">${b?'Confirmar remarcação':'Confirmar reserva'}</button></div>`)
   const reminder=!!$('optin')?.checked
-  if(b) Object.assign(b,{day:s.day,time:s.time,reminder})
+  if(b) Object.assign(b,{day:s.day,time:s.time,prep:settings.prep,reminder})
   else bookings.push({id:Date.now(),clientId:24,name:'André Lima',day:s.day,time:s.time,service:s.service,min:srv.min,prep:settings.prep,price:srv.price,status:'Agendado',paid:false,mine:true,reminder})
   closeModal()
   cliTab('mine')

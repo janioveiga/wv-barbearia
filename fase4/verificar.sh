@@ -59,6 +59,8 @@ wait "$pid"
 grep '23P01' "$dir/b"
 [[ $(sql "$origem" -Atc "select count(*) from reservas where inicio='2026-01-06 10:00-03'") = 1 ]]
 for n in 1 5 20; do sql "$origem" -v lojas="$n" < escala.sql; done
+sql "$origem" -1 < supabase/migrations/005_turnos.sql
+sql "$origem" < teste-turnos.sql
 openssl rand -hex 32 > "$dir/chave"
 docker exec "$origem" pg_dump -U postgres -Fc postgres |
  gpg --batch --pinentry-mode loopback --passphrase-file "$dir/chave" --symmetric --cipher-algo AES256 -o "$dir/base.gpg"

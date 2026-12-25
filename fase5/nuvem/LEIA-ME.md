@@ -1,0 +1,26 @@
+# WV · Piloto de turnos no Supabase
+
+**Preparado e testado localmente.** Em 25/12/2026 a conexão disponível listou uma organização e nenhum projeto. Nada foi criado ou enviado à nuvem. O piloto é separado da demonstração com seletor de perfis. Só cobre acesso da equipe por e-mail e senha e leitura e gravação do próprio turno. Dados fictícios apenas.
+
+## Fluxo
+
+O servidor Node em 127.0.0.1 entrega a página, o endereço do projeto e a chave publicável. A página usa HTTPS para entrar no Supabase Auth. Mantém o código temporário de acesso somente na memória da aba e pede nova entrada ao expirar. A senha não é enviada ao servidor Node. Sair solicita o encerramento da sessão local e limpa a tela. Não há renovação automática, segundo fator ou recuperação de conta nesta etapa.
+
+O banco identifica o perfil por auth.uid(), exige e-mail confirmado e exatamente um vínculo profissional. As funções públicas wv_meu_perfil, wv_turno e wv_salvar_turno permitem acessar somente o turno vinculado. A tabela guarda o último autor e a última data. Ainda falta um histórico completo e proteção contra duas edições simultâneas do mesmo turno. Este piloto restringe a consulta direta às tabelas inclusive para o dono. Clientes, despesas, pagamentos, catálogo, reservas e WhatsApp não estão ligados à nuvem.
+
+## Ativação pendente de aprovação
+
+1. Conferir custo zero na organização escolhida. Usar somente projeto novo de teste em São Paulo. Verificar que o banco está vazio. Desabilitar cadastro aberto e anônimo, exigir e-mail confirmado e manter somente public exposto na API de dados. Nunca expor wv_interno.
+2. Na pasta fase5/nuvem, gerar o SQL com `bash preparar.sh > /tmp/wv-piloto.sql`. Conferir e executar uma vez em uma única transação no projeto vazio. Ele reúne as cinco migrações e aplica as restrições específicas do piloto. Não usar o envio automático das migrações isoladas, nem perfis-teste.sql, nem as cargas fictícias do servidor local. Para voltar atrás antes da confirmação, desfazer a transação. Em projeto preenchido, não reaplicar.
+3. Com autorização para a conta, o administrador vincula um usuário de teste com e-mail já confirmado. Usar uma cópia de vincular-dono.sql e substituir apenas o valor nulo de conta pelo identificador desse usuário. O arquivo original recusa execução sem esse dado. Não compartilhar senha ou chave secreta.
+4. Configurar SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY no ambiente do processo. Usar só a chave sb_publishable_ do projeto. Com Node 24, executar `node servidor.mjs` nesta pasta e abrir http://127.0.0.1:4178. Não publicar a porta. Entrar, gravar 19 minutos de preparo, sair, entrar em outra sessão, conferir a leitura e restaurar o valor inicial.
+5. Antes de produção, revisar acessos e logs, exigir autenticação forte, testar migração e restauração externa, definir descarte de dados e eliminar os perfis simulados no aplicativo principal. Não há cópia automática entre o Docker e o Supabase.
+
+## Evidências locais
+
+- `bash teste-banco.sh` usa PostgreSQL 17 descartável com identidades fictícias. Verifica o SQL de instalação, permissões, isolamento, escrita e vínculo inicial.
+- `node teste.mjs` usa Chromium com respostas simuladas em 360 e 1366 pixels. O teste não usa um servidor Supabase real.
+
+## Custo e saída
+
+Consulta de 25/12/2026 à [tabela oficial](https://supabase.com/pricing). O Free anuncia banco de 500 MB, 5 GB de tráfego de saída e 50 mil usuários ativos mensais. O Pro começa em US$ 25 por mês, acima do teto de R$ 50. Não há contratação aprovada. [Baixa atividade por sete dias pode levar a pausa](https://supabase.com/docs/guides/platform/going-into-prod). [Ao esgotar o espaço, a escrita pode ser bloqueada](https://supabase.com/docs/guides/platform/database-size). Acompanhar o consumo no painel e interromper a expansão antes do limite. Para migrar, exportar com pg_dump, restaurar no PostgreSQL de destino e tratar as identidades do Auth separadamente. A restauração testada até agora foi local.

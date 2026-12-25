@@ -22,21 +22,28 @@ function eqContactKey(raw){
  return /^[1-9]{2}(?:9\d{8}|[2-5]\d{7})$/.test(national)?'+55'+national:''
 }
 const dataValida=date=>typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date
-function horarioReservavel({date,time,service}){
+function horarioReservavel({date,time,service},turno){
   const dias=(Date.parse(date)-Date.parse(dataBrasil()))/86400000
   const inicio=Number(time.slice(0,2))*60+Number(time.slice(3))
   // Mesmo catálogo e relógio de demonstração da tela. A loja fechada aceita reservas.
-  const fim=inicio+[40,30,30,60][service]+5
-  return dias>=0&&dias<=60&&inicio>=540&&fim<=1140&&inicio%10===0&&(dias!==0||inicio>=830)
+  const fim=inicio+[40,30,30,60][service]+turno.prep
+  return dias>=0&&dias<=60&&inicio>=turno.start&&fim<=turno.end&&
+    (inicio-turno.start)%turno.step===0&&dias*1440+inicio>=830+turno.lead
 }
 function validar(acao,dados){
+  if(acao==='turno'){
+    if(!campos(dados,'cancel,end,lead,prep,start,step')||!Object.values(dados).every(Number.isInteger))return null
+    const {start,end,step,prep,lead,cancel}=dados
+    return start>=0&&end<1440&&end-start>=60+prep&&step>=1&&step<=120&&prep>=0&&prep<=120&&
+      lead>=0&&lead<=10080&&cancel>=0&&cancel<=168?dados:null
+  }
   if(acao==='desbloquear')return campos(dados,'id')&&idValido(dados.id)?dados:null
   if(acao==='bloquear'){
     if(!campos(dados,'date,end,id,start'))return null
     const {id,date,start,end}=dados
     if(!idValido(id)||!dataValida(date)||!Number.isInteger(start)||!Number.isInteger(end))return null
     const dias=(Date.parse(date)-Date.parse(dataBrasil()))/86400000
-    return dias>=0&&dias<=60&&start>=540&&start<end&&end<=1140&&(dias!==0||start>=830)?dados:null
+    return dias>=0&&dias<=60&&start>=0&&start<end&&end<1440&&(dias!==0||start>=830)?dados:null
   }
   if(acao==='criar'||acao==='alterar'){
     const novo=acao==='criar'
@@ -46,7 +53,7 @@ function validar(acao,dados){
     if(![0,1,2,3].includes(service)||!dataValida(date)||typeof time!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))return null
     if(!['agendado','iniciado','concluido','falta','cancelado'].includes(status)||typeof paid!=='boolean'||(paid&&status!=='concluido'))return null
     if(date>dataBrasil()&&(paid||!['agendado','cancelado'].includes(status)))return null
-    if(novo&&(status!=='agendado'||!horarioReservavel(dados)))return null
+    if(novo&&status!=='agendado')return null
     return dados
   }
   if(acao==='cadastrar'){
@@ -95,8 +102,11 @@ export async function servir(db,porta=4177){
         return resposta(200,await db.ocupados())
       if(perfil==='Cliente'&&req.url==='/api/pausas'&&req.method==='GET')
         return resposta(200,await db.pausas(perfil))
-      if(perfil!=='Dono'&&!(perfil==='Barbeiro'&&['/api/clientes','/api/agenda','/api/pausas'].includes(req.url)))return negar()
+      if(perfil==='Cliente'&&req.url==='/api/turno'&&req.method==='GET')
+        return resposta(200,await db.turno(perfil))
+      if(perfil!=='Dono'&&!(perfil==='Barbeiro'&&['/api/clientes','/api/agenda','/api/pausas','/api/turno'].includes(req.url)))return negar()
       const acao=({
+        'GET /api/turno':'ler','PUT /api/turno':'turno',
         'GET /api/estado':'ler','PUT /api/loja':'loja','PUT /api/meta':'meta',
         'POST /api/despesas':'despesas','GET /api/clientes':'clientes','POST /api/clientes':'cadastrar',
         'GET /api/pausas':'ler','POST /api/pausas':'bloquear','DELETE /api/pausas':'desbloquear',
@@ -118,9 +128,18 @@ export async function servir(db,porta=4177){
         catch{entrada=null}
         if(!entrada)return resposta(400,{erro:'Confira os dados informados.'})
       }
-      if(req.url==='/api/pausas')return resposta(200,await db.pausas(perfil,acao,entrada))
+      if(req.url==='/api/turno')return resposta(200,await db.turno(perfil,acao==='turno'?entrada:undefined))
+      if(req.url==='/api/pausas'){
+        if(acao==='bloquear'){
+          const {start,end}=await db.turno(perfil)
+          if(entrada.start<start||entrada.end>end)return resposta(400,{erro:'Escolha uma pausa dentro do turno.'})
+        }
+        return resposta(200,await db.pausas(perfil,acao,entrada))
+      }
       if(req.url==='/api/agenda'){
         if(acao==='criar'){
+          if(!horarioReservavel(entrada,await db.turno(perfil)))
+            return resposta(400,{erro:'Confira a data, o horário e a antecedência.'})
           const {clients}=await db.clientes(perfil)
           if(!clients.some(c=>c.id===entrada.client))return negar()
         }
@@ -132,7 +151,7 @@ export async function servir(db,porta=4177){
           if(anterior.client!==entrada.client||anterior.service!==entrada.service)
             return resposta(400,{erro:'A pessoa e o serviço precisam ser os mesmos.'})
           const remarcou=anterior.date!==entrada.date||anterior.time!==entrada.time
-          if(remarcou&&(!['agendado','iniciado'].includes(anterior.status)||entrada.status!=='agendado'||!horarioReservavel(entrada)))
+          if(remarcou&&(!['agendado','iniciado'].includes(anterior.status)||entrada.status!=='agendado'||!horarioReservavel(entrada,await db.turno(perfil))))
             return resposta(400,{erro:'Confira a data, o horário e a situação da reserva.'})
         }
         return resposta(200,await db.agenda(perfil,acao,entrada))
@@ -153,6 +172,8 @@ export async function servir(db,porta=4177){
       }
       resposta(200,estado)
     }catch(erro){
+      if(erro.status===403)return negar()
+      if(erro.status===400)return resposta(400,{erro:'Confira os dados informados.'})
       if(erro.status===409)return resposta(409,{erro:'O horário ou a reserva mudou. Confira a agenda.'})
       resposta(503,{erro:'Não foi possível confirmar os dados no banco local.'})
     }

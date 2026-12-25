@@ -10,6 +10,7 @@ const html=fs.readFileSync(__dirname+'/index.html','utf8').replace('<script>','<
  await p.route('http://127.0.0.1:4177/**',route=>{
   const r=route.request(),url=new URL(r.url()).pathname,role=r.headers()['x-wv-perfil']
   if(url==='/')return route.fulfill({body:html,contentType:'text/html'})
+  if(url==='/api/turno')return route.fulfill({json:{start:540,end:1140,step:10,prep:5,lead:0,cancel:2}})
   if(url==='/api/pausas')return route.fulfill({json:{blocks:[]}})
   if(url==='/api/estado')return route.fulfill({json:{open:true,expenses:[],goal:1000}})
   if(url==='/api/clientes')return route.fulfill({json:{clients:role==='Dono'?[{id:'one',name:'Exemplo dono',contact:'exemplo@example.com'}]:[]}})

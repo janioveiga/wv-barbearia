@@ -27,15 +27,17 @@ async function localAgenda(profileName,method='GET',body,contacts,resource='agen
     body:data?JSON.stringify(data):undefined
   })
   async function sync(response){
-   const [agenda,pauses]=await Promise.all(['agenda','pausas'].map(async path=>{
+   const [agenda,pauses,shift]=await Promise.all(['agenda','pausas','turno'].map(async path=>{
     const res=response&&resource===path?response:await request('GET',null,path)
     if(!res.ok)throw Error()
     return res.json()
    }))
    if(!Array.isArray(profileName==='Cliente'?agenda.slots:agenda.bookings)||!Array.isArray(pauses.blocks))throw Error()
+   const schedule=localShift(shift)
    const intervals=pauses.blocks.map(b=>({...b,day:metFromDate(b.date)}))
    if(contacts)applyClients(contacts)
    applyAgenda(agenda,profileName)
+   Object.assign(settings,schedule)
    blocks.splice(0,blocks.length,...intervals)
   }
   const response=await request(method,body)

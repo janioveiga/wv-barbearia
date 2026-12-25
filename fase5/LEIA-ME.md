@@ -39,7 +39,7 @@ Para conferir os cadastros e as permissões em um banco descartável, execute `n
 
 ## Agenda da equipe
 
-Use o perfil Dono ou Barbeiro e escolha Novo horário. A demonstração usa um profissional, quatro serviços, horários das 9 às 19 horas, intervalos de 10 minutos e preparo de 5 minutos. O servidor aplica as migrações até a 004 no início. Reservas futuras podem ser remarcadas ou canceladas. A conclusão e a falta estão disponíveis a partir da data marcada. O botão de desfazer depende da versão da última alteração desta sessão. As pausas são gravadas no banco local.
+Use o perfil Dono ou Barbeiro e escolha Novo horário. A demonstração usa um profissional, quatro serviços, horários iniciais das 9 às 19 horas, intervalos de 10 minutos e preparo de 5 minutos. O servidor aplica as migrações até a 005 no início. Reservas futuras podem ser remarcadas ou canceladas. A conclusão e a falta estão disponíveis a partir da data marcada. O botão de desfazer depende da versão da última alteração desta sessão. As pausas são gravadas no banco local.
 
 Os testes teste-agenda.mjs, teste-reservas.mjs e teste-banco-agenda.mjs exercitam a agenda. Os códigos enviados ao celular e as contas de usuário ainda são simulações. Não exponha este servidor à internet.
 
@@ -48,3 +48,7 @@ Os testes teste-agenda.mjs, teste-reservas.mjs e teste-banco-agenda.mjs exercita
 Em Agenda, selecione o dia e toque em Bloquear horário. Ajuste o período e confirme. Para desfazer, use Liberar e confirme. Para conferir em outra janela já aberta, recarregue a página. O perfil Cliente só consulta os intervalos bloqueados, sem identificador. Use dados fictícios. Os perfis são simulados.
 
 Execute `node teste-pausas.mjs` para conferir a regra no servidor e `node teste-pausas-telas.mjs` para repetir o caminho pelo navegador com banco temporário. O arquivo HTML aberto sozinho conserva os dados somente até recarregar.
+
+### Turno e reservas
+
+Em Ajustes, abra Editar turno. O dono controla os horários, o preparo, o intervalo entre opções e os prazos. O barbeiro altera o próprio expediente e o preparo. A alteração preserva a preparação das reservas antigas. A remarcação aplica o novo preparo. O prazo de cancelamento do cliente ainda se aplica à simulação de autoatendimento. Recarregue outra janela para consultar as alterações. O piloto separado para Supabase está em [nuvem/LEIA-ME.md](nuvem/LEIA-ME.md).
