@@ -39,3 +39,17 @@ Consulta de 25/12/2026 à [tabela oficial](https://supabase.com/pricing). O Free
 O botão Criar ou redefinir senha inicia a recuperação no navegador do titular em http://localhost:3000/. Use o mesmo navegador para abrir a mensagem. O piloto usa PKCE, remove o código do endereço e confere e-mail e vínculo antes da alteração. O verificador e um resumo do e-mail são mantidos no armazenamento local por até 15 minutos com a página aberta, ou descartados na próxima abertura se vencidos. Senhas e sessões não são gravadas pelo aplicativo em armazenamento persistente. O retorno exige novo login após a troca.
 
 Execute `python3 pacote.py` para gerar WV-Equipe.zip com os dados públicos do navegador. Ver ACESSO.txt. O roteiro `node teste-senha.mjs` simula as respostas do provedor. A entrega do link de recuperação e a alteração real permanecem sem validação.
+
+### Autoatendimento em desenvolvimento local
+
+Execute `bash teste-banco.sh` com a imagem postgres:17-alpine disponível. O teste carrega autoatendimento.sql após preparar.sh em banco temporário, sem rede, com contas simuladas. O piloto remoto continua separado. A função wv_autoatendimento exige uma conta com e-mail confirmado vinculada a um único cliente.
+
+| Ação | Campos em dados |
+|---|---|
+| ler | objeto vazio |
+| vagas | service, date, professional opcional |
+| criar | id, service, date, time, professional opcional |
+| remarcar | id, version, date, time |
+| cancelar | id, version |
+
+Use identificadores UUID, id de reserva na versão 4, data AAAA-MM-DD e hora HH:MM em São Paulo. Omita professional para escolher qualquer barbeiro livre. A consulta de novas vagas devolve times com as horas livres. As demais ações devolvem bookings do cliente. O histórico ainda não tem paginação. A tela de demonstração não chama a função.

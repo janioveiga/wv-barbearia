@@ -46,3 +46,7 @@ main .cli-wrap .cli-step{gap:8px}
 @media(max-width:340px){
  main .cli-wrap .cli-times button{font-size:13px;gap:2px}
 }
+main .cli-step select.cli-prof{width:auto;max-width:60%;min-height:44px;padding:6px 10px;font:500 14px Inter,sans-serif;border:var(--rule);border-radius:8px;background:var(--bg);color:var(--ink)}
+.cli-booking small{display:block;line-height:1.45}
+.cli-booking h2{text-transform:none}
+.cli-review strong:first-child{min-width:0;overflow-wrap:anywhere}

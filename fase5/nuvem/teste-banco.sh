@@ -12,6 +12,8 @@ done
  echo 'create role anon; create role authenticated;'
  cat ../../fase4/perfis-teste.sql
  bash preparar.sh
+ cat autoatendimento.sql teste-autoatendimento.sql
+ echo "select 'autoatendimento OK' as resultado;"
  cat conferir-turno.sql
  cat teste.sql
  cat teste-cadastros.sql teste-financeiro.sql teste-agenda.sql

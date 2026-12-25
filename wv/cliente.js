@@ -1,4 +1,4 @@
-const cliState = {expanded:false,tab:'new', day:0, service:0, time:'', edit:null, verified:false}
+const cliState = {preference:'any',expanded:false,tab:'new', day:0, service:0, time:'', edit:null, verified:false}
 function cliPick(key,value){
   if(key!=='time'&&cliState[key]===value) return
   cliState[key]=value
@@ -19,13 +19,23 @@ function cliTab(tab){
 function cliAllowed(b){
   return b&&b.mine&&b.status==='Agendado'&&b.day*1440+clock(b.time)-NOW>=60*settings.cancel
 }
+function cliDeadline(day,time){
+ const limite=day*1440+clock(time)-settings.cancel*60
+ if(limite<NOW)return 'Para alterar este horário, fale com o barbeiro.'
+ const d=Math.floor(limite/1440)
+ const quando=d===0?'hoje':d===1?'amanhã':dateLabel(d)
+ return 'Você pode remarcar ou cancelar até '+quando+' às '+hour(limite%1440)+'.'
+}
+function cliDuration(time,min){
+ return time+' até '+hour(clock(time)+min)
+}
 function cliMine(){
   const list=bookings.filter(b=>b.mine).sort((a,b)=>a.day-b.day||clock(a.time)-clock(b.time))
-  return (list.some(cliAllowed)?`<p class="muted">Você pode remarcar ou cancelar até ${hours(settings.cancel)} antes.</p>`:'')+
-    (list.map(b=>`<article class="panel cli-booking cli-split">
+  return (list.map(b=>`<article class="panel cli-booking cli-split">
     <div><div class="eyebrow accent">${esc(b.status)}</div>
-    <h2>${esc(dateLabel(b.day))} · ${b.time}</h2>
-    <p>${esc(services[b.service].name)} · Lucas · ${money(b.price)}</p></div>
+    <h2>${esc(dateLabel(b.day))} · ${cliDuration(b.time,b.min)}</h2>
+    <p>${esc(services[b.service].name)} · Lucas · ${money(b.price)}</p>
+    ${cliAllowed(b)?`<small class="muted">${cliDeadline(b.day,b.time)}</small>`:''}</div>
     ${cliAllowed(b)?`<div class="cli-actions"><button class="btn" onclick="cliEdit(${b.id})" ${offline?'disabled':''}>Remarcar</button><button class="btn" onclick="cliCancel(${b.id})" ${offline?'disabled':''}>Cancelar</button></div>`:b.status==='Agendado'?'<span class="muted">Para alterar este horário, fale com o barbeiro.</span>':''}
     </article>`).join('')||'<p class="emptyPanel">Você ainda não tem reservas.</p>')+
     '<button class="primary" onclick="cliTab(\'new\')">Nova reserva</button>'
@@ -61,7 +71,7 @@ function cliEnter(mine){
   else cliReserve()
 }
 function cliAvailable(day=cliState.day){
-  if(wvLocal&&day>60)return []
+  if(day>60)return []
   const s=cliState,b=bookings.find(x=>x.id===s.edit)
   return slots(day,s.service,s.edit).filter(t=>!b||b.day!==day||b.time!==t)
 }
@@ -92,10 +102,10 @@ function cliReserve(confirmado=false){
   if(!s.verified) return cliLogin(false)
   if(s.edit!==null&&!cliAllowed(b)) {closeModal();cliTab('mine');return toast('Remarcação indisponível.')}
   if(!cliAvailable().includes(s.time)){closeModal();cliPick('time','');return toast('Escolha outro horário.')}
-  if(!confirmado) return modal(b?'Confirmar remarcação?':'Confirmar reserva?',`<p>André Lima · ${esc(srv.name)} com Lucas</p><p>${b?'De '+esc(dateLabel(b.day))+' às '+b.time+' para ':''}<strong>${esc(dateLabel(s.day))} às ${s.time}</strong></p><p>${minutes(b?.min??srv.min)} · ${money(b?b.price:srv.price)} · Pagamento no local</p><p class="muted">Você pode remarcar ou cancelar até ${hours(settings.cancel)} antes.</p><label class="row"><input type="checkbox" id="optin" ${b?.reminder?'checked':''}>Receber lembrete pelo WhatsApp (simulação)</label><div class="cli-actions"><button class="btn" onclick="closeModal()">Voltar</button><button class="primary" onclick="cliReserve(true)">${b?'Confirmar remarcação':'Confirmar reserva'}</button></div>`)
+  if(!confirmado) return modal(b?'Confirmar remarcação?':'Confirmar reserva?',`<p>André Lima · ${esc(srv.name)} com Lucas</p><p>${b?'De '+esc(dateLabel(b.day))+' às '+b.time+' para ':''}<strong>${esc(dateLabel(s.day))} às ${cliDuration(s.time,b?.min??srv.min)}</strong></p><p>${minutes(b?.min??srv.min)} · ${money(b?b.price:srv.price)} · Pagamento no local</p><p class="muted">${cliDeadline(s.day,s.time)}</p><label class="row"><input type="checkbox" id="optin" ${b?.reminder?'checked':''}>Receber lembrete pelo WhatsApp (simulação)</label><div class="cli-actions"><button class="btn" onclick="closeModal()">Voltar</button><button class="primary" onclick="cliReserve(true)">${b?'Confirmar remarcação':'Confirmar reserva'}</button></div>`)
   const reminder=!!$('optin')?.checked
   if(b) Object.assign(b,{day:s.day,time:s.time,prep:settings.prep,reminder})
-  else bookings.push({id:Date.now(),clientId:24,name:'André Lima',day:s.day,time:s.time,service:s.service,min:srv.min,prep:settings.prep,price:srv.price,status:'Agendado',paid:false,mine:true,reminder})
+  else bookings.push({id:Date.now(),professional:'lucas',preference:s.preference,clientId:24,name:'André Lima',day:s.day,time:s.time,service:s.service,min:srv.min,prep:settings.prep,price:srv.price,status:'Agendado',paid:false,mine:true,reminder})
   closeModal()
   cliTab('mine')
   toast(b?'Reserva remarcada.':'Reserva confirmada.')
@@ -109,23 +119,26 @@ function cliente(){
   const start=Math.floor(s.day/5)*5,times=cliAvailable()
   const fast=times.length?cliShortcut(s.day,times[0]):''
   return head+`${wvLocal?'<p class="muted">Reservas de demonstração desaparecem ao recarregar a página.</p>':''}<div class="cli-grid">
-  <section class="panel"><div class="cli-step"><h2>Serviço</h2><span class="muted">com Lucas</span></div>
+  <section class="panel"><div class="cli-step"><h2>Serviço</h2>${b?'<span class="muted">com Lucas</span>':`<select aria-label="Escolher barbeiro" class="cli-prof" onchange="cliState.preference=this.value">
+   <option value="any" ${s.preference==='any'?'selected':''}>Disponível</option>
+   <option value="lucas" ${s.preference==='lucas'?'selected':''}>Lucas</option>
+  </select>`}</div>
   ${services.map((v,i)=>b&&i!==s.service?'':`<button class="cli-service" aria-pressed="${i===s.service}" onclick="cliPick('service',${i})"><span><strong>${esc(v.name)}</strong><small class="muted">${minutes(b?.min??v.min)}</small></span><b>${money(b?b.price:v.price)}</b></button>`).join('')}
   ${s.time?'':fast}
   ${b?`<p>Horário atual · ${esc(dateLabel(b.day))} às ${b.time}</p><button class="btn" onclick="cliTab('mine')">Manter horário atual</button>`:`${settings.open?'':'<p class="muted">Você pode reservar mesmo fora do expediente.</p>'}`}</section>
   <section class="panel"><div class="cli-step"><h2 style="margin-right:auto">Dia e hora</h2>
-  <button class="cli-page" aria-label="Dias anteriores" onclick="cliPick('day',${start-5})" ${!start?'disabled':''}>${icon('ChevronLeft')}</button><button class="cli-page" aria-label="Próximos dias" ${wvLocal&&start+5>60?'disabled':''} onclick="cliPick('day',${start+5})">${icon('ChevronRight')}</button></div>
+  <button class="cli-page" aria-label="Dias anteriores" onclick="cliPick('day',${start-5})" ${!start?'disabled':''}>${icon('ChevronLeft')}</button><button class="cli-page" aria-label="Próximos dias" ${start+5>60?'disabled':''} onclick="cliPick('day',${start+5})">${icon('ChevronRight')}</button></div>
   <div class="cli-days" role="group" aria-label="Escolha o dia">${Array.from({length:5},(_,i)=>{
     const d=i+start
-    return `<button aria-label="${dayLabel(d)}" ${wvLocal&&d>60?'disabled':''} aria-pressed="${d===s.day}" onclick="cliPick('day',${d})"><small>${d===0?'Hoje':dateAt(d).toLocaleDateString('pt-BR',{weekday:'short'}).replace('.','')}</small>${dateLabel(d)}</button>`
+    return `<button aria-label="${dayLabel(d)}" ${d>60?'disabled':''} aria-pressed="${d===s.day}" onclick="cliPick('day',${d})"><small>${d===0?'Hoje':dateAt(d).toLocaleDateString('pt-BR',{weekday:'short'}).replace('.','')}</small>${dateLabel(d)}</button>`
   }).join('')}</div>
 
   <div class="cli-times" role="group" aria-label="Horários livres em ${dayLabel(s.day)}">${(s.expanded?times:times.filter((t,i)=>i<8||s.time===t)).map(t=>`<button aria-pressed="${t===s.time}" onclick="cliPick('time','${t}')">${t}</button>`).join('')}</div>
   ${times.length>8+(times.indexOf(s.time)>=8?1:0)||s.expanded?`<button class="moreHours" aria-expanded="${s.expanded}" onclick="cliExpand()">${s.expanded?'Mostrar menos':'Ver mais horários ('+(times.length-8-(times.indexOf(s.time)>=8?1:0))+')'}</button>`:''}
   ${times.length?'':cliNoTimes(s.day)}
-  <div class="cli-review ${s.time?'selected':''}" ${s.time?'':'hidden'}><div class="cli-split" role="status"><strong>${esc(srv.name)} ${s.time?'· '+(s.day?dateLabel(s.day):'Hoje')+' às '+s.time:''}</strong><strong>${money(b?b.price:srv.price)}</strong></div>
+  <div class="cli-review ${s.time?'selected':''}" ${s.time?'':'hidden'}><div class="cli-split" role="status"><strong>${esc(srv.name)} ${s.time?'· '+(s.day?dateLabel(s.day):'Hoje')+' às '+cliDuration(s.time,b?.min??srv.min):''}</strong><strong>${money(b?b.price:srv.price)}</strong></div>
   <button class="primary" onclick="cliReserve()" ${offline||!times.includes(s.time)?'disabled':''}>${offline?'Sem conexão':!s.time?'Escolha um horário':s.verified?'Revisar reserva':'Entrar e revisar reserva'}</button>
-  <small class="muted">Pagamento no local</small></div></section></div></div>`
+  <small class="muted">Com Lucas · Pagamento no local</small></div></section></div></div>`
 }
 
 function cliExpand(){
