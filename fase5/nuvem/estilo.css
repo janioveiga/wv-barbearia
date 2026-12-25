@@ -11,3 +11,7 @@ button{cursor:pointer;background:#fafafa;color:#111;font-weight:650}
 form button{width:100%}fieldset{border:0;padding:0;margin:4px 0 10px;min-width:0}legend{padding:12px 0;border-top:1px solid #353535;width:100%}
 :focus-visible{outline:2px solid white;outline-offset:3px}
 :disabled{opacity:.72}#aviso{color:white}
+#primeiro{background:transparent;color:#eee;border:0;text-decoration:underline;text-underline-offset:4px;margin-top:8px;width:100%}
+#nova p{margin-top:0}
+.exibir{display:flex;gap:12px;align-items:center;min-height:46px;margin-bottom:12px}
+.exibir input{margin:0;width:20px;height:20px;min-height:0;accent-color:white}

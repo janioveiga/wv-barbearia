@@ -1,0 +1,20 @@
+WV Barbearia — Primeiro acesso da equipe
+
+Use um computador particular com Node.js 24. Este pacote não instala programas.
+Extraia a pasta inteira. No Windows, abra Iniciar.cmd. No macOS ou Linux,
+abra o terminal na pasta extraída e execute node iniciar.mjs.
+Se a porta 3000 estiver ocupada, interrompa e confira qual programa a utiliza.
+Mantenha o terminal aberto. A página deve ser http://localhost:3000/.
+
+1. Preencha o e-mail confirmado e clique em Criar ou redefinir senha.
+2. Abra o link mais recente no mesmo computador e navegador, usando o mesmo
+   perfil, em até 15 minutos. Uma nova aba funciona. Se o e-mail abrir em
+   outro navegador, solicite outro link no navegador que vai usar.
+3. Escolha uma senha nova e exclusiva com pelo menos 12 caracteres.
+   Não compartilhe a senha nem o link. Depois de salvar, entre novamente.
+4. Confira se o turno aparece. Alterações salvas no piloto vão ao banco real.
+   Ao terminar, clique em Sair e encerre o terminal com Ctrl+C.
+
+O piloto acessa apenas o turno da conta. A comunicação é feita diretamente
+com o Supabase. A configuração incluída é pública e não concede acesso
+administrativo. Não encaminhe a porta nem publique o servidor.

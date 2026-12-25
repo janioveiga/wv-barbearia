@@ -6,6 +6,13 @@
 <label>E-mail<input type="email" name="email" required autocomplete="username"></label>
 <label>Senha<input type="password" name="password" required autocomplete="current-password"></label>
 <button>Entrar</button></form>
+<button id="primeiro" type="button">Criar ou redefinir senha</button>
+<form id="nova" hidden method="post">
+<p>Use pelo menos 12 caracteres e escolha uma senha exclusiva para a WV.</p>
+<label>Nova senha<input id="senha1" type="password" autocomplete="new-password" minlength="12" required></label>
+<label>Repita a senha<input id="senha2" type="password" autocomplete="new-password" minlength="12" required></label>
+<label class="exibir"><input type="checkbox" id="visivel">Mostrar senhas</label>
+<button>Salvar senha</button></form>
 <form id="turno" hidden method="post">
 <div><label>Início<input type="time" name="start" required></label><label>Fim<input type="time" name="end" required></label></div>
 <label>Preparo entre clientes, em minutos<input type="number" name="prep" min="0" max="120" required></label>
