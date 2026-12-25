@@ -18,3 +18,11 @@ form button{width:100%}fieldset{border:0;padding:0;margin:4px 0 10px;min-width:0
 
 body:has(#painel)>:is(header,main){display:none}
 #painel{position:fixed;inset:0;width:100%;height:100%;border:0;background:#090909}
+
+#campo-convite:not([hidden]){display:block}
+#campo-convite[hidden]{display:none}
+#ajuda-convite{margin:-6px 0 16px}
+#usar-convite,#cancelar-vinculo{width:100%;margin-top:10px;background:transparent;color:inherit}
+#vinculo{padding:18px;background:#151515;border:1px solid #353535;border-radius:12px;overflow-wrap:anywhere}
+#vinculo p:first-child{margin-top:0}
+#confirmar-vinculo{width:100%}

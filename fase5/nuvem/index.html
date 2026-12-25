@@ -5,7 +5,19 @@
 <form id="login" method="post">
 <label>E-mail<input type="email" name="email" required autocomplete="username"></label>
 <label>Senha<input type="password" name="password" required autocomplete="current-password"></label>
+<div id="campo-convite" hidden>
+<label>Código da barbearia<input id="codigo-convite" autocomplete="off" autocapitalize="none" spellcheck="false" disabled required maxlength="36" pattern="[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-4[0-9A-Fa-f]{3}-[89AaBb][0-9A-Fa-f]{3}-[0-9A-Fa-f]{12}" aria-describedby="ajuda-convite"></label>
+<p id="ajuda-convite">Cole o código que recebeu da equipe. Use a conta com o mesmo e-mail do cadastro.</p>
+</div>
 <button>Entrar</button></form>
+<button hidden id="usar-convite" type="button" aria-controls="campo-convite" aria-expanded="false">Tenho um convite</button>
+<section hidden id="vinculo">
+<p>Você quer acessar as reservas do seu cadastro na WV Barbearia com esta conta?</p>
+<strong id="conta-convite"></strong>
+<p>Continue apenas se o cadastro for seu. Depois, basta entrar com e-mail e senha.</p>
+<button id="confirmar-vinculo">Vincular meu cadastro</button>
+<button id="cancelar-vinculo">Cancelar e sair</button>
+</section>
 <button id="primeiro" type="button">Criar ou redefinir senha</button>
 <form id="nova" hidden method="post">
 <p>Use pelo menos 12 caracteres e escolha uma senha exclusiva para a WV.</p>

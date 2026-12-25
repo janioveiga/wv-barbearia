@@ -175,7 +175,7 @@ function eqRows(q){
 }
 function eqHistory(i){
  const rows=bookings.filter(b=>b.clientId===i).sort((a,b)=>b.day-a.day||clock(b.time)-clock(a.time))
- modal(people[i],`<p class="muted">${esc(eqContactLabel(i))}</p>`+ (rows.map(b=>`<p style="border-top:1px solid var(--line);padding-top:12px">${dateLabel(b.day)} · ${b.time} · ${esc(b.status)}<br><span class="muted">${esc(services[b.service].name)} · ${money(b.price)}</span></p>`).join('')||'<p>Ainda sem horários.</p>'))
+ modal(people[i],`<p class="muted">${esc(eqContactLabel(i))}</p>`+ (nuvem?botaoConvite(i):'')+ (rows.map(b=>`<p style="border-top:1px solid var(--line);padding-top:12px">${dateLabel(b.day)} · ${b.time} · ${esc(b.status)}<br><span class="muted">${esc(services[b.service].name)} · ${money(b.price)}</span></p>`).join('')||'<p>Ainda sem horários.</p>'))
 }
 function eqNew(){
  if(offline||role==='Cliente')return

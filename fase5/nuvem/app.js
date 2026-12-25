@@ -4,8 +4,71 @@ const cliente=location.pathname==='/cliente'
 const rota=cliente?'/cliente':'/'
 const titulo=cliente?'Minhas reservas':'Acesso da equipe'
 const principal=document.querySelector('main')
-let config,token,perfil,desmontar
+let config,token,perfil,desmontar,convitePendente,limiteRevisao
+const usarConvite=el('usar-convite'),codigoConvite=el('codigo-convite')
+function mostrarCodigo(ativo){
+ usarConvite.setAttribute('aria-expanded',String(ativo))
+ usarConvite.textContent=ativo?'Entrar sem convite':'Tenho um convite'
+ el('campo-convite').hidden=codigoConvite.disabled=!ativo
+ codigoConvite.value=''
+ login.querySelector('button').textContent=ativo?'Revisar convite':'Entrar'
+ primeiro.hidden=ativo
+}
+usarConvite.onclick=()=>{
+ mostrarCodigo(codigoConvite.disabled)
+ aviso.textContent=''
+ if(!codigoConvite.disabled)codigoConvite.focus()
+}
+function limparConvite(){
+ clearTimeout(limiteRevisao)
+ convitePendente=null
+ el('vinculo').hidden=true
+ el('conta-convite').textContent=''
+ usarConvite.hidden=!cliente
+ mostrarCodigo(false)
+}
+function revisarConvite(codigo,email){
+ convitePendente=codigo
+ limiteRevisao=setTimeout(()=>{
+  if(!convitePendente)return
+  executar(async()=>{
+   await encerrar()
+   aviso.textContent='A revisão do convite expirou. Peça um novo código à barbearia.'
+   login.elements.email.focus()
+  })
+ },15*60*1000)
+ login.reset()
+ primeiro.hidden=login.hidden=usarConvite.hidden=true
+ el('titulo').textContent='Confirmar vínculo'
+ el('conta-convite').textContent=email
+ el('vinculo').hidden=false
+ aviso.textContent=''
+}
+el('cancelar-vinculo').onclick=()=>sair.click()
+el('confirmar-vinculo').onclick=()=>executar(async()=>{
+ if(!cliente||!token||!convitePendente)return
+ clearTimeout(limiteRevisao)
+ const codigo=convitePendente
+ convitePendente=null
+ let aceito=false
+ try{
+  const resultado=await enviar('/rest/v1/rpc/wv_aceitar_convite',{codigo})
+  if(resultado?.linked!==true)throw Error()
+  aceito=true
+  await identificar()
+  limparConvite()
+  await abrirReservas()
+  aviso.textContent=''
+ }catch(e){
+  await encerrar()
+  aviso.textContent=aceito?'Cadastro vinculado. Entre novamente para ver as reservas.':
+   e.status===403?'Não foi possível vincular. Confira o e-mail confirmado e peça um novo código à barbearia.':
+   'Não recebemos a confirmação. Tente entrar sem convite antes de pedir outro código.'
+  login.elements.email.focus()
+ }
+})
 if(cliente){
+ usarConvite.hidden=false
  document.title='WV Barbearia · Reservas'
  el('titulo').textContent=titulo
  principal.querySelector('p').textContent='Cliente · Ambiente de teste'
@@ -22,6 +85,7 @@ function fecharCliente(){
 }
 function limpar(){
  token=perfil=null
+ limparConvite()
  fecharCliente()
  nova.reset()
  nova.hidden=true
@@ -97,7 +161,7 @@ function turno(dados){
 // A sessão fica na página de acesso. O painel recebe apenas dados da equipe.
 let canal
 const operacoes={
- estado:['ler','loja','despesas','meta'],clientes:['ler','criar'],
+ convite:['criar'],estado:['ler','loja','despesas','meta'],clientes:['ler','criar'],
  servicos:['ler','criar','editar'],agenda:['ler','criar','alterar'],
  pausas:['ler','bloquear','desbloquear'],turno:['ler','salvar']
 }
@@ -120,7 +184,8 @@ addEventListener('message',evento=>{
  const sessao=token
  let tema
  try{tema=localStorage.getItem('wv.theme')}catch{}
- porta.postMessage({dono:perfil.dono,nome:perfil.nome,tema})
+ const convites=config.convites===true&&perfil.dono===true
+ porta.postMessage({convites,dono:perfil.dono,nome:perfil.nome,tema})
  canal.onmessage=async({data})=>{
   if(token!==sessao||!token||!painel.isConnected)return
   const {id,recurso,acao,dados}=data
@@ -132,6 +197,10 @@ addEventListener('message',evento=>{
   if(!Object.hasOwn(operacoes,recurso)||!operacoes[recurso].includes(acao))return
   const responder=(status,resultado)=>porta.postMessage({id,status,resultado})
   try{
+   if(recurso==='convite'){
+    if(!convites)return responder(403)
+    return responder(200,await enviar('/rest/v1/rpc/wv_convite',{cliente:dados.cliente}))
+   }
    const resultado=recurso==='turno'?await turno(acao==='ler'?undefined:dados):
     await enviar('/rest/v1/rpc/wv_'+recurso,{acao,dados})
    responder(200,resultado)
@@ -159,15 +228,21 @@ async function executar(acao){
   }
   else if(login.hidden)aviso.textContent='Não foi possível confirmar a alteração. Confira os horários e entre novamente para consultar o registro.'
   else{limpar();aviso.textContent='Entre novamente com uma conta da equipe. Confira os dados e a conexão.'}
- }finally{botoes.forEach(b=>b.disabled=false)}
+ }finally{
+  botoes.forEach(b=>b.disabled=false)
+  if(convitePendente)el('confirmar-vinculo').focus()
+ }
 }
 login.onsubmit=e=>{
  e.preventDefault()
  executar(async()=>{
   const dados=Object.fromEntries(new FormData(login))
+  const codigo=cliente&&!codigoConvite.disabled?codigoConvite.value.toLowerCase():''
+  codigoConvite.value=''
   login.elements.password.value=''
   token=(await enviar('/auth/v1/token?grant_type=password',dados)).access_token
   if(!token)throw Error()
+  if(codigo)return revisarConvite(codigo,dados.email)
   await identificar()
   if(cliente)await abrirReservas()
   else abrirPainel()
@@ -216,12 +291,12 @@ primeiro.onclick=()=>{
  })
 }
 async function encerrar(){
- let ok=true
- try{if(token)await enviar('/auth/v1/logout?scope=local',{})}catch{ok=false}
+ const saida=token?enviar('/auth/v1/logout?scope=local',{}):null
  limpar()
- return ok
+ try{await saida;return true}catch{return false}
 }
 async function retorno(code){
+ usarConvite.hidden=true
  primeiro.hidden=login.hidden=true
  try{
   const pedido=JSON.parse(localStorage.getItem(chave)||'null')

@@ -59,3 +59,15 @@ Use identificadores UUID, id de reserva na versão 4, data AAAA-MM-DD e hora HH:
 A rota local `/cliente` usa o catálogo após a autenticação. O pacote de equipe usa `somenteEquipe` e mantém a rota desativada. A confirmação compara o valor exibido em centavos e a duração em minutos com o serviço no banco. Um conflito retorna 409 à tela e exige nova revisão.
 
 Para reproduzir na pasta fase5/nuvem com as ferramentas do projeto já disponíveis, use `node teste-cliente.mjs`, `node teste-sessao-cliente.mjs` e `node teste-senha.mjs`. São testes locais com credenciais fictícias. O primeiro exige a imagem local postgres:17-alpine. Os demais simulam as respostas. Não habilitar o retorno de recuperação de senha para /cliente na nuvem até revisar o vínculo, a configuração de redirecionamento e o fluxo de primeiro acesso.
+
+### Vincular uma conta existente ao cadastro da barbearia
+
+Funcionalidade em teste local. O cliente precisa ter conta com e-mail confirmado e senha, além de cadastro na loja com o mesmo e-mail. Ainda falta permitir a criação da conta no aplicativo.
+
+1. No painel local, o dono abre Clientes, seleciona o cadastro e escolhe **Criar convite**. Após revisar, toca em **Gerar código**. A equipe deve entregar o código diretamente ao titular.
+2. Em /cliente, o cliente escolhe **Tenho um convite**, informa e-mail, senha e código e toca em **Revisar convite**. Só **Vincular meu cadastro** faz a associação.
+3. Depois basta entrar sem código para consultar inclusive reservas anteriores.
+
+O código vale por 15 minutos desde a geração e funciona uma vez. Um novo convite substitui o anterior. O banco guarda um resumo do código e registra as ações sem o código original. A confirmação exige o mesmo e-mail confirmado, cadastro livre e emissor ainda autorizado. O vínculo é recusado se a conta já estiver vinculada a outro cliente. Um cadastro já vinculado pode ainda mostrar a opção de gerar convite, mas o banco recusa a emissão.
+
+No banco temporário, teste-banco.sh inclui vinculo.sql e teste-vinculo.sql. As funções wv_convite e wv_aceitar_convite não foram adicionadas a preparar.sh nem instaladas na nuvem. O modo somenteEquipe mantém os convites desligados. Para repetir a integração local, rode node teste-vinculo.mjs e node teste-convite-ui.mjs nesta pasta. O teste da interface do dono fica em wv/test-convite.cjs e deve ser executado na pasta wv. E-mail, senha e transporte ao Supabase são simulados.
