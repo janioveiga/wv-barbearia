@@ -1,6 +1,6 @@
 # WV Barbearia • Demonstração local com banco
 
-Este primeiro recorte grava o estado de funcionamento, a meta mensal, as despesas e os novos cadastros de clientes. A abertura e o fechamento não retiram reservas do calendário. Os demais dados, inclusive faturamento, atendimentos e horários, permanecem simulados no navegador. Use exclusivamente dados fictícios.
+A demonstração local grava os horários criados pela equipe, atendimentos, recebimentos, funcionamento, meta, despesas e clientes. Duas despesas fictícias são criadas na primeira abertura. O relógio de serviço é simulado às 13h50. Use somente exemplos fictícios.
 
 ## Como iniciar
 
@@ -33,6 +33,12 @@ Com Playwright e Chromium já disponíveis no ambiente Linux de desenvolvimento,
 
 Em Clientes ou em Novo horário, informe nome e um e-mail ou telefone brasileiro com DDD. O sistema usa um identificador fixo para cada pessoa. O dono pode consultar todos os novos cadastros. O barbeiro consulta os que criou. O cliente não acessa a lista. As mensagens de conflito não incluem o nome de outra pessoa. A seleção de homônimos mostra o contato completo apenas se as máscaras coincidirem.
 
-Os clientes de exemplo que já aparecem na agenda são gerados pelo protótipo. Os novos cadastros ficam no PostgreSQL. Se você cadastrar alguém ao marcar um horário, o cadastro permanece depois da recarga. O horário ainda é simulado e se perde na recarga. Na demonstração, a troca de perfil é livre e não autentica ninguém.
+No modo com banco, os cadastros e horários da equipe permanecem após recarregar. Um cadastro pode permanecer mesmo quando o horário solicitado for recusado. A tela do cliente recebe apenas os horários ocupados e o tempo reservado. As próprias marcações desse perfil são simulações que ficam separadas da agenda da equipe.
 
 Para conferir os cadastros e as permissões em um banco descartável, execute `node fase5/teste-clientes.mjs` a partir da raiz do projeto.
+
+## Agenda da equipe
+
+Use o perfil Dono ou Barbeiro e escolha Novo horário. A demonstração usa um profissional, quatro serviços, horários das 9 às 19 horas, intervalos de 10 minutos e preparo de 5 minutos. O servidor aplica a migração 003 no início. Reservas futuras podem ser remarcadas ou canceladas. A conclusão e a falta estão disponíveis a partir da data marcada. O botão de desfazer depende da versão da última alteração desta sessão. As pausas ainda só bloqueiam esta aba.
+
+Os testes teste-agenda.mjs, teste-reservas.mjs e teste-banco-agenda.mjs exercitam a agenda. Os códigos enviados ao celular e as contas de usuário ainda são simulações. Não exponha este servidor à internet.
