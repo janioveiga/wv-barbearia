@@ -1,7 +1,5 @@
 const el=id=>document.getElementById(id)
-const login=el('login'),form=el('turno'),sair=el('sair'),aviso=el('aviso')
-const campos=['start','end','prep','step','lead','cancel']
-const nova=el('nova'),primeiro=el('primeiro')
+const login=el('login'),sair=el('sair'),aviso=el('aviso')
 let config,token,perfil
 function limpar(){
  token=perfil=null
@@ -9,8 +7,9 @@ function limpar(){
  nova.hidden=true
  primeiro.hidden=false
  ocultarSenhas()
- form.reset()
- form.hidden=sair.hidden=true
+ canal?.close()
+ el('painel')?.remove()
+ sair.hidden=true
  login.hidden=false
  login.reset()
  el('titulo').textContent='Acesso da equipe'
@@ -20,23 +19,68 @@ async function enviar(path,body,method='POST'){
  const r=await fetch(config.url+path,{method,redirect:'error',credentials:'omit',cache:'no-store',
   signal:AbortSignal.timeout(12000),headers:{apikey:config.key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},
   body:JSON.stringify(body)})
- if(r.status===401||r.status===403){limpar();throw Error()}
- if(!r.ok)throw Error()
+ if(!r.ok){
+  const {code}=await r.json().catch(()=>({}))
+  const status=['23505','23P01','40001','P0002'].includes(code)?409:code==='42501'?403:r.status
+  throw Object.assign(Error(),{status})
+ }
  return r.status===204?null:r.json()
 }
 function turno(dados){
  const {unidade,profissional}=perfil
  return enviar('/rest/v1/rpc/'+(dados?'wv_salvar_turno':'wv_turno'),{unidade,profissional,dados})
 }
-function mostrar(t){
- if(!campos.every(k=>Number.isInteger(t?.[k])))throw Error()
- for(const k of campos)form.elements[k].value=['start','end'].includes(k)?
-  [Math.floor(t[k]/60),t[k]%60].map(n=>String(n).padStart(2,'0')).join(':'):t[k]
- el('gerais').disabled=!perfil.dono
- el('titulo').textContent='Turno de '+perfil.nome
- primeiro.hidden=login.hidden=true
- form.hidden=sair.hidden=false
+// A sessão fica na página de acesso. O painel recebe apenas dados da equipe.
+let canal
+const operacoes={
+ estado:['ler','loja','despesas','meta'],clientes:['ler','criar'],
+ servicos:['ler','criar','editar'],agenda:['ler','criar','alterar'],
+ pausas:['ler','bloquear','desbloquear'],turno:['ler','salvar']
 }
+function abrirPainel(){
+ primeiro.hidden=login.hidden=true
+ const painel=document.createElement('iframe')
+ painel.id='painel'
+ painel.title='Painel da equipe'
+ painel.sandbox='allow-scripts allow-modals allow-forms'
+ painel.src='/painel#'+crypto.randomUUID()
+ document.body.append(painel)
+}
+addEventListener('message',evento=>{
+ const painel=el('painel')
+ if(!token||!perfil||!painel||evento.source!==painel.contentWindow||
+    evento.data!==new URL(painel.src).hash||!evento.ports[0])return
+ canal?.close()
+ const porta=evento.ports[0]
+ canal=porta
+ const sessao=token
+ let tema
+ try{tema=localStorage.getItem('wv.theme')}catch{}
+ porta.postMessage({dono:perfil.dono,nome:perfil.nome,tema})
+ canal.onmessage=async({data})=>{
+  if(token!==sessao||!token||!painel.isConnected)return
+  const {id,recurso,acao,dados}=data
+  if(recurso==='tema'&&['dark','light'].includes(dados)){
+   try{localStorage.setItem('wv.theme',dados)}catch{}
+   return
+  }
+  if(recurso==='sair'){sair.click();return}
+  if(!Object.hasOwn(operacoes,recurso)||!operacoes[recurso].includes(acao))return
+  const responder=(status,resultado)=>porta.postMessage({id,status,resultado})
+  try{
+   const resultado=recurso==='turno'?await turno(acao==='ler'?undefined:dados):
+    await enviar('/rest/v1/rpc/wv_'+recurso,{acao,dados})
+   responder(200,resultado)
+  }catch(e){
+   if(e.status===401&&token===sessao){
+    limpar()
+    aviso.textContent='Sua sessão expirou. Entre novamente.'
+    return
+   }
+   responder(e.status||503)
+  }
+ }
+})
 async function executar(acao){
  const botoes=document.querySelectorAll('button')
  if(sair.disabled)return
@@ -57,24 +101,13 @@ login.onsubmit=e=>{
   if(!token)throw Error()
   perfil=await enviar('/rest/v1/rpc/wv_meu_perfil',{})
   if(!perfil?.profissional)throw Error()
-  mostrar(await turno())
+  abrirPainel()
   aviso.textContent=''
  })
 }
-form.onsubmit=e=>{
- e.preventDefault()
- executar(async()=>{
-  const valores=campos.map(k=>{
-   const v=form.elements[k].value
-   return [k,v.includes(':')?Number(v.slice(0,2))*60+Number(v.slice(3)):Number(v)]
-  })
-  const dados=Object.fromEntries(valores)
-  if(dados.end-dados.start<60+dados.prep){aviso.textContent='Reserve tempo para o serviço mais longo e o preparo.';return}
-  mostrar(await turno(dados))
-  aviso.textContent='Horários salvos.'
- })
-}
 sair.onclick=()=>executar(async()=>{
+ canal?.close()
+ if(el('painel'))el('painel').hidden=true
  try{await enviar('/auth/v1/logout?scope=local',{});aviso.textContent='Você saiu.'}
  catch{aviso.textContent='Sessão apagada neste navegador. Não foi possível confirmar a saída no servidor.'}
  finally{limpar()}

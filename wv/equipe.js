@@ -112,7 +112,7 @@ function eqConflict(d,start,end){
 }
 function suggestPause(){
  const d=+$('eqDay').value
- let start=d?settings.start:Math.max(NOW,settings.start)
+ let start=d?settings.start:Math.max(NOW+(nuvem?1:0),settings.start)
  while(start+30<=settings.end&&eqConflict(d,start,start+30))start++
  const free=start+30<=settings.end
  $('eqStart').value=free?hour(start):''
@@ -158,7 +158,7 @@ function confirmRelease(index){
  }
 }
 function clients(){
- return `<section class="clientDirectory"><div class="directoryTools"><input type="search" placeholder="Buscar nome, e-mail ou telefone" aria-label="Buscar nome, e-mail ou telefone" oninput="$('eqList').innerHTML=eqRows(this.value)"><button class="newSlot" onclick="eqNew()" ${offline?'disabled':''}>${icon('Plus')} Novo cliente</button></div><div id="eqList">${eqRows('')}</div></section>`
+ return `<section class="clientDirectory">${nuvem?'<p class="muted">Visitas na sua agenda nos últimos 120 dias.</p>':''}<div class="directoryTools"><input type="search" placeholder="Buscar nome, e-mail ou telefone" aria-label="Buscar nome, e-mail ou telefone" oninput="$('eqList').innerHTML=eqRows(this.value)"><button class="newSlot" onclick="eqNew()" ${offline?'disabled':''}>${icon('Plus')} Novo cliente</button></div><div id="eqList">${eqRows('')}</div></section>`
 }
 function eqHint(i){
  const contact=eqContacts.get(i)||''

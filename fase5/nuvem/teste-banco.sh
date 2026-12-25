@@ -14,6 +14,7 @@ done
  bash preparar.sh
  cat conferir-turno.sql
  cat teste.sql
+ cat teste-cadastros.sql teste-financeiro.sql teste-agenda.sql
  echo "insert into auth.users(id,email_confirmed_at) values ('10000000-0000-4000-8000-000000000001',now());"
  sed "s/conta uuid := null/conta uuid := '10000000-0000-4000-8000-000000000001'/" vincular-dono.sql
  echo "select count(*) as donos_de_teste from public.profissionais where dono;"

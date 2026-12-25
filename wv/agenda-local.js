@@ -21,7 +21,7 @@ async function localAgenda(profileName,method='GET',body,contacts,resource='agen
  if(offline||localBusy){toast('Aguarde a conexão para atualizar a agenda.');return false}
  localBusy=true
  try{
-  const request=(verb,data,path=resource)=>fetch('/api/'+path,{
+  const request=(verb,data,path=resource)=>bancoFetch('/api/'+path,{
     method:verb,cache:'no-store',mode:'same-origin',signal:AbortSignal.timeout(10000),
     headers:{'X-WV-Perfil':profileName,...(data?{'Content-Type':'application/json'}:{})},
     body:data?JSON.stringify(data):undefined

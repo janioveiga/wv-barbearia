@@ -2,7 +2,7 @@ import base64, pathlib, subprocess,json,re
 p=pathlib.Path
 def data(name):
  return base64.b64encode(p('assets/'+name).read_bytes()).decode()
-js='\n'.join(p(f+'.js').read_text() for f in ['app','cliente','distribuicao','linha','metricas','config','equipe','local','agenda-local'])
+js='\n'.join(p(f+'.js').read_text() for f in ['app','cliente','distribuicao','linha','metricas','config','equipe','local','agenda-local','nuvem'])
 names=list(set(re.findall(r"icon\(['\"]([A-Za-z0-9]+)",js)+['Calendar','CalendarDays','House','Users','ChartNoAxesCombined','SlidersHorizontal','Wifi','WifiOff','Scissors','UserRound','CircleDollarSign','Settings','ChartColumn','ChevronRight','Check','Clock','ArrowUpRight','X']))
 icons=subprocess.check_output(['node','-e',f"""const l=require('lucide');console.log(JSON.stringify(Object.fromEntries({json.dumps(names)}.map(n=>[n,l[n]]))))"""]).decode()
 font=''.join('@font-face{font-family:"'+face+'";font-weight:'+weight+';src:url(data:font/ttf;base64,'+data(file+'.ttf')+')}' for face,weight,file in [('Inter','400','Inter'),('Barlow Condensed','700','Barlow')])
@@ -10,6 +10,8 @@ html='''<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="view
 p('index.html').write_text(html)
 licenses='\n'.join(x.read_text() for x in p('assets').glob('*LICENSE*'))
 p('index.html').write_text(html.replace('</body>','<!-- '+licenses.replace('--','—')+' --></body>'))
+panel=p('index.html').read_text().replace('<script>const icons=', '<script>window.WV_NUVEM=true;const icons=').replace('startWV()</script>', 'iniciarEquipe()</script>')
+p('painel.html').write_text(re.sub(r' +$','',panel,flags=re.M))
 brand='''<!DOCTYPE html><html lang="pt-BR"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WV • Monte Carmelo • Guia visual</title><style>'''+font+p('style.css').read_text()+p('distribuicao.css').read_text()+p('paineis.css').read_text()+'''
 .ident{padding:5vw;max-width:1200px;margin:auto}.head{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #444;padding-bottom:24px}
 .signature{width:min(480px,95%);margin:70px auto;text-align:center}.signature svg{width:78%}.signature strong{display:block;font-size:clamp(15px,4vw,36px);letter-spacing:.34em;margin-left:.34em}.palette{display:flex;flex-wrap:wrap;margin:20px 0 45px}.swatch{flex:1;min-width:100px;min-height:96px;padding:15px;display:flex;align-items:end;font-weight:600}.samples{display:flex;gap:50px;flex-wrap:wrap}.samples>div{flex:auto}.samples h2{font-size:44px;margin-top:15px}

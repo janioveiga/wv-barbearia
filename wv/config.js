@@ -12,7 +12,7 @@ async function cfgToggle(){
  cfgCommit(settings.open?'Loja aberta':'Loja fechada · reservas mantidas')
 }
 function cfgService(i){
- if(wvLocal)return toast('A agenda local usa o catálogo fixo. Edite os serviços no protótipo avulso.')
+ if(wvLocal&&!nuvem)return toast('A agenda local usa o catálogo fixo. Edite os serviços no protótipo avulso.')
  if(!cfgCan())return
  const s=services[i]
  modal(s?'Editar serviço':'Novo serviço',`<form class="stack" onsubmit="event.preventDefault();cfgStore(this,${i});return false">
@@ -28,6 +28,7 @@ function cfgStore(f,i){
  if(!name||!price||!Number.isInteger(min)||min<1||min+settings.prep>settings.end-settings.start||services.some((s,k)=>i!==k&&s.name.toLowerCase()===name.toLowerCase())){
  f.querySelector('output').textContent='Use um nome diferente dos serviços atuais, um preço maior que zero e uma duração que caiba no turno.';return
  }
+ if(nuvem)return salvarServico(f,i,{name,price,min})
  services[i]={name,price,min}
  cfgCommit('Serviço salvo')
 }
@@ -77,7 +78,7 @@ function cfgAlerts(f){
 }
 function config(){
  const s=settings,owner=role==='Dono',a=owner?s:cfgOther
- const action=(fn,text,enabled=owner)=>enabled&&(!wvLocal||fn==='cfgToggle()'||fn==='cfgHours()')?`<button class="cfgEdit" onclick="${fn}" ${offline?'disabled':''}>${text}</button>`:''
+ const action=(fn,text,enabled=owner)=>enabled&&(nuvem||!wvLocal||fn==='cfgToggle()'||fn==='cfgHours()')?`<button class="cfgEdit" onclick="${fn}" ${offline?'disabled':''}>${text}</button>`:''
  const mins=n=>n===1?'1 minuto':n+' minutos'
  const rows=[
   ['Expediente',hour(s.start)+' às '+hour(s.end)],
@@ -120,15 +121,15 @@ function config(){
  <section><div class="cfgLine cfgHeading"><h2>Turno e reservas</h2>${action('cfgHours()','Editar turno',true)}</div>
  ${rows.map(([k,v])=>`<div class="cfgLine cfgRule"><span>${k}</span><b>${v}</b></div>`).join('')}</section>
  <section><div class="cfgLine cfgHeading"><h2>Serviços</h2>${action('cfgService('+services.length+')','Novo serviço')}</div>
- ${wvLocal?'<p class="cfgNote">A agenda local usa este catálogo fixo.</p>':''}
+ ${wvLocal&&!nuvem?'<p class="cfgNote">A agenda local usa este catálogo fixo.</p>':''}
  ${!services.length?'<p>Nenhum serviço cadastrado.</p>':''}
  ${services.map((item,i)=>`<div class="cfgLine"><div><strong>${esc(item.name)}</strong><small>${money(item.price)} · ${mins(item.min)}</small></div>${action('cfgService('+i+')','Editar')}</div>`).join('')}</section>
- <section><div class="cfgLine cfgHeading"><h2>Avisos pelo WhatsApp</h2></div>
+ ${nuvem?'<section><div class="cfgLine cfgHeading"><h2>Acesso da equipe</h2></div><p class="cfgNote">'+esc(profissional)+' · '+role+'</p><p class="cfgNote">Os avisos pelo WhatsApp ainda não estão ativos.</p></section>':`<section><div class="cfgLine cfgHeading"><h2>Avisos pelo WhatsApp</h2></div>
  <p class="cfgNote">Nesta demonstração, os avisos não são enviados.</p>
  <form onsubmit="event.preventDefault();cfgAlerts(this)">
  <label class="cfgLine">Mudanças na agenda de hoje<input type="checkbox" name="alerts" ${a.alerts?'checked':''} ${offline?'disabled':''}></label>
  <label class="cfgLine">Resumo da manhã<input type="checkbox" name="summary" ${a.summary?'checked':''} ${offline?'disabled':''}></label>
  <label class="cfgLine">Lembrar antes do atendimento<select name="reminder" ${offline?'disabled':''}>${[0,5,10,15,30,60].map(t=>`<option value="${t}" ${a.reminder===t?'selected':''}>${t===60?'1 hora':t?mins(t):'Sem lembrete'}</option>`).join('')}</select></label>
- <button class="primary" ${offline?'disabled':''}>Salvar preferências</button></form></section>
+ <button class="primary" ${offline?'disabled':''}>Salvar preferências</button></form></section>`}
  </div></div>`
 }

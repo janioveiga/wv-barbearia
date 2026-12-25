@@ -1,7 +1,7 @@
 let metPeriod = 'Mês'
 let metDay = 0
 const metCategories = ['Aluguel','Água e energia','Internet','Produtos','Equipamentos','Manutenção','Impostos','Outras despesas']
-const metExpenses = [{item:'Creme de barbear',category:'Produtos',amount:85,day:0},{item:'Aluguel da loja',category:'Aluguel',amount:940,day:1-dateAt(0).getDate()}]
+const metExpenses = nuvem?[]:[{item:'Creme de barbear',category:'Produtos',amount:85,day:0},{item:'Aluguel da loja',category:'Aluguel',amount:940,day:1-dateAt(0).getDate()}]
 function metDateValue(day) {
   const date=dateAt(day)
   return [date.getFullYear(),pad(date.getMonth()+1),pad(date.getDate())].join('-')
@@ -185,6 +185,7 @@ ${owner?`<div class="between"><span>Recebido no período</span><b>${money(cash)}
 ${owner?metBalance(income,cost,done.length):metVisitSummary(done.length,income)}
 <section class="panel metPeople"><h2>Clientes e retorno</h2>
 ${metVisitors(visitors.size,repeat)}
+${nuvem?'<p class="muted">Clientes novos e retornos consideram os últimos 120 dias da sua agenda.</p>':''}
 <p class="muted">Clientes recorrentes já tinham vindo antes do período escolhido.</p>
 <details><summary>Retorno em 30 dias · ${metRatio(returned,unique(base).size)}</summary>
 <p class="muted">${returned} de ${unique(base).size} clientes que vieram pela primeira vez entre ${metDateLabel(-60)} e ${metDateLabel(-31)} voltaram em até 30 dias. Essa janela é calculada a partir de hoje.</p></details></section>

@@ -1,13 +1,13 @@
 // Integração exclusiva da demonstração local. O HTML avulso permanece autônomo.
-const wvLocal=window.WV_LOCAL===true && location.hostname==='127.0.0.1'
+const wvLocal=nuvem||window.WV_LOCAL===true && location.hostname==='127.0.0.1'
 let localBusy=false, localReady=false
 async function localRequest(method,path,body){
- if(!wvLocal||role!=='Dono'||localBusy)return false
+ if(!wvLocal||(role!=='Dono'&&!(nuvem&&method==='GET'))||localBusy)return false
  if(offline){toast('Reconecte para salvar no banco local.');return false}
- if(!localReady&&method!=='GET'){toast('Atualize a página para carregar o banco local.');return false}
+ if(!localReady&&method!=='GET'){toast('Atualize a página para carregar os dados da barbearia.');return false}
  localBusy=true
  try{
-  const response=await fetch('/api/'+path,{
+  const response=await bancoFetch('/api/'+path,{
    method,cache:'no-store',mode:'same-origin',signal:AbortSignal.timeout(8000),
    headers:{'X-WV-Perfil':'Dono',...(body?{'Content-Type':'application/json'}:{})},
    body:body?JSON.stringify(body):undefined
@@ -21,7 +21,7 @@ async function localRequest(method,path,body){
   localReady=true
   return true
  }catch{
-  toast(method==='GET'?'Não foi possível abrir o banco local. Atualize a página.':'Não foi possível confirmar a alteração. Confira a conexão e tente de novo.')
+  toast(method==='GET'?'Não foi possível abrir os dados da barbearia. Atualize a página.':'Não foi possível confirmar a alteração. Confira a conexão e tente de novo.')
   return false
  }finally{localBusy=false}
 }
@@ -33,8 +33,8 @@ async function startWV(){
    bookings.length=0
   }
   $('root').innerHTML='<main class="wrap" role="status">Carregando a barbearia…</main>'
-  if(!await localRequest('GET','estado')||!await localClients(role)||!await localAgenda(role)){
-   $('root').innerHTML='<main class="wrap"><p>Banco local indisponível.</p><button class="primary" onclick="startWV()">Tentar de novo</button></main>'
+  if((nuvem&&!await carregarCatalogo())||!await localRequest('GET','estado')||!await localClients(role)||!await localAgenda(role)){
+   $('root').innerHTML='<main class="wrap"><p>Não foi possível carregar a barbearia.</p><button class="primary" onclick="startWV()">Tentar de novo</button>'+(nuvem?'<button onclick="sairEquipe()">Sair</button>':'')+'</main>'
    return
   }
  }
@@ -50,7 +50,7 @@ async function localClients(profileName,customer,stage=false){
  try{
   let rows=[]
   if(profileName!=='Cliente'){
-   const response=await fetch('/api/clientes',{
+   const response=await bancoFetch('/api/clientes',{
     method:customer?'POST':'GET',cache:'no-store',mode:'same-origin',signal:AbortSignal.timeout(8000),
     headers:{'X-WV-Perfil':profileName,...(customer?{'Content-Type':'application/json'}:{})},
     body:customer?JSON.stringify(customer):undefined
@@ -120,7 +120,7 @@ async function localSaveShift(data){
  if(!wvLocal||!localReady||offline||localBusy||role==='Cliente')return 'Aguarde a conexão para salvar o turno.'
  localBusy=true
  try{
-  const response=await fetch('/api/turno',{
+  const response=await bancoFetch('/api/turno',{
    method:'PUT',cache:'no-store',mode:'same-origin',signal:AbortSignal.timeout(10000),
    headers:{'X-WV-Perfil':role,'Content-Type':'application/json'},body:JSON.stringify(data)
   })

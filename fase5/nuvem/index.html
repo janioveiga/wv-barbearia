@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WV Barbearia · Turno</title>
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WV Barbearia · Equipe</title>
 <link rel="stylesheet" href="/estilo.css"><link rel="icon" href="/WV.svg"><script type="module" src="/app.js"></script>
 <header><img width="76" src="/WV.svg" alt="WV Barbearia"><button hidden id="sair">Sair</button></header>
 <main><p>Equipe · Ambiente de teste</p><h1 id="titulo">Acesso da equipe</h1>
@@ -13,11 +13,4 @@
 <label>Repita a senha<input id="senha2" type="password" autocomplete="new-password" minlength="12" required></label>
 <label class="exibir"><input type="checkbox" id="visivel">Mostrar senhas</label>
 <button>Salvar senha</button></form>
-<form id="turno" hidden method="post">
-<div><label>Início<input type="time" name="start" required></label><label>Fim<input type="time" name="end" required></label></div>
-<label>Preparo entre clientes, em minutos<input type="number" name="prep" min="0" max="120" required></label>
-<fieldset id="gerais"><legend>Regras da barbearia</legend>
-<label>Intervalo entre opções, em minutos<input type="number" name="step" min="1" max="120" required></label>
-<label>Antecedência para reservar, em minutos<input type="number" name="lead" min="0" max="10080" required></label>
-<label>Prazo para cancelar, em horas<input type="number" name="cancel" min="0" max="168" required></label></fieldset>
-<button>Salvar horários</button></form><p role="status" id="aviso"></p></main></html>
+<p role="status" id="aviso"></p></main></html>
