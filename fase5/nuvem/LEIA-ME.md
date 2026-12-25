@@ -46,10 +46,16 @@ Execute `bash teste-banco.sh` com a imagem postgres:17-alpine disponível. O tes
 
 | Ação | Campos em dados |
 |---|---|
+| catalogo | objeto vazio, devolve loja, data e hora locais, serviços e profissionais |
 | ler | objeto vazio |
-| vagas | service, date, professional opcional |
-| criar | id, service, date, time, professional opcional |
+| vagas | service, date e professional opcional para nova reserva. Para remarcar, id e date |
+| criar | id, service, date, time, expectedCents, expectedMinutes e professional opcional |
 | remarcar | id, version, date, time |
 | cancelar | id, version |
 
 Use identificadores UUID, id de reserva na versão 4, data AAAA-MM-DD e hora HH:MM em São Paulo. Omita professional para escolher qualquer barbeiro livre. A consulta de novas vagas devolve times com as horas livres. As demais ações devolvem bookings do cliente. O histórico ainda não tem paginação. A tela de demonstração não chama a função.
+
+
+A rota local `/cliente` usa o catálogo após a autenticação. O pacote de equipe usa `somenteEquipe` e mantém a rota desativada. A confirmação compara o valor exibido em centavos e a duração em minutos com o serviço no banco. Um conflito retorna 409 à tela e exige nova revisão.
+
+Para reproduzir na pasta fase5/nuvem com as ferramentas do projeto já disponíveis, use `node teste-cliente.mjs`, `node teste-sessao-cliente.mjs` e `node teste-senha.mjs`. São testes locais com credenciais fictícias. O primeiro exige a imagem local postgres:17-alpine. Os demais simulam as respostas. Não habilitar o retorno de recuperação de senha para /cliente na nuvem até revisar o vínculo, a configuração de redirecionamento e o fluxo de primeiro acesso.

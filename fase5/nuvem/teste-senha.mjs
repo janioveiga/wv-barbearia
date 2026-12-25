@@ -10,7 +10,7 @@ await once(server,'listening')
 const site='http://localhost:'+server.address().port
 const browser=await chromium.launch({executablePath:'/usr/bin/chromium'})
 try{
- for(const width of [320,390,1366]){
+ for(const rota of ["/cliente","/"])for(const width of [320,390,1366]){
   const context=await browser.newContext({viewport:{width,height:750}})
   context.setDefaultTimeout(4000)
   const errors=[],email='teste@example.org',password=randomUUID()
@@ -22,6 +22,7 @@ try{
    const data=req.postDataJSON()
    const reply=json=>route.fulfill({headers,json})
    if(path==='/auth/v1/recover'){
+    assert.equal(new URL(req.url()).searchParams.get('redirect_to'),site+rota)
     assert.equal(data.code_challenge_method,'s256')
     assert.equal(data.email,email)
     challenge=data.code_challenge
@@ -34,7 +35,11 @@ try{
     return reply({access_token:'teste',user:{email}})
    }
    assert.equal(req.headers().authorization,'Bearer teste')
-   if(path==='/rest/v1/rpc/wv_meu_perfil')return reply(restricted?null:{profissional:'p',unidade:'u',dono:true})
+   if(rota==='/cliente'&&path==='/rest/v1/rpc/wv_autoatendimento'){
+    assert.deepEqual(data,{acao:'catalogo',dados:{}})
+    return reply(restricted?null:{services:[],professionals:[]})
+   }
+   if(rota==='/'&&path==='/rest/v1/rpc/wv_meu_perfil')return reply(restricted?null:{profissional:'p',unidade:'u',dono:true})
    if(path==='/auth/v1/user'){
     assert.equal(req.method(),'PUT')
     assert(data.password===password)
@@ -47,7 +52,7 @@ try{
   const abrir=async(query='')=>{
    const page=await context.newPage()
    page.on('pageerror',e=>errors.push(e.message))
-   await page.goto(site+'/'+query)
+   await page.goto(site+rota+query)
    return page
   }
   const p=await abrir()
@@ -60,7 +65,7 @@ try{
   await solicitar()
   const q=await abrir('?code=teste')
   await q.waitForSelector('#nova:visible')
-  assert.equal(q.url(),site+'/')
+  assert.equal(q.url(),site+rota)
   assert(await q.evaluate(()=>document.body.scrollWidth<=innerWidth&&!localStorage.length))
   await q.fill('#senha1',password)
   await q.fill('#senha2',randomUUID())
@@ -84,6 +89,6 @@ try{
   assert.equal(logout,2)
   assert.deepEqual(errors,[])
   await context.close()
-  console.log(width,'px · simulação OK · pedido, retorno em outra aba, divergência, senha, saída, link repetido e ausência de vínculo')
+  console.log(rota,width,'px · simulação OK · pedido, retorno em outra aba, divergência, senha, saída, link repetido e ausência de vínculo')
  }
 }finally{await browser.close();server.close()}

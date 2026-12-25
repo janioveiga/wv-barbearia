@@ -1,8 +1,28 @@
 const el=id=>document.getElementById(id)
 const login=el('login'),sair=el('sair'),aviso=el('aviso')
-let config,token,perfil
+const cliente=location.pathname==='/cliente'
+const rota=cliente?'/cliente':'/'
+const titulo=cliente?'Minhas reservas':'Acesso da equipe'
+const principal=document.querySelector('main')
+let config,token,perfil,desmontar
+if(cliente){
+ document.title='WV Barbearia · Reservas'
+ el('titulo').textContent=titulo
+ principal.querySelector('p').textContent='Cliente · Ambiente de teste'
+ const css=document.createElement('link')
+ css.rel='stylesheet'
+ css.href='/cliente.css'
+ document.head.append(css)
+}
+function fecharCliente(){
+ desmontar?.()
+ desmontar=null
+ el('cliente')?.remove()
+ principal.hidden=false
+}
 function limpar(){
  token=perfil=null
+ fecharCliente()
  nova.reset()
  nova.hidden=true
  primeiro.hidden=false
@@ -12,7 +32,7 @@ function limpar(){
  sair.hidden=true
  login.hidden=false
  login.reset()
- el('titulo').textContent='Acesso da equipe'
+ el('titulo').textContent=titulo
 }
 async function enviar(path,body,method='POST'){
  config??=await (await fetch('/config')).json()
@@ -21,10 +41,54 @@ async function enviar(path,body,method='POST'){
   body:JSON.stringify(body)})
  if(!r.ok){
   const {code}=await r.json().catch(()=>({}))
-  const status=['23505','23P01','40001','P0002'].includes(code)?409:code==='42501'?403:r.status
+  const status=['23505','23P01','40001','P0002'].includes(code)?409:code==='42501'?403:['23503','23514'].includes(code)?422:r.status
   throw Object.assign(Error(),{status})
  }
  return r.status===204?null:r.json()
+}
+async function identificar(){
+ if(cliente){
+  const catalogo=await enviar('/rest/v1/rpc/wv_autoatendimento',{acao:'catalogo',dados:{}})
+  if(!Array.isArray(catalogo?.services)||!Array.isArray(catalogo?.professionals))throw Error()
+  perfil={catalogo}
+ }else{
+  perfil=await enviar('/rest/v1/rpc/wv_meu_perfil',{})
+  if(!perfil?.profissional)throw Error()
+ }
+}
+async function abrirReservas(){
+ const {abrirCliente}=await import('./cliente.js')
+ const area=document.createElement('section')
+ area.id='cliente'
+ area.setAttribute('aria-label','Reservas')
+ document.body.append(area)
+ const sessao=token
+ const ativa=()=>area.isConnected&&token===sessao
+ const expirarSessao=()=>{
+  if(!ativa())return
+  limpar()
+  aviso.textContent='Sua sessão expirou. Entre novamente.'
+  login.elements.email.focus()
+ }
+ const rpc=async(acao,dados={})=>{
+  if(!ativa())throw Object.assign(Error(),{status:401})
+  if(acao==='catalogo'&&perfil.catalogo){
+   const inicial=perfil.catalogo
+   delete perfil.catalogo
+   return inicial
+  }
+  try{
+   const resposta=await enviar('/rest/v1/rpc/wv_autoatendimento',{acao,dados})
+   if(!ativa())throw Object.assign(Error(),{status:401})
+   return resposta
+  }catch(e){
+   if(e.status===401||e.status===403)expirarSessao()
+   throw e
+  }
+ }
+ desmontar=abrirCliente(rpc,expirarSessao)
+ principal.hidden=true
+ sair.hidden=false
 }
 function turno(dados){
  const {unidade,profissional}=perfil
@@ -88,7 +152,12 @@ async function executar(acao){
  aviso.textContent='Aguarde…'
  try{await acao()}
  catch{
-  if(login.hidden)aviso.textContent='Não foi possível confirmar a alteração. Confira os horários e entre novamente para consultar o registro.'
+  if(cliente&&!login.hidden){
+   await encerrar()
+   aviso.textContent='Confira o e-mail, a senha e a conexão. Se o problema continuar, peça à barbearia para conferir seu cadastro.'
+   login.elements.email.focus()
+  }
+  else if(login.hidden)aviso.textContent='Não foi possível confirmar a alteração. Confira os horários e entre novamente para consultar o registro.'
   else{limpar();aviso.textContent='Entre novamente com uma conta da equipe. Confira os dados e a conexão.'}
  }finally{botoes.forEach(b=>b.disabled=false)}
 }
@@ -99,22 +168,22 @@ login.onsubmit=e=>{
   login.elements.password.value=''
   token=(await enviar('/auth/v1/token?grant_type=password',dados)).access_token
   if(!token)throw Error()
-  perfil=await enviar('/rest/v1/rpc/wv_meu_perfil',{})
-  if(!perfil?.profissional)throw Error()
-  abrirPainel()
+  await identificar()
+  if(cliente)await abrirReservas()
+  else abrirPainel()
   aviso.textContent=''
  })
 }
 sair.onclick=()=>executar(async()=>{
- canal?.close()
- if(el('painel'))el('painel').hidden=true
- try{await enviar('/auth/v1/logout?scope=local',{});aviso.textContent='Você saiu.'}
+ // A requisição captura o token antes de apagar os dados visíveis.
+ const saida=enviar('/auth/v1/logout?scope=local',{})
+ limpar()
+ try{await saida;aviso.textContent='Você saiu.'}
  catch{aviso.textContent='Sessão apagada neste navegador. Não foi possível confirmar a saída no servidor.'}
- finally{limpar()}
 })
 
 // Somente o verificador temporário e um resumo do e-mail atravessam abas.
-const chave='wv.primeiro.acesso',prazo=15*60*1000
+const chave=cliente?'wv.cliente.acesso':'wv.primeiro.acesso',prazo=15*60*1000
 function ocultarSenhas(){
  for(const id of ['senha1','senha2'])el(id).type=el('visivel').checked?'text':'password'
 }
@@ -138,7 +207,7 @@ primeiro.onclick=()=>{
    const pedido={verificador,conta:await resumo(email),fim:Date.now()+prazo}
    localStorage.setItem(chave,JSON.stringify(pedido))
    expirar()
-   await enviar('/auth/v1/recover?redirect_to='+encodeURIComponent(location.origin+'/'),
+   await enviar('/auth/v1/recover?redirect_to='+encodeURIComponent(location.origin+rota),
     {email,code_challenge:await resumo(verificador),code_challenge_method:'s256'})
    aviso.textContent='Confira seu e-mail. Se o endereço estiver cadastrado, abra o link mais recente em até 15 minutos neste navegador. Mantenha o servidor aberto.'
   }catch{
@@ -161,20 +230,19 @@ async function retorno(code){
   const r=await enviar('/auth/v1/token?grant_type=pkce',{auth_code:code,code_verifier:pedido.verificador})
   token=r.access_token
   if(!token||!r.user?.email||await resumo(r.user.email.toLowerCase())!==pedido.conta)throw Error()
-  perfil=await enviar('/rest/v1/rpc/wv_meu_perfil',{})
-  if(!perfil?.profissional)throw Error()
+  await identificar()
   el('titulo').textContent='Defina sua senha'
   aviso.textContent=''
   nova.hidden=false
   el('senha1').focus()
  }catch{
   await encerrar()
-  aviso.textContent='Não foi possível validar o acesso da equipe. Solicite outro link e abra no mesmo navegador.'
+  aviso.textContent='Não foi possível validar o acesso. Solicite outro link e abra no mesmo navegador.'
  }
 }
 nova.onsubmit=e=>{
  e.preventDefault()
- if(!token||!perfil?.profissional)return
+ if(!token||!(cliente?perfil?.catalogo:perfil?.profissional))return
  if(el('senha1').value!==el('senha2').value){
   aviso.textContent='As senhas estão diferentes. Confira o segundo campo.'
   el('senha2').focus()
@@ -199,6 +267,6 @@ nova.onsubmit=e=>{
 try{expirar()}catch{}
 if(location.search||location.hash){
  const code=new URLSearchParams(location.search).get('code')
- history.replaceState(null,'','/')
+ history.replaceState(null,'',rota)
  executar(()=>retorno(code))
 }

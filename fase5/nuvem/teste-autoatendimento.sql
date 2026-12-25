@@ -29,10 +29,10 @@ declare
  prefixo text:='10000000-0000-4000-8000-00000000000';
  p text:='20000000-0000-4000-8000-000000000001';
  pedido jsonb:=jsonb_build_object('id',gen_random_uuid(),'service',prefixo||'6',
- 'professional',p,'date','2030-02-01','time','11:00');
+ 'expectedCents',4590,'expectedMinutes',40,'professional',p,'date','2030-02-01','time','11:00');
  reserva jsonb;
  chave jsonb;
- consulta jsonb:=pedido-array['id','time'];
+ consulta jsonb:=pedido-array['expectedCents','expectedMinutes','id','time'];
  edicao jsonb;
  item jsonb;
 begin
@@ -47,6 +47,15 @@ begin
    exception when insufficient_privilege then null; end;
  end loop;
  perform set_config('request.jwt.claim.sub',prefixo||1,true);
+ item:=public.wv_autoatendimento('catalogo');
+ if item is distinct from '{
+   "name":"Teste","now":"09:00:00","open":false,"today":"2030-02-01",
+   "services":[{"id":"10000000-0000-4000-8000-000000000006","name":"Corte","min":40,"price":45.9}],
+   "professionals":[{"id":"20000000-0000-4000-8000-000000000001","name":"Teste","cancel":2},
+                    {"id":"20000000-0000-4000-8000-000000000002","name":"Teste","cancel":2}]
+ }'::jsonb then raise exception 'Catálogo incorreto %',item; end if;
+ begin perform public.wv_autoatendimento('catalogo','{"loja":"outra"}'); raise exception 'Aceitou loja';
+ exception when check_violation then null; end;
  item:=public.wv_autoatendimento('vagas',consulta)->'times';
  if item is null or item ?| array['11:00','11:40','18:20'] or not item ?& array['10:50','12:00','18:10']
  then raise exception 'Pausa, preparo ou fim do turno incorreto'; end if;
@@ -66,6 +75,13 @@ begin
  begin perform public.wv_autoatendimento('criar',pedido); raise exception 'Preparo sobre pausa';
  exception when exclusion_violation then null; end;
  pedido:=pedido-'professional';
+ for item in select value from jsonb_array_elements('[{"expectedCents":4500},{"expectedMinutes":35}]') loop
+   begin perform public.wv_autoatendimento('criar',pedido||item);
+   raise exception 'Confirmou com condições desatualizadas';
+   exception when serialization_failure then null; end;
+ end loop;
+ begin perform public.wv_autoatendimento('criar',pedido-'expectedCents');
+ raise exception 'Confirmou sem preço'; exception when check_violation then null; end;
  reserva:=public.wv_autoatendimento('criar',pedido)#>'{bookings,0}';
  if public.wv_autoatendimento('vagas',consulta-'professional')->'times' ? '11:00'
  then raise exception 'Vaga ocupada ainda disponível'; end if;
@@ -77,6 +93,8 @@ begin
  chave:=jsonb_build_object('id',reserva->>'id','version',reserva->>'version');
  perform set_config('request.jwt.claim.sub',prefixo||2,true);
  if public.wv_autoatendimento('ler') is distinct from '{"bookings":[]}'::jsonb then raise exception 'Leitura alheia'; end if;
+ begin perform public.wv_autoatendimento('vagas',pedido-array['expectedCents','expectedMinutes','service','time']); raise exception 'Vagas alheias';
+ exception when serialization_failure then null; end;
  begin perform public.wv_autoatendimento('cancelar',chave); raise exception 'Cancelou de outro cliente';
  exception when serialization_failure then null; end;
  begin perform public.wv_autoatendimento('criar',pedido||jsonb_build_object('id',gen_random_uuid()));
@@ -85,6 +103,10 @@ begin
  perform public.wv_autoatendimento('criar',pedido||jsonb_build_object('id',gen_random_uuid(),
  'professional', '20000000-0000-4000-8000-000000000002','time','13:00'));
  perform set_config('request.jwt.claim.sub',prefixo||1,true);
+ item:=public.wv_autoatendimento('vagas',pedido-array['expectedCents','expectedMinutes','service','time'])->'times';
+ if item is null or not item ? '11:10' or item ? '13:00' then raise exception 'Vagas de remarcação incorretas'; end if;
+ begin perform public.wv_autoatendimento('vagas',consulta||jsonb_build_object('id',reserva->'id'));
+ raise exception 'Remarcação trocou profissional'; exception when check_violation then null; end;
  begin perform public.wv_autoatendimento('remarcar',chave||'{"date":"2030-02-01","time":"13:00"}');
  raise exception 'Remarcou em horário ocupado'; exception when exclusion_violation then null; end;
  if public.wv_autoatendimento('ler') is distinct from jsonb_build_object('bookings',jsonb_build_array(reserva))
@@ -96,10 +118,14 @@ begin
  exception when serialization_failure then null; end;
  chave:=chave||jsonb_build_object('version',reserva->>'version');
  reserva:=public.wv_autoatendimento('cancelar',chave)#>'{bookings,0}';
+ begin perform public.wv_autoatendimento('vagas',pedido-array['expectedCents','expectedMinutes','service','time']); raise exception 'Vagas de cancelada';
+ exception when serialization_failure then null; end;
  if reserva->>'status' is distinct from 'cancelado' then raise exception 'Não cancelou'; end if;
  reserva:=public.wv_autoatendimento('criar',pedido||jsonb_build_object('id',gen_random_uuid(),
  'professional',p,'time','10:50'))#>'{bookings,0}';
  chave:=jsonb_build_object('id',reserva->>'id','version',reserva->>'version');
+ begin perform public.wv_autoatendimento('vagas',jsonb_build_object('id',reserva->'id','date','2030-02-01'));
+ raise exception 'Vagas fora do prazo'; exception when check_violation then null; end;
  begin perform public.wv_autoatendimento('cancelar',chave); raise exception 'Cancelou fora do prazo';
  exception when check_violation then null; end;
  begin perform public.wv_autoatendimento('remarcar',edicao||chave); raise exception 'Remarcou fora do prazo';
@@ -109,5 +135,20 @@ reset role;
 do $$ begin
  if (select count(*) from wv_interno.movimentos where autor='10000000-0000-4000-8000-000000000001')<>4
  then raise exception 'Histórico inconsistente'; end if;
+end $$;
+-- O serviço muda depois da reserva. Uma pausa tem o mesmo UUID da reserva.
+update public.servicos set duracao=70;
+insert into wv_interno.ocupacoes(pausa,id,loja_id,profissional_id,periodo)
+ select true,id,loja_id,profissional_id,'[2030-02-01 16:00-03,2030-02-01 16:30-03)'
+ from public.reservas where cliente_id='10000000-0000-4000-8000-000000000002';
+set local role authenticated;
+do $$
+declare reserva jsonb; vagas jsonb;
+begin
+ perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+ reserva:=public.wv_autoatendimento('ler')#>'{bookings,0}';
+ vagas:=public.wv_autoatendimento('vagas',reserva-array['time','version','min','prep','price','status'])->'times';
+ if vagas is null or not vagas ?& array['13:10','18:10'] or vagas ? '16:00'
+ then raise exception 'Ignorou duração original ou pausa'; end if;
 end $$;
 rollback;

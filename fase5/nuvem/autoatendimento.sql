@@ -25,17 +25,23 @@ declare
  escolhido uuid;
  candidato uuid;
  servico uuid;
+ oferta public.servicos%rowtype;
  anterior public.reservas%rowtype;
  atual public.reservas%rowtype;
  conflito boolean:=false;
 begin
  case acao
- when 'ler' then campos:='{}';
+ when 'ler','catalogo' then campos:='{}';
  when 'vagas' then
-   campos:=array['service','date'];
+   if dados ? 'id' then
+     campos:=array['id','date'];
+     if dados ? 'service' then campos:=array_append(campos,'service'); end if;
+   else
+     campos:=array['service','date'];
+   end if;
    if dados ? 'professional' then campos:=array_append(campos,'professional'); end if;
  when 'criar' then
-   campos:=array['id','service','date','time'];
+   campos:=array['id','service','date','time','expectedCents','expectedMinutes'];
    if dados ? 'professional' then campos:=array_append(campos,'professional'); end if;
  when 'remarcar' then campos:=array['id','version','date','time'];
  when 'cancelar' then campos:=array['id','version'];
@@ -45,15 +51,54 @@ begin
  if dados->>'time' !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'
  or dados->>'service' !~ formato or dados->>'professional' !~ formato
  then raise exception 'Dados inválidos' using errcode='23514'; end if;
+ if acao='catalogo' then
+   return (select jsonb_build_object(
+     'name',l.nome,'open',l.aberta,'today',to_char(agora,'YYYY-MM-DD'),'now',to_char(agora,'HH24:MI:SS'),
+     'services',(select coalesce(jsonb_agg(jsonb_build_object(
+       'id',s.id,'name',s.nome,'min',s.duracao,'price',s.preco/100.0
+     ) order by s.nome,s.id),'[]'::jsonb) from public.servicos s where s.loja_id=unidade),
+     'professionals',(select coalesce(jsonb_agg(jsonb_build_object(
+       'id',p.id,'name',p.nome,'cancel',wv_interno.turno_atual(unidade,p.id)->'cancel'
+     ) order by p.nome,p.id),'[]'::jsonb) from public.profissionais p where p.loja_id=unidade)
+   ) from public.lojas l where l.id=unidade);
+ end if;
+ chave:=(dados->>'id')::uuid;
+ servico:=(dados->>'service')::uuid;
+ escolhido:=(dados->>'professional')::uuid;
+ instante:=(dados->>'date')::date+(dados->>'time')::time;
+ if acao='vagas' and chave is not null then
+   select * into anterior from public.reservas where id=chave and loja_id=unidade and cliente_id=pessoa;
+ elsif acao in ('criar','remarcar','cancelar') then
+   -- Serializa reenvios da mesma conta e mantém o vínculo até a gravação.
+   perform from public.clientes where id=pessoa and loja_id=unidade and usuario_id=auth.uid() for update;
+   if not found then raise insufficient_privilege; end if;
+   select * into anterior from public.reservas
+    where id=chave and loja_id=unidade and cliente_id=pessoa for update;
+ end if;
+ if acao in ('remarcar','cancelar') or (acao='vagas' and chave is not null) then
+   if anterior.id is null or anterior.status<>'agendado'
+      or (acao<>'vagas' and anterior.versao<>(dados->>'version')::uuid)
+   then raise exception 'Reserva indisponível ou alterada' using errcode='40001'; end if;
+   if servico<>anterior.servico_id or escolhido<>anterior.profissional_id
+   then raise exception 'Serviço ou profissional divergente' using errcode='23514'; end if;
+   servico:=anterior.servico_id;
+   escolhido:=anterior.profissional_id;
+   if acao<>'vagas' then
+     perform from public.profissionais where loja_id=unidade and id=escolhido for share;
+   end if;
+   if anterior.inicio<=agora or anterior.inicio<agora+make_interval(hours=>
+      (wv_interno.turno_atual(unidade,escolhido)->>'cancel')::int)
+   then raise exception 'Prazo para alteração encerrado' using errcode='23514'; end if;
+ end if;
  if acao='vagas' then
    -- Só expõe horas livres. A gravação revalida o horário em caso de disputa.
    return (
     with turnos as materialized (
-      select p.id,wv_interno.turno_atual(unidade,p.id) as t,s.duracao,
+      select p.id,wv_interno.turno_atual(unidade,p.id) as t,coalesce(anterior.duracao,s.duracao) as duracao,
              (dados->>'date')::date as dia
       from public.profissionais p join public.servicos s on s.loja_id=p.loja_id
-      where p.loja_id=unidade and s.id=(dados->>'service')::uuid
-        and (not dados ? 'professional' or p.id=(dados->>'professional')::uuid)
+      where p.loja_id=unidade and s.id=servico
+        and (escolhido is null or p.id=escolhido)
     ), candidatos as (
       select id,dia+make_interval(mins=>m) as inicio,
              duracao+(t->>'prep')::int as total,(t->>'lead')::int as antecedencia
@@ -65,31 +110,27 @@ begin
       where c.inicio>=agora+make_interval(mins=>c.antecedencia)
       and not exists (select from wv_interno.ocupacoes o
          where o.loja_id=unidade and o.profissional_id=c.id and o.removido_em is null
+           and (o.pausa or o.id is distinct from anterior.id)
            and o.periodo && tstzrange(c.inicio::timestamptz,
               c.inicio::timestamptz+make_interval(mins=>c.total),'[)'))
     )
     select jsonb_build_object('times',coalesce(jsonb_agg(hora order by hora),'[]'::jsonb)) from livres
    );
  end if;
- chave:=(dados->>'id')::uuid;
- instante:=(dados->>'date')::date+(dados->>'time')::time;
- if acao<>'ler' then
-   -- Serializa reenvios da mesma conta e mantém o vínculo até a gravação.
-   perform from public.clientes where id=pessoa and loja_id=unidade and usuario_id=auth.uid() for update;
-   if not found then raise insufficient_privilege; end if;
-   select * into anterior from public.reservas
-    where id=chave and loja_id=unidade and cliente_id=pessoa for update;
- end if;
  if acao='criar' then
-   servico:=(dados->>'service')::uuid;
-   escolhido:=(dados->>'professional')::uuid;
    if anterior.id is not null then
-     if anterior.inicio<>instante or anterior.servico_id<>servico or anterior.status<>'agendado'
+     if dados->'expectedCents' is distinct from to_jsonb(anterior.preco)
+        or dados->'expectedMinutes' is distinct from to_jsonb(anterior.duracao)
+        or anterior.inicio<>instante or anterior.servico_id<>servico or anterior.status<>'agendado'
         or (escolhido is not null and anterior.profissional_id<>escolhido)
      then raise exception 'Pedido divergente' using errcode='23505'; end if;
    else
-     perform from public.servicos where loja_id=unidade and id=servico for share;
+     select * into oferta from public.servicos where loja_id=unidade and id=servico for share;
      if not found then raise exception 'Serviço indisponível' using errcode='23503'; end if;
+     -- O cliente confirma o valor exibido. Só o catálogo define o preço gravado.
+     if dados->'expectedCents' is distinct from to_jsonb(oferta.preco)
+        or dados->'expectedMinutes' is distinct from to_jsonb(oferta.duracao)
+     then raise exception 'Serviço alterado' using errcode='40001'; end if;
      -- Cada tentativa usa os gatilhos de turno e ocupação, inclusive sob concorrência.
      for candidato in select id from public.profissionais where loja_id=unidade
         and (escolhido is null or id=escolhido) order by id loop
@@ -108,12 +149,6 @@ begin
      end if;
    end if;
  elsif acao in ('remarcar','cancelar') then
-   if anterior.id is null or anterior.versao<>(dados->>'version')::uuid or anterior.status<>'agendado'
-   then raise exception 'Reserva indisponível ou alterada' using errcode='40001'; end if;
-   perform from public.profissionais where loja_id=unidade and id=anterior.profissional_id for share;
-   if anterior.inicio<=agora or anterior.inicio<agora+make_interval(hours=>
-      (wv_interno.turno_atual(unidade,anterior.profissional_id)->>'cancel')::int)
-   then raise exception 'Prazo para alteração encerrado' using errcode='23514'; end if;
    update public.reservas set inicio=coalesce(instante,anterior.inicio),
      status=case when acao='cancelar' then 'cancelado' else 'agendado' end,
      versao=gen_random_uuid() where id=chave returning * into atual;
