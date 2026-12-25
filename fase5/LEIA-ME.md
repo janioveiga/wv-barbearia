@@ -39,6 +39,12 @@ Para conferir os cadastros e as permissões em um banco descartável, execute `n
 
 ## Agenda da equipe
 
-Use o perfil Dono ou Barbeiro e escolha Novo horário. A demonstração usa um profissional, quatro serviços, horários das 9 às 19 horas, intervalos de 10 minutos e preparo de 5 minutos. O servidor aplica a migração 003 no início. Reservas futuras podem ser remarcadas ou canceladas. A conclusão e a falta estão disponíveis a partir da data marcada. O botão de desfazer depende da versão da última alteração desta sessão. As pausas ainda só bloqueiam esta aba.
+Use o perfil Dono ou Barbeiro e escolha Novo horário. A demonstração usa um profissional, quatro serviços, horários das 9 às 19 horas, intervalos de 10 minutos e preparo de 5 minutos. O servidor aplica as migrações até a 004 no início. Reservas futuras podem ser remarcadas ou canceladas. A conclusão e a falta estão disponíveis a partir da data marcada. O botão de desfazer depende da versão da última alteração desta sessão. As pausas são gravadas no banco local.
 
 Os testes teste-agenda.mjs, teste-reservas.mjs e teste-banco-agenda.mjs exercitam a agenda. Os códigos enviados ao celular e as contas de usuário ainda são simulações. Não exponha este servidor à internet.
+
+### Pausas no modo local
+
+Em Agenda, selecione o dia e toque em Bloquear horário. Ajuste o período e confirme. Para desfazer, use Liberar e confirme. Para conferir em outra janela já aberta, recarregue a página. O perfil Cliente só consulta os intervalos bloqueados, sem identificador. Use dados fictícios. Os perfis são simulados.
+
+Execute `node teste-pausas.mjs` para conferir a regra no servidor e `node teste-pausas-telas.mjs` para repetir o caminho pelo navegador com banco temporário. O arquivo HTML aberto sozinho conserva os dados somente até recarregar.

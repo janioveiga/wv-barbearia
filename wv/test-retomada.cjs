@@ -10,6 +10,7 @@ const html=fs.readFileSync(__dirname+'/index.html','utf8').replace('<script>','<
  await p.route('http://127.0.0.1:4177/**',route=>{
   const r=route.request(),url=new URL(r.url()).pathname,role=r.headers()['x-wv-perfil']
   if(url==='/')return route.fulfill({body:html,contentType:'text/html'})
+  if(url==='/api/pausas')return route.fulfill({json:{blocks:[]}})
   if(url==='/api/estado')return route.fulfill({json:{open:true,expenses:[],goal:1000}})
   if(url==='/api/clientes')return route.fulfill({json:{clients:role==='Dono'?[{id:'one',name:'Exemplo dono',contact:'exemplo@example.com'}]:[]}})
   return route.fulfill({status:fail?503:200,json:role==='Cliente'?{slots:[]}:{bookings:[]}})
@@ -56,6 +57,18 @@ const html=fs.readFileSync(__dirname+'/index.html','utf8').replace('<script>','<
  await check('Linhas dos detalhes respeitam a grade',async()=>{
   await p.evaluate(()=>{go(3);document.querySelector('.wvValues').open=true})
   assert(await p.locator('.wvValues .between').first().evaluate(e=>getComputedStyle(e).paddingTop===getComputedStyle(e).getPropertyValue('--row').trim()))
+ })
+ await check('Cliente recebe alternativa sem confirmar e respeita os 60 dias da agenda local',async()=>{
+  await p.evaluate(async()=>{await profile('Cliente');blocks.push({day:0,start:540,end:1140});render()})
+  assert.match(await p.locator('.firstSlot').innerText(),/amanhã/i)
+  await p.locator('.firstSlot').click()
+  assert.deepEqual(await p.evaluate(()=>[cliState.day,bookings.length,document.activeElement.matches('.cli-review .primary')]),[1,0,true])
+  await p.evaluate(()=>{blocks.push({day:60,start:540,end:1140});cliPick('day',60)})
+  assert.equal(await p.locator('.firstSlot').count(),0)
+  assert(await p.getByRole('button',{name:'Próximos dias'}).isDisabled())
+  assert.equal(await p.locator('.cli-days button:enabled').count(),1)
+  await p.evaluate(async()=>{await profile('Dono');go(1);pickDay(61)})
+  assert(await p.locator('.newSlot').isDisabled())
  })
  if(results.length)process.exitCode=1
  }finally{await browser.close()}

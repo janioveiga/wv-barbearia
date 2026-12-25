@@ -107,26 +107,55 @@ async function eqSave(id){
  render()
  toast(b?'Horário remarcado.':'Horário agendado.')
 }
-function blockTime(){
- if(offline||role==='Cliente')return
- const d=Math.max(0,day),start=d?settings.start:Math.max(NOW,settings.start)
- modal('Bloquear horário',`<form class="stack" onsubmit="event.preventDefault();eqBlock()">
- <p>Lucas · Pausa ou compromisso</p>${wvLocal?'<p class="muted">A pausa só vale nesta aba até recarregar. Outros aparelhos não verão o bloqueio.</p>':''}
- <label>Dia<select id="eqDay">${eqDays(d)}</select></label>
- <label>Início<input type="time" required id="eqStart" value="${hour(start)}"></label>
- <label>Fim<input type="time" required id="eqEnd" value="${hour(Math.min(start+30,settings.end))}"></label>
- <div class="accent" id="eqError" role="alert"></div><button class="primary">Confirmar bloqueio</button></form>`)
+function eqConflict(d,start,end){
+ return blocks.some(b=>b.day===d&&start<b.end&&end>b.start)||list(d).some(b=>!['Faltou','Cancelado'].includes(b.status)&&end>clock(b.time)&&start<clock(b.time)+(b.min??services[b.service].min)+(b.prep??settings.prep))
 }
-function eqBlock(){
- if(offline||role==='Cliente')return
+function suggestPause(){
+ const d=+$('eqDay').value
+ let start=d?settings.start:Math.max(NOW,settings.start)
+ while(start+30<=settings.end&&eqConflict(d,start,start+30))start++
+ const free=start+30<=settings.end
+ $('eqStart').value=free?hour(start):''
+ $('eqEnd').value=free?hour(start+30):''
+ $('eqError').textContent=free?'':'Não há 30 minutos livres. Escolha um intervalo menor ou outro dia.'
+}
+function blockTime(){
+ if(offline||role==='Cliente'||day<0||day>60)return
+ modal('Bloquear horário',`<form class="stack" onsubmit="event.preventDefault();eqBlock(this)">
+ <label>Dia<select id="eqDay" onchange="suggestPause()">${eqDays(day)}</select></label>
+ <div class="pauseTimes"><label>Início<input type="time" required id="eqStart"></label>
+ <label>Fim<input type="time" required id="eqEnd"></label></div>
+ <div class="accent" id="eqError" role="alert"></div><button class="primary">Confirmar bloqueio</button></form>`)
+ suggestPause()
+}
+async function eqBlock(form){
+ if(offline||role==='Cliente'||localBusy)return
  const d=+$('eqDay').value,start=clock($('eqStart').value),end=clock($('eqEnd').value)
  if(start>=end||start<settings.start||end>settings.end||d*1440+start<NOW)return $('eqError').textContent='Escolha um intervalo futuro dentro do expediente.'
- if(blocks.some(b=>b.day===d&&start<b.end&&end>b.start)||list(d).some(b=>!['Faltou','Cancelado'].includes(b.status)&&end>clock(b.time)&&start<clock(b.time)+(b.min??services[b.service].min)+settings.prep))return $('eqError').textContent='Já existe uma reserva, preparação ou bloqueio nesse intervalo.'
- blocks.push({day:d,start,end})
+ if(eqConflict(d,start,end))return $('eqError').textContent='Já existe uma reserva, preparação ou bloqueio nesse intervalo.'
+ if(wvLocal){
+  const key=[d,start,end].join('/')
+  if(form.dataset.key!==key){form.dataset.key=key;form.dataset.uid=crypto.randomUUID()}
+  if(!await localAgenda(role,'POST',{id:form.dataset.uid,date:metDateValue(d),start,end},null,'pausas'))return
+ }else blocks.push({day:d,start,end})
  day=d
  closeModal()
  render()
  toast('Horário bloqueado.')
+}
+function confirmRelease(index){
+ const b=blocks[index]
+ if(!b||offline||role==='Cliente')return
+ modal('Liberar horário?',`<p>${dateLabel(b.day)} · ${hour(b.start)} às ${hour(b.end)}</p><button id="releasePause" class="primary">Confirmar liberação</button>`)
+ $('releasePause').onclick=async()=>{
+  if(offline||localBusy||role==='Cliente'||!blocks.includes(b))return
+  if(wvLocal){
+   if(!await localAgenda(role,'DELETE',{id:b.id},null,'pausas'))return
+  }else blocks.splice(blocks.indexOf(b),1)
+  closeModal()
+  render()
+  toast('Horário liberado.')
+ }
 }
 function clients(){
  return `<section class="clientDirectory"><div class="directoryTools"><input type="search" placeholder="Buscar nome, e-mail ou telefone" aria-label="Buscar nome, e-mail ou telefone" oninput="$('eqList').innerHTML=eqRows(this.value)"><button class="newSlot" onclick="eqNew()" ${offline?'disabled':''}>${icon('Plus')} Novo cliente</button></div><div id="eqList">${eqRows('')}</div></section>`

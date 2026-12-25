@@ -1,0 +1,48 @@
+/* Reserva pelo cliente. As superfícies e linhas seguem o restante do aplicativo. */
+.cli-head,.cli-nav,.cli-split,.cli-actions,.cli-step{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.cli-head,.cli-split,.cli-step{justify-content:space-between}
+.cli-head h1,.cli-wrap h2,.cli-wrap h3{margin:0}
+.cli-nav{gap:0;border-bottom:var(--rule)}
+.cli-nav button{border-radius:0;color:var(--muted);padding:0 12px;font-weight:700}
+.cli-nav [aria-pressed=true]{color:var(--ink);box-shadow:0 2px var(--ink)}
+.cli-grid{display:grid}
+.cli-step span{font-size:14px}
+.cli-service{width:100%;text-align:left;gap:12px;border-radius:0;padding:var(--row) 0}
+.cli-service:before{content:"";width:18px;height:18px;box-sizing:border-box;border-radius:50%;border:solid var(--muted);flex:none}
+.cli-service[aria-pressed=true]:before{border-color:var(--ink)}
+.cli-service strong{display:block;margin-bottom:3px;font-size:15px}
+.cli-service small{font-size:13px;font-weight:400}
+.cli-service b{margin-left:auto;white-space:nowrap}
+main .cli-wrap .firstSlot{margin-top:var(--row);border:0;border-radius:8px;background:var(--ink);color:var(--bg);padding:13px 16px;font-weight:600}
+main .cli-wrap .firstSlot:hover{background:var(--solid-hover);text-decoration:none}
+.cli-days,.cli-times{display:grid;gap:8px;font-variant-numeric:tabular-nums}
+main .cli-wrap .cli-days{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.cli-days button,.cli-times button,.cli-page{padding:6px 2px;font-size:15px}
+.cli-days button{display:grid;gap:5px;justify-items:center;align-content:center;min-height:64px}
+.cli-days small{font-size:12px;color:var(--muted)}
+main .cli-wrap .cli-grid :is(.cli-times,.cli-days) button{background:var(--bg);border-radius:8px}
+main .cli-wrap .cli-grid :is(.cli-times,.cli-days) button[aria-pressed=true]{color:var(--bg);background:var(--ink);box-shadow:none}
+main .cli-wrap .cli-days button[aria-pressed=true] small{color:inherit}
+main .cli-wrap .cli-page{width:44px;border-radius:8px}
+main .cli-wrap .cli-step{gap:8px}
+.cli-wrap p{line-height:1.5}
+.cli-empty p{margin:0}
+.cli-review{margin-top:var(--row)}
+.cli-review .primary{width:100%;margin:12px 0 8px;min-height:50px}
+.cli-booking p{margin:6px 0}
+@media(hover:hover){
+ main .cli-wrap .cli-grid :is(.cli-times,.cli-days) button[aria-pressed=false]:hover,
+ main .cli-wrap .cli-page:not(:disabled):hover{background:var(--hover)}
+}
+@media(max-width:800px){
+ .cli-nav{width:100%}
+ .cli-nav button{flex:1;padding:0}
+}
+@media(max-width:480px){
+ main .cli-wrap .cli-days button{font-size:13px}
+ main .cli-wrap .cli-days small{font-size:12px}
+ main .cli-wrap .cli-times{gap:8px}
+}
+@media(max-width:340px){
+ main .cli-wrap .cli-times button{font-size:13px;gap:2px}
+}

@@ -65,6 +65,7 @@ export function banco(teste=false) {
     await admin(`begin;
       ${await arquivo('supabase/migrations/002_meta.sql')}
       ${await arquivo('supabase/migrations/003_agenda.sql')}
+      ${await arquivo('supabase/migrations/004_pausas.sql')}
       insert into servicos(id,loja_id,nome,preco,duracao,preparo) values
         ${catalogo.map(([titulo,preco,min],i)=>`('${servicoId(i)}','${loja}','${titulo}',${preco},${min},5)`).join(',')}
         on conflict(id) do nothing;
@@ -145,6 +146,28 @@ export function banco(teste=false) {
       commit;`)
     return JSON.parse(saida)
   }
+  async function pausas(perfil,acao='ler',dados={}){
+    if(!['Dono','Barbeiro','Cliente'].includes(perfil)||!['ler','bloquear','desbloquear'].includes(acao)||
+       (perfil==='Cliente'&&acao!=='ler'))throw Object.assign(Error('Perfil inválido.'),{status:403})
+    const usuario=perfil==='Dono'?dono:barbeiro
+    const json=Buffer.from(JSON.stringify(dados)).toString('base64')
+    try{
+      const saida=await sql(String.raw`\set VERBOSITY verbose
+        begin;
+        set local role authenticated;
+        set local request.jwt.claim.sub='${usuario}';
+        set local statement_timeout='4s';
+        ${acao==='ler'?'':'select pg_advisory_xact_lock(5003);'}
+        select wv_interno.pausas('${loja}',${lucas},'${perfil==='Cliente'?'disponibilidade':acao}',
+          convert_from(decode('${json}','base64'),'UTF8')::jsonb);
+        commit;`)
+      return JSON.parse(saida)
+    }catch(e){
+      if(/ERROR:\s+(23P01|23505|40001|23514):/.test(e.message))
+        throw Object.assign(Error('Conflito na agenda.'),{status:409})
+      throw e
+    }
+  }
   async function agenda(perfil,acao,dados={}){
     if(!['Dono','Barbeiro'].includes(perfil))throw Object.assign(Error('Perfil inválido.'),{status:403})
     if(!['ler','criar','alterar'].includes(acao)||acao!=='ler'&&
@@ -183,5 +206,5 @@ export function banco(teste=false) {
     if(teste)await docker(['rm','-fv',nome])
     else await docker(['stop',nome])
   }
-  return {iniciar,consultar,clientes,agenda,ocupados,encerrar,reiniciar:async()=>{await docker(['stop',nome]);await iniciar()}}
+  return {iniciar,consultar,clientes,agenda,ocupados,pausas,encerrar,reiniciar:async()=>{await docker(['stop',nome]);await iniciar()}}
 }

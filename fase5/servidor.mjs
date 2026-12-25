@@ -30,6 +30,14 @@ function horarioReservavel({date,time,service}){
   return dias>=0&&dias<=60&&inicio>=540&&fim<=1140&&inicio%10===0&&(dias!==0||inicio>=830)
 }
 function validar(acao,dados){
+  if(acao==='desbloquear')return campos(dados,'id')&&idValido(dados.id)?dados:null
+  if(acao==='bloquear'){
+    if(!campos(dados,'date,end,id,start'))return null
+    const {id,date,start,end}=dados
+    if(!idValido(id)||!dataValida(date)||!Number.isInteger(start)||!Number.isInteger(end))return null
+    const dias=(Date.parse(date)-Date.parse(dataBrasil()))/86400000
+    return dias>=0&&dias<=60&&start>=540&&start<end&&end<=1140&&(dias!==0||start>=830)?dados:null
+  }
   if(acao==='criar'||acao==='alterar'){
     const novo=acao==='criar'
     if(!campos(dados,'client,date,id,paid,service,status,time'+(novo?'':',version')))return null
@@ -85,10 +93,13 @@ export async function servir(db,porta=4177){
       if(!h.cookie?.split('; ').includes(chave))return negar()
       if(perfil==='Cliente'&&req.url==='/api/agenda'&&req.method==='GET')
         return resposta(200,await db.ocupados())
-      if(perfil!=='Dono'&&!(perfil==='Barbeiro'&&['/api/clientes','/api/agenda'].includes(req.url)))return negar()
+      if(perfil==='Cliente'&&req.url==='/api/pausas'&&req.method==='GET')
+        return resposta(200,await db.pausas(perfil))
+      if(perfil!=='Dono'&&!(perfil==='Barbeiro'&&['/api/clientes','/api/agenda','/api/pausas'].includes(req.url)))return negar()
       const acao=({
         'GET /api/estado':'ler','PUT /api/loja':'loja','PUT /api/meta':'meta',
         'POST /api/despesas':'despesas','GET /api/clientes':'clientes','POST /api/clientes':'cadastrar',
+        'GET /api/pausas':'ler','POST /api/pausas':'bloquear','DELETE /api/pausas':'desbloquear',
         'GET /api/agenda':'ler','POST /api/agenda':'criar','PUT /api/agenda':'alterar'
       })[req.method+' '+req.url]
       if(!acao)return resposta(404,{erro:'Operação indisponível.'})
@@ -107,6 +118,7 @@ export async function servir(db,porta=4177){
         catch{entrada=null}
         if(!entrada)return resposta(400,{erro:'Confira os dados informados.'})
       }
+      if(req.url==='/api/pausas')return resposta(200,await db.pausas(perfil,acao,entrada))
       if(req.url==='/api/agenda'){
         if(acao==='criar'){
           const {clients}=await db.clientes(perfil)

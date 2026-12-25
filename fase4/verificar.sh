@@ -30,6 +30,7 @@ sql "$origem" < perfis-teste.sql
 sql "$origem" -1 < supabase/migrations/001_wv.sql
 sql "$origem" -1 < supabase/migrations/002_meta.sql
 sql "$origem" -1 < supabase/migrations/003_agenda.sql
+sql "$origem" -1 < supabase/migrations/004_pausas.sql
 sql "$origem" < test.sql
 # Incluir um registro da nova função e a respectiva trilha no arquivo de teste.
 sql "$origem" <<'SQL'
@@ -40,6 +41,10 @@ select wv_interno.agendar('00000000-0000-0000-0000-000000000001',
   '00000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-000000000005',true,
   '{"id":"00000000-0000-0000-0000-000000000099","client":"00000000-0000-0000-0000-000000000004",
     "date":"2026-01-07","time":"09:00","status":"agendado","paid":false}');
+select wv_interno.pausas('00000000-0000-0000-0000-000000000001',
+  '00000000-0000-0000-0000-000000000003','bloquear',
+  jsonb_build_object('id','00000000-0000-0000-0000-000000000098',
+    'date',(now() at time zone 'America/Sao_Paulo')::date+1,'start',955,'end',974));
 commit;
 SQL
 sql "$origem" -v pausa=3 < concorrencia.sql > "$dir/a" &
@@ -65,6 +70,11 @@ for nome in "$origem" "$destino"; do
     on r.id=m.reserva_id and r.versao=m.versao where r.id='00000000-0000-0000-0000-000000000099'
     and m.autor='00000000-0000-0000-0000-000000000002' and m.inicio_novo=r.inicio") = 1 ]]
  echo "Agenda 003 conferida com reserva, autor, horário e versão."
+ [[ $(sql "$nome" -Atc "select count(*) from wv_interno.ocupacoes
+    where pausa and id='00000000-0000-0000-0000-000000000098' and removido_em is null
+    and criado_por='00000000-0000-0000-0000-000000000002'
+    and upper(periodo)-lower(periodo)=interval '19 minutes'") = 1 ]]
+ echo "Pausa 004 conferida com autor e duração."
  docker exec "$nome" pg_dump -U postgres --restrict-key=VerificacaoWV postgres > "$dir/$nome"
 done
 diff "$dir/$origem" "$dir/$destino"

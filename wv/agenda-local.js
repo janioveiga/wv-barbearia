@@ -16,21 +16,31 @@ function applyAgenda(data,profileName){
   })
  bookings.splice(0,bookings.length,...records,...drafts)
 }
-async function localAgenda(profileName,method='GET',body,contacts){
+async function localAgenda(profileName,method='GET',body,contacts,resource='agenda'){
  if(!wvLocal)return true
  if(offline||localBusy){toast('Aguarde a conexão para atualizar a agenda.');return false}
  localBusy=true
  try{
-  const request=(verb,data)=>fetch('/api/agenda',{
+  const request=(verb,data,path=resource)=>fetch('/api/'+path,{
     method:verb,cache:'no-store',mode:'same-origin',signal:AbortSignal.timeout(10000),
     headers:{'X-WV-Perfil':profileName,...(data?{'Content-Type':'application/json'}:{})},
     body:data?JSON.stringify(data):undefined
   })
+  async function sync(response){
+   const [agenda,pauses]=await Promise.all(['agenda','pausas'].map(async path=>{
+    const res=response&&resource===path?response:await request('GET',null,path)
+    if(!res.ok)throw Error()
+    return res.json()
+   }))
+   if(!Array.isArray(profileName==='Cliente'?agenda.slots:agenda.bookings)||!Array.isArray(pauses.blocks))throw Error()
+   const intervals=pauses.blocks.map(b=>({...b,day:metFromDate(b.date)}))
+   if(contacts)applyClients(contacts)
+   applyAgenda(agenda,profileName)
+   blocks.splice(0,blocks.length,...intervals)
+  }
   const response=await request(method,body)
   if(response.status===409){
-   const fresh=await request('GET')
-   if(!fresh.ok)throw Error()
-   applyAgenda(await fresh.json(),profileName)
+   await sync()
    historyActions=[]
    closeModal()
    render()
@@ -44,10 +54,7 @@ async function localAgenda(profileName,method='GET',body,contacts){
    }
    throw Error()
   }
-  const data=await response.json()
-  if(!Array.isArray(profileName==='Cliente'?data.slots:data.bookings))throw Error()
-  if(contacts)applyClients(contacts)
-  applyAgenda(data,profileName)
+  await sync(response)
   return true
  }catch{
   toast('Não foi possível confirmar a agenda. Recarregue para conferir antes de repetir.')
