@@ -1,6 +1,6 @@
 # WV · Piloto de turnos no Supabase
 
-**Banco remoto ativo em São Paulo.** Em 25/12/2026, o projeto WV Barbearia recebeu as duas migrações em evidencias/supabase-remoto.json. As 12 tabelas têm proteção por linha. O ensaio com identidade simulada foi desfeito e não deixou registros. Ainda não há usuário vinculado. O piloto é separado da demonstração com seletor de perfis. Só cobre acesso da equipe por e-mail e senha e leitura e gravação do próprio turno. Dados fictícios apenas.
+**Banco remoto ativo em São Paulo.** Em 25/12/2026, o projeto WV Barbearia recebeu as duas migrações em evidencias/supabase-remoto.json. As 12 tabelas têm proteção por linha. O ensaio com identidade simulada foi desfeito e não deixou registros. Primeira conta de proprietário vinculada. E-mail pendente de confirmação. O piloto é separado da demonstração com seletor de perfis. Só cobre acesso da equipe por e-mail e senha e leitura e gravação do próprio turno. Dados fictícios apenas.
 
 ## Fluxo
 
@@ -10,7 +10,7 @@ O banco identifica o perfil por auth.uid(), exige e-mail confirmado e exatamente
 
 ## Estado de ativação
 
-O projeto já existe. Não execute de novo a instalação. O conector não altera o cadastro público do Supabase Auth e o navegador compartilhado não iniciou. Em Authentication → Sign In / Providers, desative Allow new users to sign up e salve antes de convidar a equipe. O cadastro anônimo já está desativado e a confirmação de e-mail está habilitada. A API recusou acesso ao perfil sem login. O servidor neste ambiente pode ser iniciado em fase5/nuvem com `node --env-file=.env servidor.mjs`. A configuração fica fora do pacote por segurança.
+O projeto já existe. Não execute de novo a instalação. O conector não altera o cadastro público do Supabase Auth e o navegador compartilhado não iniciou. Em Authentication → Sign In / Providers, desative Allow new users to sign up e salve antes de convidar mais pessoas. O cadastro anônimo já está desativado e a confirmação de e-mail está habilitada. A API recusou acesso ao perfil sem login. O servidor neste ambiente pode ser iniciado em fase5/nuvem com `node --env-file=.env servidor.mjs`. A configuração fica fora do pacote por segurança.
 
 ## Referência para instalação em ambiente novo
 
