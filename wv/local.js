@@ -14,16 +14,53 @@ async function localRequest(method,path,body){
   })
   if(!response.ok)throw Error()
   const state=await response.json()
-  const rows=state.expenses.map(e=>({...e,day:metFromDate(e.date)}))
+  // Carrega as próximas páginas sem repetir a operação que originou a resposta.
+  // Só troca o estado após receber todos os lançamentos.
+  const rows=[],seen=new Set()
+  let page=state
+  while(true){
+   if(!Array.isArray(page.expenses))throw Error()
+   for(const e of page.expenses){
+    if(!e.id||seen.has(e.id))throw Error()
+    seen.add(e.id)
+    rows.push({...e,day:metFromDate(e.date)})
+   }
+   if(!page.next)break
+   if(role!=='Dono'||page.next!==page.expenses.at(-1)?.id||
+      !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(page.next))throw Error()
+   const next=await bancoFetch('/api/estado?after='+page.next,{
+    method:'GET',cache:'no-store',mode:'same-origin',signal:AbortSignal.timeout(8000),
+    headers:{'X-WV-Perfil':'Dono'}
+   })
+   if(!next.ok)throw Error()
+   page=await next.json()
+  }
   settings.open=state.open
   if(state.goal>0)settings.goal=state.goal
-  metExpenses.splice(0,metExpenses.length,...rows)
+  metExpenses.length=0
+  for(const row of rows)metExpenses.push(row)
   localReady=true
   return true
  }catch{
   toast(method==='GET'?'Não foi possível abrir os dados da barbearia. Atualize a página.':'Não foi possível confirmar a alteração. Confira a conexão e tente de novo.')
   return false
  }finally{localBusy=false}
+}
+let historyEnabled=!nuvem
+async function carregarHistorico(perfil){
+ setShiftHistory([])
+ if(!historyEnabled||perfil==='Cliente')return
+ try{
+  if(nuvem){
+   const {status,resultado}=await consultarEquipe('historico')
+   if(status===200)setShiftHistory(resultado)
+  }else{
+   const res=await fetch('/api/historico',{headers:{'X-WV-Perfil':perfil},cache:'no-store',signal:AbortSignal.timeout(8000)})
+   if(res.ok)setShiftHistory(await res.json())
+  }
+ }catch{
+  // O painel informa que estima os períodos sem versão conhecida.
+ }
 }
 async function startWV(){
  if(wvLocal){
@@ -32,6 +69,7 @@ async function startWV(){
    eqContacts.clear()
    bookings.length=0
   }
+  await carregarHistorico(role)
   $('root').innerHTML='<main class="wrap" role="status">Carregando a barbearia…</main>'
   if((nuvem&&!await carregarCatalogo())||!await localRequest('GET','estado')||!await localClients(role)||!await localAgenda(role)){
    $('root').innerHTML='<main class="wrap"><p>Não foi possível carregar a barbearia.</p><button class="primary" onclick="startWV()">Tentar de novo</button>'+(nuvem?'<button onclick="sairEquipe()">Sair</button>':'')+'</main>'

@@ -2,6 +2,7 @@
 let gestaoAtiva=false,convitesAtivos=false,portaEquipe,profissional='',pedido=0
 const respostas=new Map()
 function consultarEquipe(recurso,acao='ler',dados={}){
+ if(offline)return Promise.resolve({status:503})
  return new Promise((resolve,reject)=>{
   const id=++pedido
   const timer=setTimeout(()=>{respostas.delete(id);reject(Error('Tempo esgotado'))},15000)
@@ -13,7 +14,7 @@ async function bancoFetch(url,opcoes){
  if(!nuvem)return fetch(url,opcoes)
  const [rota,query]=url.slice(5).split("?"),metodo=opcoes.method
  const dados=JSON.parse(opcoes.body||'{}')
- if(rota==='clientes'&&metodo==='GET'&&query)dados.after=new URLSearchParams(query).get('after')
+ if(['clientes','agenda','estado'].includes(rota)&&metodo==='GET'&&query)dados.after=new URLSearchParams(query).get('after')
  const destinos={
   estado:['estado','ler'],loja:['estado','loja'],despesas:['estado','despesas'],meta:['estado','meta'],
   turno:['turno','salvar'],agenda:['agenda',metodo==='POST'?'criar':'alterar'],
@@ -49,6 +50,7 @@ function iniciarEquipe(){
  portaEquipe=canal.port1
  portaEquipe.onmessage=e=>{
   portaEquipe.onmessage=({data})=>respostas.get(data.id)?.(data)
+  historyEnabled=e.data.historico===true
   role=e.data.dono?'Dono':'Barbeiro'
   gestaoAtiva=e.data.dono===true&&e.data.equipe===true
   convitesAtivos=e.data.dono===true&&e.data.convites===true
@@ -57,6 +59,15 @@ function iniciarEquipe(){
   atualizarRelogio()
   setInterval(atualizarRelogio,15000)
   addEventListener('focus',atualizarRelogio)
+  function sinalizarRede(){
+   offline=!navigator.onLine
+   if(!$('root').dataset.view)return
+   render()
+   if(!offline)toast('Conexão restabelecida. Atualize os dados antes de continuar.')
+  }
+  addEventListener('offline',sinalizarRede)
+  addEventListener('online',sinalizarRede)
+  offline=!navigator.onLine
   startWV()
  }
  parent.postMessage(location.hash,new URL(location.href).origin,[canal.port2])

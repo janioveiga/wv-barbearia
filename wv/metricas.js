@@ -110,6 +110,29 @@ async function metSave(val) {
   }else settings.goal=goal
   closeModal();render();toast('Meta atualizada.')
 }
+// A versão do dia vale até a próxima alteração. A agenda usa sempre as regras atuais.
+let shiftHistory=[]
+function setShiftHistory(rows){
+ if(!Array.isArray(rows))throw Error('Histórico inválido')
+ const valid=s=>s&&Number.isInteger(s.start)&&Number.isInteger(s.end)&&s.start>=0&&s.start<s.end&&s.end<1440
+ const history=rows.map((row,i)=>{
+  const day=metFromDate(row.date)
+  if(!Number.isInteger(day)||metDateValue(day)!==row.date||(i&&row.date<=rows[i-1].date)||!valid(row)||
+    (row.week!==undefined&&(!Array.isArray(row.week)||row.week.length!==7||!row.week.some(Boolean)||!row.week.every(s=>s===null||valid(s)))))throw Error('Histórico inválido')
+  return {...row,day}
+ })
+ shiftHistory=history
+}
+function metricShift(day){
+ if(day>=0)return shiftForDay(day)
+ let lo=0,hi=shiftHistory.length
+ while(lo<hi){
+  const mid=Math.floor((lo+hi)/2)
+  if(shiftHistory[mid].day<=day)lo=mid+1
+  else hi=mid
+ }
+ return shiftForDay(day,lo?shiftHistory[lo-1]:settings)
+}
 function metricas() {
   const owner=role==='Dono', today=dateAt(0), monthStart=1-today.getDate()
   const end=metPeriod==='Dia'?metDay:0
@@ -131,7 +154,7 @@ function metricas() {
     return all.some(b=>b.clientId===name&&b.day>first&&b.day<=first+30)
   }).length
   const duration=b=>(b.min??services[b.service].min)+(b.prep??settings.prep)
-  const shifts=Array.from({length:1+end-start},(_,i)=>shiftForDay(start+i)).filter(Boolean)
+  const shifts=Array.from({length:1+end-start},(_,i)=>metricShift(start+i)).filter(Boolean)
   const opening=shifts.length?Math.min(...shifts.map(s=>s.start)):settings.start
   const closing=shifts.length?Math.max(...shifts.map(s=>s.end)):settings.end
   const hours=closing-opening
@@ -199,7 +222,7 @@ ${financeiro?metBreakdown(expenses,cost):''}</div>
 ${metForecastReport()}
 <details class="report"><summary>Ocupação, faltas e cancelamentos</summary>
 ${metrics.map(([k,v])=>`<div class="between"><span>${k}</span><b class="${v>0&&['Faltas','Cancelamentos'].includes(k)?'metBad':''}">${v}</b></div>`).join('')}
-<h3>Ocupação por horário</h3><p class="muted">Consideramos os serviços concluídos e o preparo. Para dias anteriores, estimamos o tempo disponível pela escala atual.</p>${heat}</details>
+<h3>Ocupação por horário</h3><p class="muted">Consideramos os serviços concluídos e o preparo. ${start<0&&(!shiftHistory.length||start<shiftHistory[0].day)?'Nos dias sem histórico, estimamos o tempo disponível pela escala atual.':'Usamos a escala de cada dia, descontando as pausas.'}</p>${heat}</details>
 <details class="report"><summary>Serviços realizados</summary>
 ${byService.length?`<table class="metTable serviceTotals">
 <thead><tr><th>Serviço</th><th>Quantidade</th><th>Faturamento</th></tr></thead>

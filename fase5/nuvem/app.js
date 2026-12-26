@@ -216,7 +216,7 @@ let canal
 const operacoes={
  profissionais:['ler','criar','renomear','resumo','revogar'],convite:['criar'],estado:['ler','loja','despesas','meta'],clientes:['ler','criar'],
  servicos:['ler','criar','editar'],agenda:['ler','criar','alterar'],
- pausas:['ler','bloquear','desbloquear'],turno:['ler','salvar']
+ historico:['ler'],pausas:['ler','bloquear','desbloquear'],turno:['ler','salvar']
 }
 // O banco verifica toda operação. A releitura retira da tela dados que já tinham sido carregados.
 let verificandoAcesso=false
@@ -236,6 +236,7 @@ async function conferirAcesso(){
  }finally{verificandoAcesso=false}
 }
 addEventListener('focus',conferirAcesso)
+addEventListener('online',conferirAcesso)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)conferirAcesso()})
 function abrirPainel(){
  if(config.equipe)temporizadorEquipe=setInterval(()=>{if(!document.hidden)conferirAcesso()},60000)
@@ -259,7 +260,7 @@ addEventListener('message',evento=>{
  try{tema=localStorage.getItem('wv.theme')}catch{}
  const convites=config.convites===true&&perfil.dono===true
  const equipe=config.equipe===true&&perfil.dono===true
- porta.postMessage({equipe,convites,dono:perfil.dono,nome:perfil.nome,tema})
+ porta.postMessage({equipe,convites,historico:config.equipe===true,dono:perfil.dono,nome:perfil.nome,tema})
  canal.onmessage=async({data})=>{
   if(token!==sessao||!token||!painel.isConnected)return
   const {id,recurso,acao,dados}=data
@@ -271,6 +272,11 @@ addEventListener('message',evento=>{
   if(!Object.hasOwn(operacoes,recurso)||!operacoes[recurso].includes(acao))return
   const responder=(status,resultado)=>porta.postMessage({id,status,resultado})
   try{
+   if(recurso==='historico'){
+    if(!config.equipe)return responder(403)
+    const {unidade,profissional}=perfil
+    return responder(200,await enviar('/rest/v1/rpc/wv_historico_turno',{unidade,profissional}))
+   }
    if(recurso==='profissionais'&&!equipe)return responder(403)
    if(recurso==='convite'){
     if(!convites)return responder(403)

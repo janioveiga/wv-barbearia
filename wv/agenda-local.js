@@ -33,6 +33,29 @@ async function localAgenda(profileName,method='GET',body,contacts,resource='agen
     return res.json()
    }))
    if(!Array.isArray(profileName==='Cliente'?agenda.slots:agenda.bookings)||!Array.isArray(pauses.blocks))throw Error()
+   if(profileName!=='Cliente'&&agenda.next!==undefined){
+    // A lista visível só muda depois de conferir todas as páginas.
+    const rows=[]
+    let page=agenda,after=''
+    const seen=new Set()
+    while(true){
+     if(!Array.isArray(page.bookings))throw Error()
+     let last=after
+     for(const row of page.bookings){
+      if(typeof row.id!=='string'||row.id<=after||seen.has(row.id))throw Error()
+      seen.add(row.id)
+      if(row.id>last)last=row.id
+      rows.push(row)
+     }
+     if(page.next===undefined)break
+     if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(page.next)||page.next!==last||last===after)throw Error()
+     after=last
+     const res=await request('GET',null,'agenda?after='+after)
+     if(!res.ok)throw Error()
+     page=await res.json()
+    }
+    agenda.bookings=rows.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.id.localeCompare(b.id))
+   }
    const schedule=localShift(shift)
    const intervals=pauses.blocks.map(b=>({...b,day:metFromDate(b.date)}))
    if(contacts)applyClients(contacts)

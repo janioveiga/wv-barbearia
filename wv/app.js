@@ -33,7 +33,7 @@ const settings={start:540,end:1140,goal:12000,open:true,cancel:2,prep:5,step:10,
 const services=nuvem?[]:[{name:'Corte degradê',min:40,price:45},{name:'Corte clássico',min:30,price:35},{name:'Barba',min:30,price:30},{name:'Corte + barba',min:60,price:65}]
 const people=nuvem?[]:['Rafael Nunes','Gabriel Alves','Caio Costa','Felipe Souza','Matheus Rocha','Bruno Mendes','Diego Lima','João Martins','Luiz Castro','Daniel Lins','Pedro Dias','Miguel Lopes','César Porto','Vinícius Ramos','Guilherme Melo','Leonardo Cruz','Vitor Torres','Murilo Reis','Thiago Vaz','Carlos Silva','Renato Sousa','Eduardo Neto','Lucas Ribeiro','Paulo Freitas','André Lima']
 const bookings=[],blocks=[]
-let role='Dono',page=0,day=0,offline=false,pending=new Set(),historyActions=[],noteTimer,seq=0
+let role='Dono',page=0,day=0,offline=false,historyActions=[],noteTimer,seq=0
 function seed(d,t,n,s,status='Agendado'){
  bookings.push({id:++seq,clientId:n,day:d,time:t,name:people[n],service:s,price:services[s].price,min:services[s].min,prep:settings.prep,status,paid:status==='Concluído'})
 }
@@ -87,7 +87,7 @@ async function profile(s){
   $('root').inert=true
   const contacts=await localClients(s,null,true)
   const loaded=contacts&&await localAgenda(s,'GET',undefined,contacts)
-  if(loaded)historyActions=[]
+  if(loaded){historyActions=[];await carregarHistorico(s)}
   $('root').inert=false
   if(!loaded){
    selector.value=role
@@ -99,7 +99,6 @@ async function profile(s){
  role=s
  go(0)
 }
-function network(){offline=!offline;let n=pending.size;if(!offline)pending.clear();render();toast(offline?'Sem conexão simulada · agenda local':n?'Sincronização simulada · '+n+(n===1?' alteração':' alterações'):'Conexão simulada restabelecida')}
 function shopStatus(full=false){
  const state=settings.open?'aberta':'fechada'
  return `<span class="shopStatus" role="status" data-open="${settings.open}"><span><span${full?'':' class="visually-hidden"'}>Barbearia </span>${full?state:state[0].toUpperCase()+state.slice(1)}</span></span>`
@@ -113,9 +112,8 @@ function render(){
  $('root').dataset.view=view
  $('root').innerHTML=`<header><div class="wrap top between"><div class="row shopBrand"><button class="brand" aria-label="WV Barbearia, início" onclick="if(role==='Cliente')cliTab('new');go(0)">${logo}<span>BARBEARIA</span></button>${page===4&&role!=='Cliente'?'':shopStatus()}</div>
  ${role==='Cliente'?'':`<nav aria-label="Principal">${tabs.map((t,i)=>`<button aria-current="${page===i?'page':'false'}" class="${page===i?'on':''}" onclick="go(${i})">${icon(ic[i])}${t}</button>`).join('')}</nav>`}
- <div class="row tools"><button class="themeSwitch" title="${themeLabel()}" aria-label="${themeLabel()}" onclick="toggleTheme(this)">${themeIcon()}</button>${nuvem?`<button aria-label="Atualizar dados" onclick="location.reload()">${icon('RefreshCw')}</button><button onclick="sairEquipe()">Sair</button>`:`<button title="Simular conexão"  aria-label="Simular conexão" aria-pressed="${offline}" onclick="network()" class="${offline?'accent':''}">${icon(offline?'WifiOff':'Wifi')}</button>
- <label class="profile"><select ${offline?'disabled':''} aria-label="Perfil de demonstração" onchange="profile(this.value)">${['Dono','Barbeiro','Cliente'].map(t=>`<option ${t===role?'selected':''}>${t}</option>`).join('')}</select></label>`}</div></div></header>
- <main class="wrap">${offline?`<div class="banner">${icon('WifiOff')} Sem conexão · Última atualização às 13h50 · ${pending.size===1?'1 alteração pendente':pending.size+' alterações pendentes'} · Simulação</div>`:''}
+ <div class="row tools"><button class="themeSwitch" title="${themeLabel()}" aria-label="${themeLabel()}" onclick="toggleTheme(this)">${themeIcon()}</button>${nuvem?`<button aria-label="Atualizar dados" onclick="location.reload()">${icon('RefreshCw')}</button><button onclick="sairEquipe()">Sair</button>`:`<label class="profile"><select ${offline?'disabled':''} aria-label="Perfil de demonstração" onchange="profile(this.value)">${['Dono','Barbeiro','Cliente'].map(t=>`<option ${t===role?'selected':''}>${t}</option>`).join('')}</select></label>`}</div></div></header>
+ <main class="wrap">${offline?`<div id="aviso-rede" class="banner" role="status">${icon('WifiOff')} Sem conexão. Os dados podem estar desatualizados. Aguarde para salvar.</div>`:''}
  ${role==='Cliente'?cliente():[home,agenda,clients,metricas,config][page]()}
  <footer>WV Barbearia · ${nuvem?'Ambiente de teste · Use dados fictícios':'Demonstração com dados fictícios'}${wvLocal&&!nuvem?' · Turno, agenda da equipe, pagamentos, clientes, funcionamento, despesas e meta salvos localmente':''}</footer></main>`
  if(page===3&&role!=='Cliente')metLineLayout()
@@ -142,7 +140,7 @@ function home(){
 }
 function timeline(d,short=false){
  let rows=list(d),n=rows.find(active),earlier=rows.filter(b=>!active(b))
- const line=b=>`<button data-status="${b.status==='Concluído'&&!b.paid?'A receber':esc(b.status)}" class="booking ${b===n?'current':''}" onclick="detail(${b.id})"><strong>${b.time}</strong><div><b>${esc(b.name)}</b><small>${esc(services[b.service].name)}${short?'':' · '+minutes(b.min??services[b.service].min)}${pending.has(b.id)?' · Pendente':''}</small></div><span class="badge">${b.status==='Concluído'&&!b.paid?'A receber':b===n&&d===0&&b.status==='Agendado'?'Próximo':b.status==='Agendado'?'':b.status}</span>${icon('ChevronRight')}</button>`
+ const line=b=>`<button data-status="${b.status==='Concluído'&&!b.paid?'A receber':esc(b.status)}" class="booking ${b===n?'current':''}" onclick="detail(${b.id})"><strong>${b.time}</strong><div><b>${esc(b.name)}</b><small>${esc(services[b.service].name)}${short?'':' · '+minutes(b.min??services[b.service].min)}</small></div><span class="badge">${b.status==='Concluído'&&!b.paid?'A receber':b===n&&d===0&&b.status==='Agendado'?'Próximo':b.status==='Agendado'?'':b.status}</span>${icon('ChevronRight')}</button>`
  const upcoming=short?rows.filter(active).slice(1):rows
  const previous=short&&earlier.length?`<details><summary>Ver anteriores (${earlier.length})</summary>${earlier.map(line).join('')}</details>`:''
  const entries=upcoming.map(b=>({start:clock(b.time),html:line(b)}))
@@ -197,11 +195,11 @@ function finish(id){
  modal('Concluir atendimento',`<p>${esc(b.name)} · ${b.time}</p><h2>${esc(services[b.service].name)} · ${money(b.price)}</h2><p>O cliente já pagou?</p><div class="stack"><button class="primary" onclick="change(${id},'Concluído',true)">Recebi tudo</button><button class="btn" onclick="change(${id},'Concluído')">Ainda não recebi</button></div>`)
 }
 function change(id,status,paid=false){let b=byId(id);if(b.day>0&&status!=='Cancelado')return toast('Aguarde o dia da reserva.');if(b.uuid)return localUpdate(b,status,paid);historyActions.push({...b});Object.assign(b,{status,paid,receivedDay:paid?0:null});updated(id)}
-function updated(id){if(offline)pending.add(id);closeModal();render();toast(offline?'A mudança fica nesta aba até a conexão voltar.':'Atendimento atualizado.')}
+function updated(){closeModal();render();toast('Atendimento atualizado.')}
 function undo(){let prev=historyActions.at(-1),b=byId(prev?.id);if(!b||!canUndo(b))return toast('O atendimento mudou. Confira a agenda.');if(active(prev)&&!active(b)&&list(prev.day).some(x=>x.id!==prev.id&&active(x)&&clock(x.time)<clock(prev.time)+prev.min+(prev.prep??settings.prep)&&clock(prev.time)<clock(x.time)+x.min+(x.prep??settings.prep)))return toast('Conflito com outra reserva');if(b.uuid)return localUpdate(b,prev.status,prev.paid,true);Object.assign(b,historyActions.pop());updated(prev.id)}
 
 function availableMinutes(d,from=0,to=1440){
- const shift=shiftForDay(d)
+ const shift=metricShift(d)
  if(!shift)return 0
  from=Math.max(from,shift.start)
  to=Math.min(to,shift.end)
