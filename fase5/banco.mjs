@@ -108,7 +108,10 @@ export function banco(teste=false) {
       commit;`)
     return JSON.parse(resultado)
   }
-  async function clientes(perfil,novo){
+  async function clientes(perfil,novo,{after,id=novo?.id}={}){
+    for(const chave of [after,id]){
+      if(chave!==undefined&&(typeof chave!=='string'||!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(chave)))throw Error('Identificador inválido.')
+    }
     if(!['Dono','Barbeiro'].includes(perfil))throw Error('Perfil inválido.')
     const usuario=perfil==='Dono'?dono:barbeiro
     const json=Buffer.from(JSON.stringify(novo??{})).toString('base64')
@@ -128,11 +131,15 @@ export function banco(teste=false) {
       ${novo?inserir:''}
       select json_build_object('clients', coalesce(json_agg(json_build_object(
         'id',id,'name',nome,'contact',coalesce(email,telefone)
-      ) order by nome,id),'[]'::json))
-      from clientes where loja_id='${loja}'
-      ${perfil==='Barbeiro'?'and cadastrado_por=auth.uid()':''};
+      ) order by id),'[]'::json))
+      from (select id,nome,email,telefone from clientes where loja_id='${loja}'
+        ${perfil==='Barbeiro'?'and cadastrado_por=auth.uid()':''}
+        ${after?"and id>'"+after+"'::uuid":''}
+        ${id?"and id='"+id+"'::uuid":''}
+        order by id limit 101) pagina;
       commit;`)
-    return JSON.parse(resultado)
+    const {clients}=JSON.parse(resultado)
+    return clients.length>100?{clients:clients.slice(0,100),next:clients[99].id}:{clients}
   }
   const momento=" 'date',to_char(r.inicio,'YYYY-MM-DD'),'time',to_char(r.inicio,'HH24:MI'),'min',r.duracao,'prep',r.preparo "
   const lucas=`(select id from profissionais where loja_id='${loja}' and usuario_id='${barbeiro}')`
@@ -233,5 +240,5 @@ export function banco(teste=false) {
     if(teste)await docker(['rm','-fv',nome])
     else await docker(['stop',nome])
   }
-  return {iniciar,consultar,clientes,agenda,ocupados,pausas,turno,encerrar,reiniciar:async()=>{await docker(['stop',nome]);await iniciar()}}
+  return {...(teste?{containerTeste:nome}:{}),iniciar,consultar,clientes,agenda,ocupados,pausas,turno,encerrar,reiniciar:async()=>{await docker(['stop',nome]);await iniciar()}}
 }

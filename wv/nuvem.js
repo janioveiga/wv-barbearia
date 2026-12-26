@@ -11,8 +11,9 @@ function consultarEquipe(recurso,acao='ler',dados={}){
 }
 async function bancoFetch(url,opcoes){
  if(!nuvem)return fetch(url,opcoes)
- const rota=url.slice(5),metodo=opcoes.method
+ const [rota,query]=url.slice(5).split("?"),metodo=opcoes.method
  const dados=JSON.parse(opcoes.body||'{}')
+ if(rota==='clientes'&&metodo==='GET'&&query)dados.after=new URLSearchParams(query).get('after')
  const destinos={
   estado:['estado','ler'],loja:['estado','loja'],despesas:['estado','despesas'],meta:['estado','meta'],
   turno:['turno','salvar'],agenda:['agenda',metodo==='POST'?'criar':'alterar'],

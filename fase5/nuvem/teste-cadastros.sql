@@ -126,4 +126,24 @@ do $$ begin
  then raise exception 'Reserva anterior alterada'; end if;
  raise notice 'OK | Cadastros, perfis, unidades, validação, reenvios, turnos e preservação da reserva';
 end $$;
+insert into public.clientes(loja_id,nome,email,cadastrado_por)
+select '21000000-0000-4000-8000-000000000001','Fictício '||i,i||'@example.org','20000000-0000-4000-8000-000000000001'
+from generate_series(1,205) i;
+set local role authenticated;
+do $$
+declare pagina jsonb; todas jsonb:='[]'; cursor_id text;
+begin
+ perform set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
+ for i in 1..3 loop
+  pagina:=public.wv_clientes('ler',case when cursor_id is null then '{}'::jsonb else jsonb_build_object('after',cursor_id) end);
+  if jsonb_array_length(pagina->'clients')>100 then raise exception 'Página grande demais'; end if;
+  todas:=todas||(pagina->'clients');
+  cursor_id:=pagina->>'next';
+  if (i<3)<>(cursor_id is not null) then raise exception 'Cursor inconsistente'; end if;
+ end loop;
+ if (select count(distinct value->>'id') from jsonb_array_elements(todas))<>207 then raise exception 'Faltou cliente'; end if;
+ begin perform public.wv_clientes('ler','{"after":"inválido"}'); raise exception 'Cursor inválido aceito';
+ exception when check_violation then null; end;
+ raise notice 'OK | 207 clientes em três páginas';
+end $$;
 rollback;

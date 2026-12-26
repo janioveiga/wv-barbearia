@@ -14,10 +14,15 @@ declare
  contato text;
  correio text;
  fone text;
+ depois uuid;
+ itens jsonb;
 begin
  if perfil is null then raise insufficient_privilege; end if;
  if acao='ler' and coalesce(dados,'{}'::jsonb)='{}'::jsonb then
   null;
+ elsif acao='ler' and jsonb_typeof(dados)='object' and dados-'after'='{}'::jsonb
+   and dados->>'after' ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' then
+  depois:=(dados->>'after')::uuid;
  elsif acao='criar' then
   if jsonb_typeof(dados) is distinct from 'object' then raise check_violation; end if;
   if dados-array['id','name','contact']<>'{}'::jsonb
@@ -54,11 +59,20 @@ begin
  else raise check_violation;
  end if;
 
- return (select jsonb_build_object('clients',coalesce(jsonb_agg(jsonb_build_object(
-   'id',c.id,'name',c.nome,'contact',coalesce(c.email,c.telefone)) order by c.nome,c.id),'[]'::jsonb))
-   from public.clientes c where c.loja_id=unidade and (
-    (perfil->>'dono')::boolean or c.cadastrado_por=autor or exists (
-     select from public.reservas r where r.loja_id=unidade and r.cliente_id=c.id and r.profissional_id=profissional)));
+ -- O cursor delimita a página. A autorização é reaplicada em cada consulta.
+ select coalesce(jsonb_agg(jsonb_build_object(
+   'id',c.id,'name',c.nome,'contact',coalesce(c.email,c.telefone)) order by c.id),'[]'::jsonb)
+ into itens from (
+   select c.id,c.nome,c.email,c.telefone from public.clientes c
+   where c.loja_id=unidade and (depois is null or c.id>depois) and (chave is null or c.id=chave)
+    and ((perfil->>'dono')::boolean or c.cadastrado_por=autor or exists (
+     select from public.reservas r where r.loja_id=unidade and r.cliente_id=c.id and r.profissional_id=profissional))
+   order by c.id limit 101
+ ) c;
+ if jsonb_array_length(itens)>100 then
+  return jsonb_build_object('clients',itens-100,'next',itens->99->>'id');
+ end if;
+ return jsonb_build_object('clients',itens);
 end $$;
 
 create or replace function wv_interno.cad_servicos(acao text,dados jsonb)

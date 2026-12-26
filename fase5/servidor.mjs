@@ -113,6 +113,12 @@ export async function servir(db,porta=4177){
         return resposta(200,await db.pausas(perfil))
       if(perfil==='Cliente'&&req.url==='/api/turno'&&req.method==='GET')
         return resposta(200,await db.turno(perfil))
+      if(req.method==='GET'&&req.url.startsWith('/api/clientes?')){
+        if(!['Dono','Barbeiro'].includes(perfil))return negar()
+        const after=/^\/api\/clientes\?after=([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/.exec(req.url)?.[1]
+        if(!after)return resposta(400,{erro:'Página inválida.'})
+        return resposta(200,await db.clientes(perfil,undefined,{after}))
+      }
       if(perfil!=='Dono'&&!(perfil==='Barbeiro'&&['/api/clientes','/api/agenda','/api/pausas','/api/turno'].includes(req.url)))return negar()
       const acao=({
         'GET /api/turno':'ler','PUT /api/turno':'turno',
@@ -149,7 +155,7 @@ export async function servir(db,porta=4177){
         if(acao==='criar'){
           if(!horarioReservavel(entrada,await db.turno(perfil)))
             return resposta(400,{erro:'Confira a data, o horário e a antecedência.'})
-          const {clients}=await db.clientes(perfil)
+          const {clients}=await db.clientes(perfil,undefined,{id:entrada.client})
           if(!clients.some(c=>c.id===entrada.client))return negar()
         }
         if(acao==='alterar'){

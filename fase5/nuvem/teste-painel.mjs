@@ -22,7 +22,7 @@ try{
   catch{await new Promise(r=>setTimeout(r,300))}
  }
  const dono=randomUUID(),barbeiro=randomUUID(),loja=randomUUID()
- sql('create role anon;create role authenticated;'+execFileSync('cat',['../../fase4/perfis-teste.sql'])+execFileSync('bash',['preparar.sh'])+`
+ sql('create role anon;create role authenticated;'+execFileSync('cat',['../../fase4/perfis-teste.sql'],{cwd:import.meta.dirname})+execFileSync('bash',['preparar.sh'],{cwd:import.meta.dirname})+`
  insert into auth.users(id,email_confirmed_at) values ('${dono}',now()),('${barbeiro}',now());
  insert into lojas(id,nome) values ('${loja}','WV teste');
  insert into profissionais(loja_id,usuario_id,nome,dono) values ('${loja}','${dono}','João',true),('${loja}','${barbeiro}','Barbeiro',false);`)

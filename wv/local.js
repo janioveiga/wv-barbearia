@@ -63,7 +63,31 @@ async function localClients(profileName,customer,stage=false){
     return false
    }
    if(!response.ok)throw Error()
-   rows=(await response.json()).clients
+   // Só substitui a lista em memória após receber todas as páginas.
+   let page=customer?null:await response.json()
+   let after
+   const seen=new Set()
+   while(true){
+    if(!page){
+     const op={method:'GET',cache:'no-store',mode:'same-origin',signal:AbortSignal.timeout(8000),
+       headers:{'X-WV-Perfil':profileName}}
+     const result=await bancoFetch('/api/clientes'+(after?'?after='+after:''),op)
+     if(!result.ok)throw Error()
+     page=await result.json()
+    }
+    if(!Array.isArray(page.clients))throw Error()
+    for(const c of page.clients){
+     if(seen.has(c.id))throw Error()
+     seen.add(c.id)
+     rows.push(c)
+    }
+    if(!page.next)break
+    if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(page.next)||
+       page.next!==page.clients.at(-1)?.id||(after&&page.next<=after))throw Error()
+    after=page.next
+    page=null
+   }
+   rows.sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')||a.id.localeCompare(b.id))
   }
   if(stage)return rows
   applyClients(rows)
