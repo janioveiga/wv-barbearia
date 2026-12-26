@@ -111,3 +111,7 @@ O piloto de equipe com `equipe:true` consulta as versões de escala do profissio
 Durante uma queda detectada pelo navegador, a tela já carregada pode continuar visível enquanto a sessão for válida. A confirmação de acesso prevalece sobre a consulta. Se ela falhar, será preciso entrar de novo. Não há sincronização automática das alterações feitas sem conexão. Ao reconectar, atualize os dados e confira a última operação antes de repetir.
 
 Execute `bash teste-restauracao.sh` nesta pasta para criar um piloto descartável, gerar cópia protegida, restaurar em outro banco da mesma instância e comparar as duas bases. O script usa dados fictícios e apaga a chave e a cópia ao sair. Não serve para guardar cópias de produção.
+
+## Verificação em duas etapas
+
+O pacote WV-Equipe-MFA e a execução direta de servidor.mjs pedem um código gerado por aplicativo autenticador na entrada da equipe. A chave de configuração só é exibida ao cadastrar o fator e deve ser protegida. Para sessões locais de teste com o servidor importado, o modo de teste padrão usa identidade simulada. O teste teste-mfa.mjs usa o mesmo modo do pacote com chamadas simuladas. A migração mfa.sql foi aplicada no projeto remoto existente, sem alterar contas. Ela exige o nível de sessão aal2 no perfil após a ativação de um fator. Antes da primeira ativação, a conta ainda pode consultar o perfil com senha. O servidor não obriga a adesão de contas sem fator. Definir recuperação em caso de perda do autenticador antes da produção.
