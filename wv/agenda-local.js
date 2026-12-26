@@ -16,16 +16,16 @@ function applyAgenda(data,profileName){
   })
  bookings.splice(0,bookings.length,...records,...drafts)
 }
-async function localAgenda(profileName,method='GET',body,contacts,resource='agenda'){
+async function localAgenda(profileName,method='GET',body,contacts,resource='agenda',catalog){
  if(!wvLocal)return true
  if(offline||localBusy){toast('Aguarde a conexão para atualizar a agenda.');return false}
- localBusy=true
+ if(!catalog)localBusy=true
  try{
   const request=(verb,data,path=resource)=>bancoFetch('/api/'+path,{
     method:verb,cache:'no-store',mode:'same-origin',signal:AbortSignal.timeout(10000),
     headers:{'X-WV-Perfil':profileName,...(data?{'Content-Type':'application/json'}:{})},
     body:data?JSON.stringify(data):undefined
-  })
+  },catalog)
   async function sync(response){
    const [agenda,pauses,shift]=await Promise.all(['agenda','pausas','turno'].map(async path=>{
     const res=response&&resource===path?response:await request('GET',null,path)
@@ -56,14 +56,16 @@ async function localAgenda(profileName,method='GET',body,contacts,resource='agen
     }
     agenda.bookings=rows.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.id.localeCompare(b.id))
    }
-   const schedule=localShift(shift)
+   const schedule=localShift(shift,catalog)
    const intervals=pauses.blocks.map(b=>({...b,day:metFromDate(b.date)}))
+   if(catalog)return {agenda,schedule,intervals}
    if(contacts)applyClients(contacts)
    applyAgenda(agenda,profileName)
    Object.assign(settings,schedule)
    blocks.splice(0,blocks.length,...intervals)
   }
   const response=await request(method,body)
+  if(catalog)return response.ok?await sync(response):false
   if(response.status===409){
    await sync()
    historyActions=[]
@@ -82,9 +84,10 @@ async function localAgenda(profileName,method='GET',body,contacts,resource='agen
   await sync(response)
   return true
  }catch{
+  if(catalog)return false
   toast('Não foi possível confirmar a agenda. Recarregue para conferir antes de repetir.')
   return false
- }finally{localBusy=false}
+ }finally{if(!catalog)localBusy=false}
 }
 async function localSaveBooking(b,clientId,d,time,service){
  const client=b?.client??[...localIndices].find(([,i])=>i===clientId)?.[0]

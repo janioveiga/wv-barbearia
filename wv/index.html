@@ -1965,11 +1965,11 @@ async function eqAdd(){
 // Integração exclusiva da demonstração local. O HTML avulso permanece autônomo.
 const wvLocal=nuvem||window.WV_LOCAL===true && location.hostname==='127.0.0.1'
 let localBusy=false, localReady=false
-async function localRequest(method,path,body){
+async function localRequest(method,path,body,stage=false){
  if(!wvLocal||(role!=='Dono'&&!(nuvem&&method==='GET'))||localBusy)return false
  if(offline){toast('Reconecte para salvar no banco local.');return false}
  if(!localReady&&method!=='GET'){toast('Atualize a página para carregar os dados da barbearia.');return false}
- localBusy=true
+ if(!stage)localBusy=true
  try{
   const response=await bancoFetch('/api/'+path,{
    method,cache:'no-store',mode:'same-origin',signal:AbortSignal.timeout(8000),
@@ -1999,6 +1999,7 @@ async function localRequest(method,path,body){
    if(!next.ok)throw Error()
    page=await next.json()
   }
+  if(stage)return {open:state.open,goal:state.goal,expenses:rows}
   settings.open=state.open
   if(state.goal>0)settings.goal=state.goal
   metExpenses.length=0
@@ -2006,9 +2007,10 @@ async function localRequest(method,path,body){
   localReady=true
   return true
  }catch{
+  if(stage)return false
   toast(method==='GET'?'Não foi possível abrir os dados da barbearia. Atualize a página.':'Não foi possível confirmar a alteração. Confira a conexão e tente de novo.')
   return false
- }finally{localBusy=false}
+ }finally{if(!stage)localBusy=false}
 }
 let historyEnabled=!nuvem
 async function carregarHistorico(perfil){
@@ -2045,10 +2047,10 @@ async function startWV(){
 
 // A posição na lista é local. O UUID nunca depende da ordem dos resultados.
 const localIndices=new Map()
-async function localClients(profileName,customer,stage=false){
+async function localClients(profileName,customer,stage=false,background=false){
  if(!wvLocal)return true
  if(localBusy||offline)return false
- localBusy=true
+ if(!background)localBusy=true
  try{
   let rows=[]
   if(profileName!=='Cliente'){
@@ -2095,9 +2097,10 @@ async function localClients(profileName,customer,stage=false){
   applyClients(rows)
   return true
  }catch{
+  if(background)return false
   toast('Não foi possível confirmar os cadastros. Confira a conexão e tente novamente.')
   return false
- }finally{localBusy=false}
+ }finally{if(!background)localBusy=false}
 }
 
 async function localRegister(name,contact){
@@ -2136,13 +2139,13 @@ function applyClients(rows){
 }
 
 // Só aceita as regras de agenda. Evita misturar outros ajustes à resposta do turno.
-function localShift({start,end,step,prep,lead,cancel,week}){
+function localShift({start,end,step,prep,lead,cancel,week},catalog=services){
  if(![start,end,step,prep,lead,cancel].every(Number.isInteger)||start<0||end>=1440||end<=start||
     step<1||step>120||prep<0||prep>120||lead<0||lead>10080||cancel<0||cancel>168||
-    services.some(s=>s.min+prep>end-start))throw Error('Turno inválido.')
+    catalog.some(s=>s.min+prep>end-start))throw Error('Turno inválido.')
  if(week!==undefined){
   const valid=d=>d===null||(d&&Number.isInteger(d.start)&&Number.isInteger(d.end)&&
-    d.start>=0&&d.end<1440&&d.end-d.start>=prep+Math.max(1,...services.map(s=>s.min)))
+    d.start>=0&&d.end<1440&&d.end-d.start>=prep+Math.max(1,...catalog.map(s=>s.min)))
   if(!Array.isArray(week)||week.length!==7||!week.some(Boolean)||!week.every(valid))throw Error('Escala inválida.')
   week=week.map(d=>d&&{start:d.start,end:d.end})
  }
@@ -2185,16 +2188,16 @@ function applyAgenda(data,profileName){
   })
  bookings.splice(0,bookings.length,...records,...drafts)
 }
-async function localAgenda(profileName,method='GET',body,contacts,resource='agenda'){
+async function localAgenda(profileName,method='GET',body,contacts,resource='agenda',catalog){
  if(!wvLocal)return true
  if(offline||localBusy){toast('Aguarde a conexão para atualizar a agenda.');return false}
- localBusy=true
+ if(!catalog)localBusy=true
  try{
   const request=(verb,data,path=resource)=>bancoFetch('/api/'+path,{
     method:verb,cache:'no-store',mode:'same-origin',signal:AbortSignal.timeout(10000),
     headers:{'X-WV-Perfil':profileName,...(data?{'Content-Type':'application/json'}:{})},
     body:data?JSON.stringify(data):undefined
-  })
+  },catalog)
   async function sync(response){
    const [agenda,pauses,shift]=await Promise.all(['agenda','pausas','turno'].map(async path=>{
     const res=response&&resource===path?response:await request('GET',null,path)
@@ -2225,14 +2228,16 @@ async function localAgenda(profileName,method='GET',body,contacts,resource='agen
     }
     agenda.bookings=rows.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.id.localeCompare(b.id))
    }
-   const schedule=localShift(shift)
+   const schedule=localShift(shift,catalog)
    const intervals=pauses.blocks.map(b=>({...b,day:metFromDate(b.date)}))
+   if(catalog)return {agenda,schedule,intervals}
    if(contacts)applyClients(contacts)
    applyAgenda(agenda,profileName)
    Object.assign(settings,schedule)
    blocks.splice(0,blocks.length,...intervals)
   }
   const response=await request(method,body)
+  if(catalog)return response.ok?await sync(response):false
   if(response.status===409){
    await sync()
    historyActions=[]
@@ -2251,9 +2256,10 @@ async function localAgenda(profileName,method='GET',body,contacts,resource='agen
   await sync(response)
   return true
  }catch{
+  if(catalog)return false
   toast('Não foi possível confirmar a agenda. Recarregue para conferir antes de repetir.')
   return false
- }finally{localBusy=false}
+ }finally{if(!catalog)localBusy=false}
 }
 async function localSaveBooking(b,clientId,d,time,service){
  const client=b?.client??[...localIndices].find(([,i])=>i===clientId)?.[0]
@@ -2281,6 +2287,7 @@ let gestaoAtiva=false,convitesAtivos=false,portaEquipe,profissional='',pedido=0
 const respostas=new Map()
 function consultarEquipe(recurso,acao='ler',dados={}){
  if(offline)return Promise.resolve({status:503})
+ if(!['ler','resumo'].includes(acao))revisaoPainel++
  return new Promise((resolve,reject)=>{
   const id=++pedido
   const timer=setTimeout(()=>{respostas.delete(id);reject(Error('Tempo esgotado'))},15000)
@@ -2288,7 +2295,7 @@ function consultarEquipe(recurso,acao='ler',dados={}){
   portaEquipe.postMessage({id,recurso,acao,dados})
  })
 }
-async function bancoFetch(url,opcoes){
+async function bancoFetch(url,opcoes,catalog=services){
  if(!nuvem)return fetch(url,opcoes)
  const [rota,query]=url.slice(5).split("?"),metodo=opcoes.method
  const dados=JSON.parse(opcoes.body||'{}')
@@ -2303,16 +2310,81 @@ async function bancoFetch(url,opcoes){
  const {resultado,status}=await consultarEquipe(recurso,metodo==='GET'?'ler':acao,dados)
  if(status===200&&rota==='agenda'){
   for(const b of resultado.bookings){
-   b.service=services.findIndex(s=>s.id===b.service)
+   b.service=catalog.findIndex(s=>s.id===b.service)
    if(b.service<0)throw Error('Atualize o catálogo.')
   }
  }
  return {ok:status===200,status,json:async()=>resultado}
 }
+// Cada leitura em segundo plano monta um conjunto completo antes de trocar a tela.
+// Uma gravação iniciada durante a consulta invalida a resposta mais antiga.
+let revisaoPainel=0,consultandoPainel=false,adiado=false,temporizadorLeitura
+function emEdicao(){
+ return $('sheet').open||document.activeElement?.matches('input,select,textarea')||
+   $('gerir-equipe')?.getAttribute('aria-expanded')==='true'
+}
+function renderPreservandoBusca(){
+ const termo=document.querySelector('.directoryTools input')?.value
+ render()
+ const busca=document.querySelector('.directoryTools input')
+ if(termo&&busca){
+  busca.value=termo
+  $('eqList').innerHTML=eqRows(termo)
+ }
+}
+function agendarLeitura(){
+ clearTimeout(temporizadorLeitura)
+ temporizadorLeitura=setTimeout(atualizarPainel,250)
+}
+async function atualizarPainel(){
+ if(offline||document.hidden||!$('root').dataset.view)return
+ if(consultandoPainel||localBusy||emEdicao()){
+  adiado=true
+  return
+ }
+ if(shopDay!==new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date())){
+  location.reload()
+  return
+ }
+ const revisao=revisaoPainel
+ adiado=false
+ consultandoPainel=true
+ try{
+  const {status,resultado}=await consultarEquipe('servicos')
+  if(status!==200||!Array.isArray(resultado.services))throw Error()
+  const catalogo=resultado.services
+  if(localBusy||offline||revisao!==revisaoPainel)return
+  const [estado,clientes,agenda]=await Promise.all([
+   localRequest('GET','estado',null,true),
+   localClients(role,null,true,true),
+   localAgenda(role,'GET',null,null,'agenda',catalogo)
+  ])
+  if(!estado||!clientes||!agenda)throw Error()
+  if(document.hidden||offline||revisao!==revisaoPainel)return
+  if(localBusy||emEdicao()){adiado=true;return}
+  const antes=JSON.stringify([services,people,[...eqContacts],bookings,settings,blocks,metExpenses])
+  services.splice(0,services.length,...catalogo)
+  applyClients(clientes)
+  applyAgenda(agenda.agenda,role)
+  Object.assign(settings,agenda.schedule,{open:estado.open})
+  if(estado.goal>0)settings.goal=estado.goal
+  blocks.splice(0,blocks.length,...agenda.intervals)
+  metExpenses.length=0
+  for(const d of estado.expenses)metExpenses.push(d)
+  const coletivo=$('dados-equipe')||$('ver-agendas')?.getAttribute('aria-pressed')==='true'
+  if(coletivo||antes!==JSON.stringify([services,people,[...eqContacts],bookings,settings,blocks,metExpenses]))renderPreservandoBusca()
+ }catch{
+  if(!offline&&!document.hidden&&!emEdicao()&&revisao===revisaoPainel)
+   toast('Não foi possível atualizar os dados. Confira a conexão antes de continuar.')
+ }finally{
+  consultandoPainel=false
+  if(adiado&&!emEdicao()&&!localBusy)agendarLeitura()
+ }
+}
 function atualizarRelogio(){
  const agora=new Date()
  if(shopDay!==new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(agora)){
-  location.reload()
+  if(!emEdicao()&&!localBusy&&!offline)location.reload()
   return
  }
  NOW=clock(agora.toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}))
@@ -2336,12 +2408,17 @@ function iniciarEquipe(){
   if(e.data.tema==='light'){theme='light';applyTheme()}
   atualizarRelogio()
   setInterval(atualizarRelogio,15000)
-  addEventListener('focus',atualizarRelogio)
+  addEventListener('focus',()=>{atualizarRelogio();agendarLeitura()})
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)agendarLeitura()})
+  $('sheet').addEventListener('close',()=>{if(adiado)agendarLeitura()})
+  document.addEventListener('focusout',()=>{if(adiado)agendarLeitura()})
+  setInterval(agendarLeitura,90000)
   function sinalizarRede(){
+   revisaoPainel++
    offline=!navigator.onLine
    if(!$('root').dataset.view)return
-   render()
-   if(!offline)toast('Conexão restabelecida. Atualize os dados antes de continuar.')
+   renderPreservandoBusca()
+   if(!offline)agendarLeitura()
   }
   addEventListener('offline',sinalizarRede)
   addEventListener('online',sinalizarRede)

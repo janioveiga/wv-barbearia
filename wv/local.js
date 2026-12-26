@@ -1,11 +1,11 @@
 // Integração exclusiva da demonstração local. O HTML avulso permanece autônomo.
 const wvLocal=nuvem||window.WV_LOCAL===true && location.hostname==='127.0.0.1'
 let localBusy=false, localReady=false
-async function localRequest(method,path,body){
+async function localRequest(method,path,body,stage=false){
  if(!wvLocal||(role!=='Dono'&&!(nuvem&&method==='GET'))||localBusy)return false
  if(offline){toast('Reconecte para salvar no banco local.');return false}
  if(!localReady&&method!=='GET'){toast('Atualize a página para carregar os dados da barbearia.');return false}
- localBusy=true
+ if(!stage)localBusy=true
  try{
   const response=await bancoFetch('/api/'+path,{
    method,cache:'no-store',mode:'same-origin',signal:AbortSignal.timeout(8000),
@@ -35,6 +35,7 @@ async function localRequest(method,path,body){
    if(!next.ok)throw Error()
    page=await next.json()
   }
+  if(stage)return {open:state.open,goal:state.goal,expenses:rows}
   settings.open=state.open
   if(state.goal>0)settings.goal=state.goal
   metExpenses.length=0
@@ -42,9 +43,10 @@ async function localRequest(method,path,body){
   localReady=true
   return true
  }catch{
+  if(stage)return false
   toast(method==='GET'?'Não foi possível abrir os dados da barbearia. Atualize a página.':'Não foi possível confirmar a alteração. Confira a conexão e tente de novo.')
   return false
- }finally{localBusy=false}
+ }finally{if(!stage)localBusy=false}
 }
 let historyEnabled=!nuvem
 async function carregarHistorico(perfil){
@@ -81,10 +83,10 @@ async function startWV(){
 
 // A posição na lista é local. O UUID nunca depende da ordem dos resultados.
 const localIndices=new Map()
-async function localClients(profileName,customer,stage=false){
+async function localClients(profileName,customer,stage=false,background=false){
  if(!wvLocal)return true
  if(localBusy||offline)return false
- localBusy=true
+ if(!background)localBusy=true
  try{
   let rows=[]
   if(profileName!=='Cliente'){
@@ -131,9 +133,10 @@ async function localClients(profileName,customer,stage=false){
   applyClients(rows)
   return true
  }catch{
+  if(background)return false
   toast('Não foi possível confirmar os cadastros. Confira a conexão e tente novamente.')
   return false
- }finally{localBusy=false}
+ }finally{if(!background)localBusy=false}
 }
 
 async function localRegister(name,contact){
@@ -172,13 +175,13 @@ function applyClients(rows){
 }
 
 // Só aceita as regras de agenda. Evita misturar outros ajustes à resposta do turno.
-function localShift({start,end,step,prep,lead,cancel,week}){
+function localShift({start,end,step,prep,lead,cancel,week},catalog=services){
  if(![start,end,step,prep,lead,cancel].every(Number.isInteger)||start<0||end>=1440||end<=start||
     step<1||step>120||prep<0||prep>120||lead<0||lead>10080||cancel<0||cancel>168||
-    services.some(s=>s.min+prep>end-start))throw Error('Turno inválido.')
+    catalog.some(s=>s.min+prep>end-start))throw Error('Turno inválido.')
  if(week!==undefined){
   const valid=d=>d===null||(d&&Number.isInteger(d.start)&&Number.isInteger(d.end)&&
-    d.start>=0&&d.end<1440&&d.end-d.start>=prep+Math.max(1,...services.map(s=>s.min)))
+    d.start>=0&&d.end<1440&&d.end-d.start>=prep+Math.max(1,...catalog.map(s=>s.min)))
   if(!Array.isArray(week)||week.length!==7||!week.some(Boolean)||!week.every(valid))throw Error('Escala inválida.')
   week=week.map(d=>d&&{start:d.start,end:d.end})
  }

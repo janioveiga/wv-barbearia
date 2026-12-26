@@ -3,6 +3,7 @@ let gestaoAtiva=false,convitesAtivos=false,portaEquipe,profissional='',pedido=0
 const respostas=new Map()
 function consultarEquipe(recurso,acao='ler',dados={}){
  if(offline)return Promise.resolve({status:503})
+ if(!['ler','resumo'].includes(acao))revisaoPainel++
  return new Promise((resolve,reject)=>{
   const id=++pedido
   const timer=setTimeout(()=>{respostas.delete(id);reject(Error('Tempo esgotado'))},15000)
@@ -10,7 +11,7 @@ function consultarEquipe(recurso,acao='ler',dados={}){
   portaEquipe.postMessage({id,recurso,acao,dados})
  })
 }
-async function bancoFetch(url,opcoes){
+async function bancoFetch(url,opcoes,catalog=services){
  if(!nuvem)return fetch(url,opcoes)
  const [rota,query]=url.slice(5).split("?"),metodo=opcoes.method
  const dados=JSON.parse(opcoes.body||'{}')
@@ -25,16 +26,81 @@ async function bancoFetch(url,opcoes){
  const {resultado,status}=await consultarEquipe(recurso,metodo==='GET'?'ler':acao,dados)
  if(status===200&&rota==='agenda'){
   for(const b of resultado.bookings){
-   b.service=services.findIndex(s=>s.id===b.service)
+   b.service=catalog.findIndex(s=>s.id===b.service)
    if(b.service<0)throw Error('Atualize o catálogo.')
   }
  }
  return {ok:status===200,status,json:async()=>resultado}
 }
+// Cada leitura em segundo plano monta um conjunto completo antes de trocar a tela.
+// Uma gravação iniciada durante a consulta invalida a resposta mais antiga.
+let revisaoPainel=0,consultandoPainel=false,adiado=false,temporizadorLeitura
+function emEdicao(){
+ return $('sheet').open||document.activeElement?.matches('input,select,textarea')||
+   $('gerir-equipe')?.getAttribute('aria-expanded')==='true'
+}
+function renderPreservandoBusca(){
+ const termo=document.querySelector('.directoryTools input')?.value
+ render()
+ const busca=document.querySelector('.directoryTools input')
+ if(termo&&busca){
+  busca.value=termo
+  $('eqList').innerHTML=eqRows(termo)
+ }
+}
+function agendarLeitura(){
+ clearTimeout(temporizadorLeitura)
+ temporizadorLeitura=setTimeout(atualizarPainel,250)
+}
+async function atualizarPainel(){
+ if(offline||document.hidden||!$('root').dataset.view)return
+ if(consultandoPainel||localBusy||emEdicao()){
+  adiado=true
+  return
+ }
+ if(shopDay!==new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date())){
+  location.reload()
+  return
+ }
+ const revisao=revisaoPainel
+ adiado=false
+ consultandoPainel=true
+ try{
+  const {status,resultado}=await consultarEquipe('servicos')
+  if(status!==200||!Array.isArray(resultado.services))throw Error()
+  const catalogo=resultado.services
+  if(localBusy||offline||revisao!==revisaoPainel)return
+  const [estado,clientes,agenda]=await Promise.all([
+   localRequest('GET','estado',null,true),
+   localClients(role,null,true,true),
+   localAgenda(role,'GET',null,null,'agenda',catalogo)
+  ])
+  if(!estado||!clientes||!agenda)throw Error()
+  if(document.hidden||offline||revisao!==revisaoPainel)return
+  if(localBusy||emEdicao()){adiado=true;return}
+  const antes=JSON.stringify([services,people,[...eqContacts],bookings,settings,blocks,metExpenses])
+  services.splice(0,services.length,...catalogo)
+  applyClients(clientes)
+  applyAgenda(agenda.agenda,role)
+  Object.assign(settings,agenda.schedule,{open:estado.open})
+  if(estado.goal>0)settings.goal=estado.goal
+  blocks.splice(0,blocks.length,...agenda.intervals)
+  metExpenses.length=0
+  for(const d of estado.expenses)metExpenses.push(d)
+  const coletivo=$('dados-equipe')||$('ver-agendas')?.getAttribute('aria-pressed')==='true'
+  if(coletivo||antes!==JSON.stringify([services,people,[...eqContacts],bookings,settings,blocks,metExpenses]))renderPreservandoBusca()
+ }catch{
+  if(!offline&&!document.hidden&&!emEdicao()&&revisao===revisaoPainel)
+   toast('Não foi possível atualizar os dados. Confira a conexão antes de continuar.')
+ }finally{
+  consultandoPainel=false
+  if(adiado&&!emEdicao()&&!localBusy)agendarLeitura()
+ }
+}
 function atualizarRelogio(){
  const agora=new Date()
  if(shopDay!==new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(agora)){
-  location.reload()
+  if(!emEdicao()&&!localBusy&&!offline)location.reload()
   return
  }
  NOW=clock(agora.toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}))
@@ -58,12 +124,17 @@ function iniciarEquipe(){
   if(e.data.tema==='light'){theme='light';applyTheme()}
   atualizarRelogio()
   setInterval(atualizarRelogio,15000)
-  addEventListener('focus',atualizarRelogio)
+  addEventListener('focus',()=>{atualizarRelogio();agendarLeitura()})
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)agendarLeitura()})
+  $('sheet').addEventListener('close',()=>{if(adiado)agendarLeitura()})
+  document.addEventListener('focusout',()=>{if(adiado)agendarLeitura()})
+  setInterval(agendarLeitura,90000)
   function sinalizarRede(){
+   revisaoPainel++
    offline=!navigator.onLine
    if(!$('root').dataset.view)return
-   render()
-   if(!offline)toast('Conexão restabelecida. Atualize os dados antes de continuar.')
+   renderPreservandoBusca()
+   if(!offline)agendarLeitura()
   }
   addEventListener('offline',sinalizarRede)
   addEventListener('online',sinalizarRede)
