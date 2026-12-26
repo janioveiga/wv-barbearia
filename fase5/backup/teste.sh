@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Teste isolado e descartável. Não acessa GitHub, Supabase nem arquivos de configuração.
+set -euo pipefail
+cd "$(dirname "$0")"
+umask 077
+tmp=$(mktemp -d)
+export GNUPGHOME="$tmp/dono"
+mkdir "$GNUPGHOME" "$tmp/bin"
+limpar(){
+  if [[ -n "${container_teste:-}" ]]; then docker rm -fv "$container_teste" >/dev/null || true; fi
+  gpgconf --kill gpg-agent || true
+  rm -rf "$tmp"
+}
+container_teste=''
+trap limpar EXIT
+gpg --batch --passphrase '' --quick-generate-key 'WV Teste <teste@example.invalid>' rsa3072 encr 1d
+export WV_CHAVE_PUBLICA="$(gpg --armor --export teste@example.invalid)"
+export WV_IMPRESSAO="$(gpg --with-colons --list-keys teste@example.invalid | awk -F: '$1=="fpr" {print $10}')"
+export PGHOST='db.abcdefghijklmnopqrst.supabase.co' PGUSER=postgres PGPASSWORD='apenas-teste'
+export WV_CERTIFICADO="-----BEGIN CERTIFICATE-----
+ficticio
+-----END CERTIFICATE-----"
+# Simula somente o transporte. O pg_dump e o pg_restore são reais.
+cat >"$tmp/bin/pg_dump" <<'DUMP'
+#!/usr/bin/env bash
+set -eu
+[[ "$PGSSLMODE" == verify-full && -s "$PGSSLROOTCERT" && "$PGPORT" == 5432 ]]
+if [[ -n "${SIMULAR_FALHA:-}" ]]; then printf 'incompleto'; exit 1; fi
+docker exec "$container_teste" pg_dump -U postgres -d postgres "$@"
+DUMP
+chmod 700 "$tmp/bin/pg_dump"
+export PATH="$tmp/bin:$PATH"
+for falha in host chave parcial; do
+  if (
+    case "$falha" in
+      host) export PGHOST='alheio.example.invalid' ;;
+      chave) export WV_IMPRESSAO='0000000000000000000000000000000000000000' ;;
+      parcial) export SIMULAR_FALHA=1 ;;
+    esac
+    bash criar.sh "$tmp/$falha"
+  ) 2>"$tmp/erro"; then echo "Falha aceita indevidamente ($falha)"; exit 1; fi
+  [[ ! -e "$tmp/$falha/wv.dump.gpg" ]]
+done
+echo "OK | Endereço e chave inválidos rejeitados, falha do pg_dump não publica arquivo"
+export container_teste
+container_teste=$(docker run --pull=never --network none -d -e POSTGRES_PASSWORD="$(openssl rand -hex 24)" postgres:17-alpine)
+for i in {1..100}; do
+  if docker exec "$container_teste" pg_isready -h 127.0.0.1 -U postgres >/dev/null; then break; fi
+  sleep .3
+done
+sql(){ docker exec -i "$container_teste" psql -Xq -v ON_ERROR_STOP=1 -U postgres -d "$1"; }
+(
+  cd ../nuvem
+  echo 'create role anon; create role authenticated; create database restaurado;'
+  cat ../../fase4/perfis-teste.sql
+  bash preparar.sh
+  cat autoatendimento.sql vinculo.sql primeiro-cliente.sql profissionais.sql
+  sed 's/^rollback;$/commit;/' teste-agenda.sql
+  echo "insert into despesas(loja_id,categoria,descricao,valor,data)
+    values('10000000-0000-4000-8000-000000000004','Produtos','Teste',1590,current_date);"
+) | sql postgres
+bash criar.sh "$tmp/saida"
+[[ $(find "$tmp/saida" -type f | wc -l) == 2 ]]
+(cd "$tmp/saida"; sha256sum -c SHA256SUMS)
+# A autenticação do Supabase é uma dependência externa ao arquivo da aplicação.
+{ cat ../../fase4/perfis-teste.sql; echo 'create extension btree_gist; alter default privileges in schema public revoke all on tables from anon, authenticated;'; } | sql restaurado
+gpg --batch --decrypt "$tmp/saida/wv.dump.gpg" > "$tmp/base.dump"
+docker exec -i "$container_teste" pg_restore --list < "$tmp/base.dump" > "$tmp/itens"
+if grep -E ' TABLE DATA (auth|storage) ' "$tmp/itens"; then exit 1; fi
+# A instalação limpa já possui public com btree_gist. Preservar os objetos e os grants.
+grep -vE ' SCHEMA - public ' "$tmp/itens" | docker exec -i "$container_teste" sh -c 'cat >/tmp/lista'
+docker exec -i "$container_teste" pg_restore --exit-on-error --single-transaction -L /tmp/lista -U postgres -d restaurado < "$tmp/base.dump"
+for db in postgres restaurado; do
+  docker exec "$container_teste" pg_dump --restrict-key=TesteWV -n public -n wv_interno -U postgres "$db" > "$tmp/$db.sql"
+done
+diff -u "$tmp/postgres.sql" "$tmp/restaurado.sql"
+echo 'OK | Cópia GPG por chave pública, restauração do piloto e comparação de dados, estrutura e permissões em outro banco local'
