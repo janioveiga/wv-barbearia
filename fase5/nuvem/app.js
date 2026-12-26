@@ -5,6 +5,8 @@ const rota=cliente?'/cliente':'/'
 const titulo=cliente?'Minhas reservas':'Acesso da equipe'
 const principal=document.querySelector('main')
 let config,token,perfil,desmontar,convitePendente,limiteRevisao
+const criarConta=el('criar-conta')
+let limparCadastro=()=>{},continuarCadastro
 const usarConvite=el('usar-convite'),codigoConvite=el('codigo-convite')
 function mostrarCodigo(ativo){
  usarConvite.setAttribute('aria-expanded',String(ativo))
@@ -12,6 +14,7 @@ function mostrarCodigo(ativo){
  el('campo-convite').hidden=codigoConvite.disabled=!ativo
  codigoConvite.value=''
  login.querySelector('button').textContent=ativo?'Revisar convite':'Entrar'
+ if(criarConta)criarConta.hidden=ativo
  primeiro.hidden=ativo
 }
 usarConvite.onclick=()=>{
@@ -28,6 +31,7 @@ function limparConvite(){
  mostrarCodigo(false)
 }
 function revisarConvite(codigo,email){
+ limparCadastro()
  convitePendente=codigo
  limiteRevisao=setTimeout(()=>{
   if(!convitePendente)return
@@ -69,6 +73,7 @@ el('confirmar-vinculo').onclick=()=>executar(async()=>{
 })
 if(cliente){
  usarConvite.hidden=false
+ if(criarConta)el('primeiro').textContent='Esqueci minha senha'
  document.title='WV Barbearia · Reservas'
  el('titulo').textContent=titulo
  principal.querySelector('p').textContent='Cliente · Ambiente de teste'
@@ -85,6 +90,7 @@ function fecharCliente(){
 }
 function limpar(){
  token=perfil=null
+ limparCadastro()
  limparConvite()
  fecharCliente()
  nova.reset()
@@ -104,9 +110,10 @@ async function enviar(path,body,method='POST'){
   signal:AbortSignal.timeout(12000),headers:{apikey:config.key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},
   body:JSON.stringify(body)})
  if(!r.ok){
-  const {code}=await r.json().catch(()=>({}))
+  const falha=await r.json().catch(()=>({}))
+  const code=falha?.error_code||falha?.code
   const status=['23505','23P01','40001','P0002'].includes(code)?409:code==='42501'?403:['23503','23514'].includes(code)?422:r.status
-  throw Object.assign(Error(),{status})
+  throw Object.assign(Error(),{status,code})
  }
  return r.status===204?null:r.json()
 }
@@ -240,10 +247,18 @@ login.onsubmit=e=>{
   const codigo=cliente&&!codigoConvite.disabled?codigoConvite.value.toLowerCase():''
   codigoConvite.value=''
   login.elements.password.value=''
-  token=(await enviar('/auth/v1/token?grant_type=password',dados)).access_token
+  const sessao=await enviar('/auth/v1/token?grant_type=password',dados)
+  token=sessao.access_token
   if(!token)throw Error()
   if(codigo)return revisarConvite(codigo,dados.email)
-  await identificar()
+  try{await identificar()}catch(e){
+   // Apenas a tela experimental oferece retomar uma conta confirmada ainda sem ficha.
+   if(e.status===403&&continuarCadastro&&sessao.user?.email_confirmed_at&&
+      sessao.user.email?.trim().toLowerCase()===dados.email.trim().toLowerCase()){
+    return continuarCadastro(sessao.user.email)
+   }
+   throw e
+  }
   if(cliente)await abrirReservas()
   else abrirPainel()
   aviso.textContent=''
@@ -344,4 +359,173 @@ if(location.search||location.hash){
  const code=new URLSearchParams(location.search).get('code')
  history.replaceState(null,'',rota)
  executar(()=>retorno(code))
+}
+
+// O servidor fornece estes formulários somente ao teste de cadastro em /cliente.
+if(cliente&&criarConta){
+ const etapas=el('passos'),cadastro=el('cadastro'),verificar=el('verificar-email'),inserir=el('inserir-convite')
+ const ficha=el('nova-ficha'),visita=el('primeira-visita')
+ const voltar=el('voltar-login'),campos=cadastro.elements
+ const numero=verificar.elements.token,codigo=inserir.elements.codigo
+ codigo.pattern=codigoConvite.pattern
+ let email='',limite
+ function etapa(atual,titulo){
+  aviso.textContent=''
+  el('titulo').textContent=titulo
+  for(const form of [cadastro,verificar,inserir,ficha])form.hidden=form!==atual
+  visita.hidden=atual!==inserir
+  etapas.hidden=false
+  voltar.textContent=token?'Sair e continuar depois':'Voltar para entrar'
+  if(atual===inserir){
+   el('titulo').tabIndex=-1
+   el('titulo').focus()
+  }else atual.querySelector('input').focus()
+ }
+ limparCadastro=()=>{
+  clearTimeout(limite)
+  email=''
+  el('destino').textContent=''
+  for(const form of [cadastro,verificar,inserir,ficha])form.reset()
+  for(const campo of etapas.querySelectorAll('[aria-invalid]'))campo.removeAttribute('aria-invalid')
+  etapas.hidden=true
+  criarConta.hidden=true
+ }
+ function erro(campo,mensagem){
+  aviso.textContent=mensagem
+  campo.setAttribute('aria-invalid','true')
+  campo.focus()
+ }
+ etapas.oninput=e=>e.target.removeAttribute('aria-invalid')
+ criarConta.onclick=()=>{
+  if(token||login.hidden||sair.disabled)return
+  campos.email.value=login.elements.email.value
+  login.reset()
+  login.hidden=usarConvite.hidden=criarConta.hidden=primeiro.hidden=true
+  etapa(cadastro,'Criar conta')
+ }
+ voltar.onclick=()=>executar(async()=>{
+  const confirmado=!!token
+  const ok=await encerrar()
+  aviso.textContent=!ok?'A sessão foi limpa aqui. Não foi possível confirmar a saída no servidor.':
+   confirmado?'Entre com e-mail e senha para continuar.':''
+  login.elements.email.focus()
+ })
+ cadastro.onsubmit=e=>{
+  e.preventDefault()
+  if(token||cadastro.hidden||etapas.hidden)return
+  if(campos.password.value!==campos.repeat.value){
+   erro(campos.repeat,'As senhas estão diferentes. Confira o segundo campo.')
+   return
+  }
+  executar(async()=>{
+   email=campos.email.value.trim().toLowerCase()
+   const password=campos.password.value
+   campos.password.value=campos.repeat.value=''
+   try{
+    const resposta=await enviar('/auth/v1/signup',{email,password})
+    // Se o provedor estiver aceitando contas sem confirmação, interromper aqui.
+    if(resposta?.access_token){
+     token=resposta.access_token
+     await encerrar()
+     aviso.textContent='Não foi possível iniciar a confirmação por e-mail. Fale com a equipe.'
+     return
+    }
+   }catch(e){
+    if(e.code==='weak_password'){
+     erro(campos.password,'Escolha uma senha mais forte e exclusiva para a WV.')
+     return
+    }
+    if(!['user_already_exists','email_exists'].includes(e.code)){
+     erro(campos.password,e.status===429?'Aguarde alguns minutos antes de tentar de novo.':'Não foi possível pedir o código. Confira a conexão e tente novamente.')
+     return
+    }
+   }
+   cadastro.reset()
+   el('destino').textContent=email
+   etapa(verificar,'Confirmar e-mail')
+  })
+ }
+ verificar.onsubmit=e=>{
+  e.preventDefault()
+  if(token||verificar.hidden||etapas.hidden||!email)return
+  executar(async()=>{
+   const valor=numero.value
+   numero.value=''
+   let resposta
+   try{
+    resposta=await enviar('/auth/v1/verify',{email,type:'signup',token:valor})
+   }catch(e){
+    erro(numero,e.status===429?'Aguarde alguns minutos antes de tentar novamente.':
+     [400,403,422].includes(e.status)?'Código inválido ou expirado. Confira o último e-mail ou volte para entrar.':
+     'Não foi possível confirmar o e-mail. Confira sua conexão.')
+    return
+   }
+   token=resposta?.access_token
+   if(!token||!resposta.user?.email_confirmed_at||resposta.user.email?.trim().toLowerCase()!==email){
+    await encerrar()
+    aviso.textContent='Não foi possível confirmar esta conta. Entre novamente.'
+    return
+   }
+   continuarCadastro(email)
+  })
+ }
+ continuarCadastro=endereco=>{
+  email=endereco
+  login.reset()
+  login.hidden=usarConvite.hidden=criarConta.hidden=primeiro.hidden=true
+  el('destino').textContent=''
+  etapa(inserir,'E-mail confirmado')
+  function expirarCadastro(){
+   if(etapas.hidden)return
+   if(sair.disabled){limite=setTimeout(expirarCadastro,1000);return}
+   executar(async()=>{
+    await encerrar()
+    aviso.textContent='A sessão terminou. Entre com seu e-mail e senha para continuar.'
+   })
+  }
+  limite=setTimeout(expirarCadastro,15*60*1000)
+ }
+ visita.onclick=()=>{
+  inserir.reset()
+  etapa(ficha,'Primeira visita')
+ }
+ el('voltar-convite').onclick=()=>{
+  ficha.reset()
+  etapa(inserir,'Vincular cadastro')
+ }
+ ficha.onsubmit=e=>{
+  e.preventDefault()
+  if(!token||ficha.hidden||etapas.hidden)return
+  const campo=ficha.elements.nome
+  const nome=campo.value.trim().replace(/\s+/g,' ')
+  if(!/\p{L}/u.test(nome)||/[<>]/.test(nome))return erro(campo,'Confira seu nome.')
+  executar(async()=>{
+   let criada=false
+   try{
+    const resposta=await enviar('/rest/v1/rpc/wv_primeiro_cliente',{nome})
+    if(resposta?.linked!==true)throw Error()
+    criada=true
+    await identificar()
+    limparCadastro()
+    await abrirReservas()
+    aviso.textContent=''
+   }catch(e){
+    if(!criada&&e.status===422)return erro(campo,'Confira seu nome.')
+    if(!criada&&[403,409].includes(e.status)){
+     ficha.reset()
+     etapa(inserir,'Vincular cadastro')
+     aviso.textContent='Não foi possível criar uma ficha. Confira com a equipe e peça um convite.'
+     return
+    }
+    await encerrar()
+    aviso.textContent='Entre novamente para conferir seu cadastro antes de tentar outra vez.'
+   }
+  })
+ }
+ inserir.onsubmit=e=>{
+  e.preventDefault()
+  if(!token||inserir.hidden||etapas.hidden||sair.disabled)return
+  revisarConvite(codigo.value.toLowerCase(),email)
+  el('confirmar-vinculo').focus()
+ }
 }

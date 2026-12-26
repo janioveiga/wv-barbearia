@@ -1,0 +1,30 @@
+<button type="button" id="criar-conta">Criar conta</button>
+<div id="passos" hidden>
+<form hidden id="cadastro" method="post">
+<p>Se já foi à WV, use o mesmo e-mail que informou à equipe.</p>
+<label>E-mail<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
+<label>Senha<input name="password" type="password" autocomplete="new-password" required minlength="12" aria-describedby="tamanho"></label>
+<p id="tamanho">Use pelo menos 12 caracteres.</p>
+<label>Repita a senha<input name="repeat" type="password" autocomplete="new-password" required minlength="12" aria-describedby="aviso"></label>
+<button type="submit">Pedir código por e-mail</button>
+</form>
+<form hidden id="verificar-email" method="post">
+<p>Confira a caixa de entrada e o spam de <strong id="destino"></strong>. Se já tiver uma conta, volte para entrar.</p>
+<label>Código do e-mail<input type="text" name="token" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6,10}" maxlength="10" aria-describedby="aviso"></label>
+<button type="submit">Confirmar e-mail</button>
+</form>
+<button hidden id="primeira-visita" type="button">É minha primeira visita</button>
+<form hidden id="nova-ficha" method="post">
+<p>A WV vai usar seu nome e e-mail confirmado para identificar suas reservas.</p>
+<label>Como podemos chamar você?<input name="nome" autocomplete="name" required maxlength="50" aria-describedby="aviso"></label>
+<button type="submit">Criar ficha e agendar</button>
+<button type="button" id="voltar-convite">Já tenho cadastro</button>
+</form>
+<form hidden id="inserir-convite" method="post">
+<p>Já tem ficha na WV? Cole o convite que a equipe entregou a você.</p>
+<label>Código da barbearia<input name="codigo" required maxlength="36" autocomplete="off" spellcheck="false" autocapitalize="none"></label>
+<p>O convite vale por 15 minutos. Se expirou, peça outro à equipe.</p>
+<button type="submit">Revisar convite</button>
+</form>
+<button type="button" id="voltar-login">Voltar para entrar</button>
+</div>

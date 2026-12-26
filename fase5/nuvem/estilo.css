@@ -26,3 +26,10 @@ body:has(#painel)>:is(header,main){display:none}
 #vinculo{padding:18px;background:#151515;border:1px solid #353535;border-radius:12px;overflow-wrap:anywhere}
 #vinculo p:first-child{margin-top:0}
 #confirmar-vinculo{width:100%}
+#criar-conta,#voltar-login{width:100%;margin-top:8px;color:inherit;background:transparent}
+#passos p:first-child{margin-top:0;overflow-wrap:anywhere}
+#passos #tamanho{margin:-6px 0 16px}
+#passos [aria-invalid=true]{border-color:#ff8f8f}
+#passos input[name=token]{font-variant-numeric:tabular-nums;letter-spacing:.25em}
+#primeira-visita{width:100%;margin-bottom:16px}
+#voltar-convite{margin-top:10px;background:transparent;color:inherit}

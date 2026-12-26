@@ -4,7 +4,7 @@ const arquivos=new Map([['/painel',['../../wv/painel.html','text/html']],['/',['
 arquivos.set('/cliente',arquivos.get('/'))
 arquivos.set('/cliente.js',['cliente.js','text/javascript'])
 arquivos.set('/cliente.css',['cliente.css','text/css'])
-export function iniciar(env,porta=3000,{somenteEquipe=false}={}){
+export function iniciar(env,porta=3000,{somenteEquipe=false,cadastro=false}={}){
  const {SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:key}=env
  if(!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(url)||!/^sb_publishable_[\w-]+$/.test(key))
   throw Error('Configure SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY do projeto de teste.')
@@ -20,7 +20,11 @@ export function iniciar(env,porta=3000,{somenteEquipe=false}={}){
   const arquivo=arquivos.get(req.url.split('?')[0])
   if(!arquivo)return res.writeHead(404).end()
   try{
-   const body=await readFile(new URL(arquivo[0],import.meta.url))
+   let body=await readFile(new URL(arquivo[0],import.meta.url))
+   if(cadastro===true&&!somenteEquipe&&req.url==='/cliente'){
+    const trecho=await readFile(new URL('cadastro.html',import.meta.url),'utf8')
+    body=body.toString().replace('<!-- cadastro-local -->',trecho)
+   }
    res.writeHead(200,{'Content-Type':arquivo[1]+'; charset=utf-8'}).end(body)
   }catch{res.writeHead(500).end()}
  })

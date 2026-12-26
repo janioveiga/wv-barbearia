@@ -62,7 +62,7 @@ Para reproduzir na pasta fase5/nuvem com as ferramentas do projeto já disponív
 
 ### Vincular uma conta existente ao cadastro da barbearia
 
-Funcionalidade em teste local. O cliente precisa ter conta com e-mail confirmado e senha, além de cadastro na loja com o mesmo e-mail. Ainda falta permitir a criação da conta no aplicativo.
+Funcionalidade em teste local. O cliente precisa ter conta com e-mail confirmado e senha, além de cadastro na loja com o mesmo e-mail. Veja a opção de criação de conta em teste local na seção seguinte.
 
 1. No painel local, o dono abre Clientes, seleciona o cadastro e escolhe **Criar convite**. Após revisar, toca em **Gerar código**. A equipe deve entregar o código diretamente ao titular.
 2. Em /cliente, o cliente escolhe **Tenho um convite**, informa e-mail, senha e código e toca em **Revisar convite**. Só **Vincular meu cadastro** faz a associação.
@@ -71,3 +71,16 @@ Funcionalidade em teste local. O cliente precisa ter conta com e-mail confirmado
 O código vale por 15 minutos desde a geração e funciona uma vez. Um novo convite substitui o anterior. O banco guarda um resumo do código e registra as ações sem o código original. A confirmação exige o mesmo e-mail confirmado, cadastro livre e emissor ainda autorizado. O vínculo é recusado se a conta já estiver vinculada a outro cliente. Um cadastro já vinculado pode ainda mostrar a opção de gerar convite, mas o banco recusa a emissão.
 
 No banco temporário, teste-banco.sh inclui vinculo.sql e teste-vinculo.sql. As funções wv_convite e wv_aceitar_convite não foram adicionadas a preparar.sh nem instaladas na nuvem. O modo somenteEquipe mantém os convites desligados. Para repetir a integração local, rode node teste-vinculo.mjs e node teste-convite-ui.mjs nesta pasta. O teste da interface do dono fica em wv/test-convite.cjs e deve ser executado na pasta wv. E-mail, senha e transporte ao Supabase são simulados.
+
+### Criar conta e fazer a primeira reserva no teste local
+
+O servidor só inclui cadastro.html na rota /cliente quando iniciado com a opção explícita cadastro:true. A opção padrão é falsa. O pacote exclusivo da equipe e o retorno de recuperação de senha não exibem o cadastro. Essa opção controla a interface. A autorização do banco continua nas funções SQL. O cadastro público deve permanecer fechado no projeto remoto atual.
+
+1. A pessoa informa o e-mail e uma senha de pelo menos 12 caracteres. A tela pede o código numérico de confirmação recebido por e-mail.
+2. A identidade confirmada pode criar uma primeira ficha com o nome. O banco consulta o e-mail diretamente na conta, exige uma única loja e impede gravações duplicadas. A função wv_primeiro_cliente não altera nenhuma ficha anterior.
+3. Se já tiver ficha, a pessoa usa o convite do dono e revisa o vínculo. A entrada com senha pode retomar o processo se a conta foi confirmada e ficou sem ficha.
+4. Sem atividade no passo posterior à verificação, a tela encerra a sessão após 15 minutos. Esta duração é independente da validade do código de e-mail definido pelo provedor.
+
+O transporte e o serviço de autenticação são simulados. Uma integração futura deve validar a configuração real de confirmação por código no modelo de e-mail, a entrega, os limites de envio, o tratamento de cadastros repetidos e a proteção contra abuso antes de liberar o serviço. Não publicar o SQL de teste. O arquivo primeiro-cliente.sql depende de vinculo.sql e não faz parte de preparar.sh.
+
+Na pasta fase5/nuvem, os testes locais são node teste-porta-cadastro.mjs, node teste-cadastro.mjs, node teste-retomar-cadastro.mjs, bash teste-banco.sh e node teste-primeira-reserva.mjs. Os dois últimos usam PostgreSQL descartável. Nenhum desses testes exige uma conta externa.
