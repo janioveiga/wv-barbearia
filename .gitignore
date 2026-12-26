@@ -10,3 +10,7 @@ node_modules/
 *.gpg
 **/__pycache__/
 fase4/supabase/.temp/
+*.bundle
+*.pem
+*.key
+fase5/nuvem/publico.json
