@@ -1,6 +1,7 @@
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
 const arquivos=new Map([['/painel',['../../wv/painel.html','text/html']],['/',['index.html','text/html']],['/app.js',['app.js','text/javascript']],['/estilo.css',['estilo.css','text/css']],['/WV.svg',['../../wv/assets/WV.svg','image/svg+xml']]])
+arquivos.set('/Inter.ttf',['../../wv/assets/Inter.ttf','font/ttf'])
 arquivos.set('/cliente',arquivos.get('/'))
 arquivos.set('/cliente.js',['cliente.js','text/javascript'])
 arquivos.set('/cliente.css',['cliente.css','text/css'])

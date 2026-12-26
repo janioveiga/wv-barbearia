@@ -80,7 +80,7 @@ export function abrirCliente(rpc,encerrar){
    consultado=Date.now()
    if(!dia||dia<dados.today)dia=dados.today
    if(!corte(servico))servico=dados.services[0]?.id
-   if(!profissional(barbeiro))barbeiro=''
+   if(!profissional(barbeiro)||profissional(barbeiro).active===false)barbeiro=''
    const estado=criar('span',dados.open?'aberta':'fechada',dados.open?'Aberta':'Fechada')
    loja.replaceChildren(criar('strong','',dados.name),estado)
    if(naLista)reservas(lista.bookings,mensagem)
@@ -92,7 +92,8 @@ export function abrirCliente(rpc,encerrar){
 
  function agenda(original=null,mensagem=''){
   mudar(false,mensagem)
-  const {today,services,professionals}=catalogo
+  const {today,services}=catalogo
+  const professionals=catalogo.professionals.filter(p=>p.active!==false)
   if(!services.length||!professionals.length){
    exibir(criar('p','cli-bloco','A barbearia ainda não liberou serviços para agendar.'))
    return
@@ -189,10 +190,12 @@ export function abrirCliente(rpc,encerrar){
   for(const b of [...proximas,...anteriores]){
    const cartao=criar('article','cli-bloco cli-reserva',criar('h2','',estados[b.status]),resumo(b))
    if(b.status==='agendado'){
+    const inativo=profissional(b.professional)?.active===false
+    if(inativo)cartao.append(criar('p','','Este barbeiro saiu da equipe. Fale com a barbearia para combinar outro atendimento.'))
     const limite=prazo(b)
-    cartao.append(criar('p','',limite??'Para alterar este horário, fale com a barbearia.'))
+    if(!inativo)cartao.append(criar('p','',limite??'Para alterar este horário, fale com a barbearia.'))
     if(limite!==null)cartao.append(criar('div','cli-acoes',
-     botao('Remarcar',()=>agenda(b)),
+     ...(inativo?[]:[botao('Remarcar',()=>agenda(b))]),
      botao('Cancelar reserva',()=>revisao('cancelar',b))))
    }
    grupo.append(cartao)

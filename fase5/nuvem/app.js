@@ -88,7 +88,15 @@ function fecharCliente(){
  el('cliente')?.remove()
  principal.hidden=false
 }
+let conviteEquipe,temporizadorEquipe
+function ocultarConviteEquipe(){
+ conviteEquipe=null
+ el('convite-equipe').hidden=true
+ el('loja-equipe').textContent=el('nome-equipe').textContent=''
+}
 function limpar(){
+ clearInterval(temporizadorEquipe)
+ ocultarConviteEquipe()
  token=perfil=null
  limparCadastro()
  limparConvite()
@@ -117,6 +125,44 @@ async function enviar(path,body,method='POST'){
  }
  return r.status===204?null:r.json()
 }
+async function mostrarConviteEquipe(){
+ const convite=await enviar('/rest/v1/rpc/wv_convite_equipe',{acao:'ler'})
+ if(!convite?.id||!convite.shop||!convite.name)throw Error()
+ conviteEquipe=convite.id
+ login.reset()
+ login.hidden=primeiro.hidden=true
+ el('titulo').textContent='Convite para a equipe'
+ el('loja-equipe').textContent=convite.shop
+ el('nome-equipe').textContent='Seu nome na agenda será '+convite.name+'.'
+ el('convite-equipe').hidden=false
+ sair.hidden=false
+ aviso.textContent=''
+}
+function decidirConviteEquipe(acao){
+ if(!token||cliente||!conviteEquipe||!config?.equipe)return
+ executar(async()=>{
+  const convite=conviteEquipe
+  try{
+   const resposta=await enviar('/rest/v1/rpc/wv_convite_equipe',{acao,convite})
+   if(acao==='recusar'){
+    await encerrar()
+    aviso.textContent='Convite recusado.'
+    return
+   }
+   if(resposta?.accepted!==true)throw Error()
+   await identificar()
+   ocultarConviteEquipe()
+   sair.hidden=true
+   abrirPainel()
+   aviso.textContent=''
+  }catch{
+   await encerrar()
+   aviso.textContent='Não conseguimos confirmar a alteração. Entre de novo ou peça ao dono para conferir o convite.'
+  }
+ })
+}
+el('aceitar-equipe').onclick=()=>decidirConviteEquipe('aceitar')
+el('recusar-equipe').onclick=()=>decidirConviteEquipe('recusar')
 async function identificar(){
  if(cliente){
   const catalogo=await enviar('/rest/v1/rpc/wv_autoatendimento',{acao:'catalogo',dados:{}})
@@ -168,11 +214,31 @@ function turno(dados){
 // A sessão fica na página de acesso. O painel recebe apenas dados da equipe.
 let canal
 const operacoes={
- profissionais:['ler','criar','renomear','resumo'],convite:['criar'],estado:['ler','loja','despesas','meta'],clientes:['ler','criar'],
+ profissionais:['ler','criar','renomear','resumo','revogar'],convite:['criar'],estado:['ler','loja','despesas','meta'],clientes:['ler','criar'],
  servicos:['ler','criar','editar'],agenda:['ler','criar','alterar'],
  pausas:['ler','bloquear','desbloquear'],turno:['ler','salvar']
 }
+// O banco verifica toda operação. A releitura retira da tela dados que já tinham sido carregados.
+let verificandoAcesso=false
+async function conferirAcesso(){
+ const painel=el('painel')
+ if(verificandoAcesso||!config?.equipe||!painel||!token||!perfil||sair.disabled)return
+ const sessao=token
+ verificandoAcesso=true
+ try{
+  const novo=await enviar('/rest/v1/rpc/wv_meu_perfil',{})
+  if(token!==sessao||!painel.isConnected)return
+  if(novo?.profissional!==perfil.profissional||novo.unidade!==perfil.unidade||novo.dono!==perfil.dono)throw Error()
+ }catch{
+  if(token!==sessao||!painel.isConnected)return
+  limpar()
+  aviso.textContent='Não foi possível confirmar seu acesso à equipe. Entre novamente.'
+ }finally{verificandoAcesso=false}
+}
+addEventListener('focus',conferirAcesso)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)conferirAcesso()})
 function abrirPainel(){
+ if(config.equipe)temporizadorEquipe=setInterval(()=>{if(!document.hidden)conferirAcesso()},60000)
  primeiro.hidden=login.hidden=true
  const painel=document.createElement('iframe')
  painel.id='painel'
@@ -219,6 +285,7 @@ addEventListener('message',evento=>{
     aviso.textContent='Sua sessão expirou. Entre novamente.'
     return
    }
+   if(e.status===403&&token===sessao)conferirAcesso()
    responder(e.status||503)
   }
  }
@@ -236,10 +303,11 @@ async function executar(acao){
    login.elements.email.focus()
   }
   else if(login.hidden)aviso.textContent='Não foi possível confirmar a alteração. Confira os horários e entre novamente para consultar o registro.'
-  else{limpar();aviso.textContent='Entre novamente com uma conta da equipe. Confira os dados e a conexão.'}
+  else{await encerrar();aviso.textContent='Entre novamente com uma conta da equipe. Confira os dados e a conexão.'}
  }finally{
   botoes.forEach(b=>b.disabled=false)
   if(convitePendente)el('confirmar-vinculo').focus()
+  if(conviteEquipe)el('aceitar-equipe').focus()
  }
 }
 login.onsubmit=e=>{
@@ -254,6 +322,7 @@ login.onsubmit=e=>{
   if(!token)throw Error()
   if(codigo)return revisarConvite(codigo,dados.email)
   try{await identificar()}catch(e){
+   if(!cliente&&config.equipe&&perfil===null&&!e.status)return mostrarConviteEquipe()
    // Apenas a tela experimental oferece retomar uma conta confirmada ainda sem ficha.
    if(e.status===403&&continuarCadastro&&sessao.user?.email_confirmed_at&&
       sessao.user.email?.trim().toLowerCase()===dados.email.trim().toLowerCase()){

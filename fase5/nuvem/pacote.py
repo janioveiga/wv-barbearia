@@ -12,7 +12,9 @@ if not re.fullmatch('https://[a-z0-9]{20}\\.supabase\\.co',cfg['SUPABASE_URL']) 
 with zipfile.ZipFile(base.parents[1]/'WV-Equipe.zip','w',zipfile.ZIP_DEFLATED) as z:
     for nome in ['app.js','index.html','estilo.css','iniciar.mjs','ACESSO.txt','Iniciar.cmd']:
         z.write(base/nome,nome)
-    z.writestr('servidor.mjs',(base/'servidor.mjs').read_text().replace('../../wv/assets/WV.svg','WV.svg').replace('../../wv/painel.html','painel.html'))
+    z.writestr('servidor.mjs',(base/'servidor.mjs').read_text().replace('../../wv/assets/WV.svg','WV.svg').replace('../../wv/assets/Inter.ttf','Inter.ttf').replace('../../wv/painel.html','painel.html'))
     z.write(base.parents[1]/'wv/painel.html','painel.html')
     z.write(base.parents[1]/'wv/assets/WV.svg','WV.svg')
+    for nome in ['Inter.ttf','inter-LICENSE.txt']:
+        z.write(base.parents[1]/'wv/assets'/nome,nome)
     z.writestr('publico.json',json.dumps(cfg))

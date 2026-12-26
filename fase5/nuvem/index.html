@@ -2,6 +2,14 @@
 <link rel="stylesheet" href="/estilo.css"><link rel="icon" href="/WV.svg"><script type="module" src="/app.js"></script>
 <header><img width="76" src="/WV.svg" alt="WV Barbearia"><button hidden id="sair">Sair</button></header>
 <main><p>Equipe · Ambiente de teste</p><h1 id="titulo">Acesso da equipe</h1>
+<section hidden id="convite-equipe">
+<strong id="loja-equipe"></strong>
+<p id="nome-equipe"></p>
+<p>Ao aceitar, você poderá cuidar da sua agenda, consultar seus resultados e acessar os cadastros de clientes da barbearia.</p>
+<p>Se não reconhecer a barbearia, recuse o convite.</p>
+<button id="aceitar-equipe">Aceitar convite</button>
+<button id="recusar-equipe">Recusar e sair</button>
+</section>
 <form id="login" method="post">
 <label>E-mail<input type="email" name="email" required autocomplete="username"></label>
 <label>Senha<input type="password" name="password" required autocomplete="current-password"></label>

@@ -89,9 +89,9 @@ Na pasta fase5/nuvem, os testes locais são node teste-porta-cadastro.mjs, node 
 
 A opção equipe:true do servidor é usada pelo teste integrado. Por padrão a gestão fica desativada, inclusive no pacote exclusivo da equipe. A função wv_profissionais está em profissionais.sql e não foi aplicada ao Supabase remoto. O teste usa contas fictícias com e-mail confirmado.
 
-- Em Ajustes, o dono abre Acesso da equipe e escolhe Gerenciar. Pode associar uma conta já confirmada e editar o nome público. O limite de três inclui o dono. Os demais profissionais não podem gerenciar a equipe nem abrir os relatórios consolidados.
+- Em Ajustes, o dono abre Acesso da equipe e escolhe Gerenciar. Pode convidar uma conta já confirmada e editar o nome público. O limite de três inclui o dono. Os demais profissionais não podem gerenciar a equipe nem abrir os relatórios consolidados.
 - Na Agenda, Ver equipe mostra a agenda do dia por pessoa. A visão conjunta é de consulta. Para bloquear e editar horários, volte à agenda individual.
 - Em Métricas, Ver equipe soma os serviços concluídos pela data da reserva e os recebimentos pela data de entrada no caixa. As despesas da unidade são descontadas uma vez. A receber soma os serviços concluídos no período ainda sem pagamento. Os detalhes das reservas são exibidos apenas no recorte diário. A meta é da loja e aparece na visão mensal consolidada.
 - Para reproduzir, rode bash teste-banco.sh, node teste-modo-equipe.mjs e node teste-profissionais.mjs nesta pasta. No último teste o navegador e o PostgreSQL são reais, a autenticação e o transporte são simulados. O teste insere atendimentos fictícios passados em banco descartável, sem enviar mensagens.
 
-Antes de liberar, exigir aceite do novo profissional e preparar suspensão e revogação sem perder reservas ou histórico. O piloto local associa diretamente a conta indicada. Não usar dados reais.
+O convite da equipe vale por 24 horas. A conta convidada pode aceitar ou recusar. O dono pode cancelar o convite ou revogar o acesso, preservando as reservas e os lançamentos anteriores. O profissional inativo sai da lista para novas reservas. A reserva antiga continua visível ao cliente, com cancelamento sujeito às regras da loja. Para verificar, rode também `node teste-acesso-equipe.mjs` e `node teste-sessao-cliente.mjs`. Use apenas dados fictícios.

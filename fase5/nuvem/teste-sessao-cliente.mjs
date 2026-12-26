@@ -28,8 +28,8 @@ try{
   if(modo==='expirou')return reply({},401)
   if(acao==='catalogo')return reply({today:'2030-02-01',now:'09:00:00',name:'WV teste',open:true,
    services:modo==='vazio'?[]:[{id:'1',name:'Corte',min:30,price:30}],
-   professionals:[{id:'2',name:'Lucas',cancel:2}]})
-  if(acao==='ler')return reply({bookings:[]})
+   professionals:[{id:'2',name:'Lucas',cancel:2},{id:'3',name:'Paulo',cancel:2,active:false}]})
+  if(acao==='ler')return reply({bookings:modo==='historico'?[{status:'agendado',date:'2030-02-03',time:'11:00',professional:'3',service:'1',price:30,min:30}]:[]})
   return reply({times:[]})
  })
  await p.goto('http://localhost:'+server.address().port+'/cliente')
@@ -59,6 +59,17 @@ try{
  await p.getByText('Você saiu.').waitFor()
  await conferir()
  assert.equal(sair,2)
+ modo='historico'
+ await entrar()
+ await p.locator('#cli-barbeiro').waitFor()
+ assert.doesNotMatch(await p.locator('#cli-barbeiro').innerText(),/Paulo/)
+ await p.getByRole('button',{name:'Minhas reservas'}).click()
+ await p.getByText('Paulo',{exact:true}).waitFor()
+ assert.equal(await p.getByRole('button',{name:'Remarcar'}).count(),0)
+ assert(await p.getByRole('button',{name:'Cancelar reserva'}).isVisible())
+ await p.click('#sair')
+ await p.getByText('Você saiu.').waitFor()
+ console.log('Barbeiro inativo fora de novas reservas, nome e cancelamento mantidos na reserva anterior OK')
  for(const motivo of ['expirou','negado']){
  modo='vagas'
  await entrar()

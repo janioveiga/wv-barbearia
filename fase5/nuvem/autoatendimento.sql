@@ -59,7 +59,10 @@ begin
      ) order by s.nome,s.id),'[]'::jsonb) from public.servicos s where s.loja_id=unidade),
      'professionals',(select coalesce(jsonb_agg(jsonb_build_object(
        'id',p.id,'name',p.nome,'cancel',wv_interno.turno_atual(unidade,p.id)->'cancel'
-     ) order by p.nome,p.id),'[]'::jsonb) from public.profissionais p where p.loja_id=unidade)
+     ) || case when p.usuario_id is null then '{"active":false}'::jsonb else '{}'::jsonb end
+     order by p.nome,p.id),'[]'::jsonb) from public.profissionais p where p.loja_id=unidade
+       and (p.usuario_id is not null or exists(select from public.reservas r
+        where r.loja_id=unidade and r.cliente_id=pessoa and r.profissional_id=p.id)))
    ) from public.lojas l where l.id=unidade);
  end if;
  chave:=(dados->>'id')::uuid;
@@ -84,7 +87,9 @@ begin
    servico:=anterior.servico_id;
    escolhido:=anterior.profissional_id;
    if acao<>'vagas' then
-     perform from public.profissionais where loja_id=unidade and id=escolhido for share;
+     perform from public.profissionais where loja_id=unidade and id=escolhido
+      and (acao='cancelar' or usuario_id is not null) for share;
+     if not found then raise exception 'Profissional indisponível' using errcode='23514'; end if;
    end if;
    if anterior.inicio<=agora or anterior.inicio<agora+make_interval(hours=>
       (wv_interno.turno_atual(unidade,escolhido)->>'cancel')::int)
@@ -97,7 +102,7 @@ begin
       select p.id,wv_interno.turno_atual(unidade,p.id) as t,coalesce(anterior.duracao,s.duracao) as duracao,
              (dados->>'date')::date as dia
       from public.profissionais p join public.servicos s on s.loja_id=p.loja_id
-      where p.loja_id=unidade and s.id=servico
+      where p.loja_id=unidade and p.usuario_id is not null and s.id=servico
         and (escolhido is null or p.id=escolhido)
     ), candidatos as (
       select id,dia+make_interval(mins=>m) as inicio,
@@ -133,7 +138,7 @@ begin
      then raise exception 'Serviço alterado' using errcode='40001'; end if;
      -- Cada tentativa usa os gatilhos de turno e ocupação, inclusive sob concorrência.
      for candidato in select id from public.profissionais where loja_id=unidade
-        and (escolhido is null or id=escolhido) order by id loop
+        and usuario_id is not null and (escolhido is null or id=escolhido) order by id for share loop
        begin
          insert into public.reservas(id,loja_id,profissional_id,cliente_id,servico_id,inicio)
          values(chave,unidade,candidato,pessoa,servico,instante) returning * into atual;

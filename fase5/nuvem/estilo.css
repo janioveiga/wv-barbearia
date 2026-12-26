@@ -33,3 +33,16 @@ body:has(#painel)>:is(header,main){display:none}
 #passos input[name=token]{font-variant-numeric:tabular-nums;letter-spacing:.25em}
 #primeira-visita{width:100%;margin-bottom:16px}
 #voltar-convite{margin-top:10px;background:transparent;color:inherit}
+
+@font-face{font-family:Inter;src:url('/Inter.ttf') format('truetype');font-display:swap}
+body{font-family:Inter,system-ui,sans-serif;line-height:1.5;font-variant-numeric:tabular-nums}
+header{border:0}
+h1{font-size:24px;letter-spacing:-.035em}
+form,#vinculo,#convite-equipe{background:#181818;border:0;border-radius:22px}
+#convite-equipe{padding:clamp(16px,4vw,24px);overflow-wrap:anywhere}
+#loja-equipe{font-size:18px}
+#convite-equipe button{width:100%}
+button,input,#usar-convite,#cancelar-vinculo,#criar-conta,#voltar-login,#voltar-convite{border:0;border-radius:16px}
+button{border-radius:24px;font-size:15px;font-weight:700}
+input{background:#303030}
+#recusar-equipe,#usar-convite,#cancelar-vinculo,#criar-conta,#voltar-login,#voltar-convite{color:inherit;background:#2b2b2b;margin-top:10px}

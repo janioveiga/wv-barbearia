@@ -1,4 +1,4 @@
-// Duas sessões isoladas usam o servidor e as funções reais em um banco descartável.
+// Sessões isoladas usam o servidor e as funções reais em um banco descartável.
 // A autenticação e o transporte até o PostgreSQL são simulados. Não usa a nuvem.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
@@ -16,13 +16,13 @@ await once(servidor,'listening')
 const base='http://localhost:'+servidor.address().port
 const db='wv-equipe-'+randomUUID()
 const docker=(args,input)=>execFileSync('docker',args,{input,encoding:'utf8',stdio:'pipe'})
-const sql=(q,...args)=>docker(['exec','-i',db,'psql','-XqAt','-U','postgres','-v','ON_ERROR_STOP=1',...args],q).trim()
+const sql=(q,...args)=>docker(['exec','-i',db,'psql','-XqAt','-U','postgres','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose',...args],q).trim()
 const ler=nome=>readFileSync(new URL(nome,import.meta.url),'utf8')
 const schema=ler('../../fase4/perfis-teste.sql')+
  execFileSync('bash',['preparar.sh'],{cwd:import.meta.dirname,encoding:'utf8'})+
  ler('profissionais.sql')
 const permitidas=['wv_meu_perfil','wv_turno','wv_estado','wv_servicos','wv_clientes','wv_agenda',
- 'wv_pausas','wv_profissionais']
+ 'wv_pausas','wv_profissionais','wv_convite_equipe']
 let browser,criado=false
 async function pagina(width,uid,email,erros,chamadas){
  const p=await browser.newPage({viewport:{width,height:820},locale:'pt-BR',timezoneId:'America/Sao_Paulo'})
@@ -33,7 +33,7 @@ async function pagina(width,uid,email,erros,chamadas){
   const req=rota.request(),{origin,pathname}=new URL(req.url())
   if(origin===base)return rota.continue()
   const headers={'Access-Control-Allow-Origin':base,'Access-Control-Allow-Headers':'apikey,authorization,content-type'}
-  const responder=(json,status=200)=>rota.fulfill({headers,json,status})
+  const responder=(json,status=200)=>rota.fulfill({headers,contentType:'application/json',body:JSON.stringify(json),status})
   try{
    assert.equal(origin,url)
    if(req.method()==='OPTIONS')return responder({})
@@ -51,14 +51,18 @@ async function pagina(width,uid,email,erros,chamadas){
    chamadas.push(rpc)
    const vars=['-v','uid='+uid]
    const parametros=Object.entries(req.postDataJSON()).map(([nome,valor])=>{
-    assert(['unidade','profissional','acao','dados'].includes(nome))
+    assert(['unidade','profissional','acao','dados','convite'].includes(nome))
     vars.push('-v',nome+'='+(typeof valor==='object'?JSON.stringify(valor):valor))
     return nome+" => :'"+nome+"'"
    })
    const resposta=sql(`begin;set local role authenticated;set local request.jwt.claim.sub=:'uid';
       select public.${rpc}(${parametros.join(',')});commit;`,...vars)
-   return responder(JSON.parse(resposta))
+   return responder(resposta ? JSON.parse(resposta) : null)
   }catch(e){
+   if(pathname==='/rest/v1/rpc/wv_convite_equipe'&&/ERROR:\s+42501:/.test(e.stderr||'')){
+    chamadas.push('convite_invalido')
+    return responder({code:'42501'},403)
+   }
    erros.push(e.stderr?.split('\n')[0]||e.message)
    console.error(erros.at(-1))
    return responder({},500)
@@ -136,14 +140,69 @@ try{
    await pessoa(nome).waitFor()
    await semExcesso(f)
   }
+  const perfil=uid=>sql(`begin;set local role authenticated;set local request.jwt.claim.sub='${uid}';
+   select public.wv_meu_perfil() is not null;commit;`)
+  async function revogar(nome){
+   await pessoa(nome).locator('.revogar-profissional').click()
+   await f.locator('#confirmar-revogacao').waitFor()
+   await semExcesso(f)
+   await f.locator('#confirmar-revogacao').click()
+   await pessoa(nome).waitFor({state:'detached'})
+   await semExcesso(f)
+  }
+  async function responderConvite(uid,nome,decisao){
+   const feitas=[]
+   const convidado=await pagina(width,uid,email(uid),erros,feitas)
+   try{
+    await convidado.goto(base)
+    await entrar(convidado,email(uid))
+    await convidado.locator('#aceitar-equipe').waitFor()
+    await convidado.locator('#recusar-equipe').waitFor()
+    await semExcesso(convidado)
+    assert((await convidado.innerText('body')).includes(nome))
+    assert.equal(await convidado.locator('#painel').count(),0)
+    assert.equal(perfil(uid),'f')
+    assert.deepEqual(feitas,['wv_meu_perfil','wv_convite_equipe'])
+    // Cancelar com a revisão aberta e emitir outro convite não autoriza aceitar o novo pelo antigo.
+    if(decisao==='cancelar'){
+     await revogar(nome)
+     assert.equal(perfil(uid),'f')
+     await salvar(nome,uid)
+    }
+    if(width===320&&decisao==='aceitar')await convidado.screenshot({path:'/tmp/wv-aceitar-equipe.png'})
+    await convidado.click(decisao==='recusar'?'#recusar-equipe':'#aceitar-equipe')
+    await convidado.locator(decisao==='aceitar'?'#painel':'#login button:enabled').waitFor()
+    assert.equal(perfil(uid),decisao==='aceitar'?'t':'f')
+    assert.equal(feitas.includes('convite_invalido'),decisao==='cancelar')
+    assert.equal(feitas.filter(n=>n==='wv_convite_equipe').length,2)
+   }finally{await convidado.close()}
+  }
+  async function atualizar(){
+   await f.locator('#gerir-equipe').click()
+   await f.locator('#gerir-equipe').click()
+   await pessoa('Lucas').waitFor()
+  }
   try{
    await p.goto(base)
    await entrar(p,email(dono))
    await aba(f,'Ajustes')
    await f.locator('#gerir-equipe').click()
    await pessoa('Lucas').waitFor()
+   assert.equal(await pessoa('Lucas').locator('.revogar-profissional').count(),0)
+   await salvar('André',barbeiro)
+   assert.equal(perfil(barbeiro),'f','O convite não deve liberar acesso antes do aceite')
+   assert.equal(await pessoa('André').locator('.editar-profissional').count(),0)
+   await responderConvite(barbeiro,'André','cancelar')
+   await responderConvite(barbeiro,'André','recusar')
+   await atualizar()
+   assert.equal(await pessoa('André').count(),0)
    await salvar('André',barbeiro)
    await salvar('Pedro',terceiro)
+   assert.equal(await f.locator('#novo-profissional').count(),0)
+   assert.equal(perfil(terceiro),'f')
+   await responderConvite(barbeiro,'André','aceitar')
+   await responderConvite(terceiro,'Pedro','aceitar')
+   await atualizar()
    assert.equal(await lista.locator('.pessoa-equipe').count(),3)
    assert.equal(await f.locator('#novo-profissional').count(),0)
    await pessoa('André').locator('.editar-profissional').click()
@@ -196,7 +255,6 @@ try{
    await f.locator('#resumo-equipe').click()
    assert.equal(await f.locator('.metBalance,.metCosts,.saldo-equipe').count(),0)
    assert.match(await f.locator('.metRevenue h2').innerText(),/40,50/)
-   await p.close()
    const chamadasIndividuais=[]
    const q=await pagina(width,barbeiro,email(barbeiro),erros,chamadasIndividuais)
    const proprio=q.frameLocator('#painel')
@@ -210,9 +268,29 @@ try{
    assert.equal(await proprio.locator('#resumo-equipe').count(),0)
    assert.match(await proprio.locator('.metRevenue h2').innerText(),/25,25/)
    assert(!chamadasIndividuais.includes('wv_profissionais'))
+   await aba(f,'Ajustes')
+   await f.locator('#gerir-equipe').click()
+   await revogar('Mateus')
+   assert.equal(perfil(barbeiro),'f')
+   await f.locator('#novo-profissional').waitFor()
+   await q.evaluate(()=>window.dispatchEvent(new Event('focus')))
+   await q.locator('#login button:enabled').waitFor()
+   assert.equal(await q.locator('#painel').count(),0)
+   assert.equal(await q.inputValue('#login [name=password]'),'')
+   await entrar(q,email(barbeiro))
+   await q.locator('#login button:enabled').waitFor()
+   assert.equal(await q.locator('#painel').count(),0)
+   assert.equal(await q.isVisible('#aceitar-equipe'),false)
+   assert.equal(sql(`select count(*) from reservas r join recebimentos pg on pg.reserva_id=r.id
+    where r.loja_id='${loja}'`),'2')
+   await aba(f,'Métricas')
+   await f.locator('#resumo-equipe').click()
+   await resumo.locator('.total-recebido').waitFor()
+   assert.match(await resumo.locator('.total-recebido').innerText(),/65,75/)
    assert.deepEqual(erros,[])
    await q.close()
-   console.log(width+' px · inclusão de dois profissionais, limite de três, edição, agenda, dia, semana, mês, recebidos R$ 65,75, lucro R$ 53,25, isolamento da loja e perfil individual OK')
+   await p.close()
+   console.log(width+' px · convites, cancelamento, recusa, aceite, revogação e histórico, limite de três, edição, agenda, dia, semana, mês, recebidos R$ 65,75, lucro R$ 53,25, isolamento da loja e perfil individual OK')
   }catch(e){
    if(!p.isClosed())console.error((await f.locator('body').innerText()).slice(-1000))
    console.error(erros)

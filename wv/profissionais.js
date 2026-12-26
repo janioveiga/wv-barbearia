@@ -21,10 +21,20 @@ function listaProfissionais(lista){
  for(const p of lista){
   const linha=document.createElement('div')
   linha.className='cfgLine pessoa-equipe'
-  linha.innerHTML='<div><strong>'+esc(p.name)+'</strong><small>'+(p.owner?'Dono':'Barbeiro')+'</small></div><button class="cfgEdit editar-profissional">Editar nome</button>'
-  const editar=linha.querySelector('button')
-  editar.setAttribute('aria-label','Editar nome de '+p.name)
-  editar.onclick=()=>editarProfissional(p)
+  linha.innerHTML='<div><strong>'+esc(p.name)+'</strong><small>'+(p.owner?'Dono':p.pending?'Aguardando aceite':'Barbeiro')+'</small></div>'
+  const acoes=document.createElement('div')
+  acoes.className='acoes-equipe'
+  function acao(rotulo,classe,abrir){
+   const botao=document.createElement('button')
+   botao.className='cfgEdit '+classe
+   botao.textContent=rotulo
+   botao.setAttribute('aria-label',rotulo+' · '+p.name)
+   botao.onclick=()=>abrir(p)
+   acoes.append(botao)
+  }
+  if(!p.pending)acao('Editar nome','editar-profissional',editarProfissional)
+  if(!p.owner)acao(p.pending?'Cancelar convite':'Revogar acesso','revogar-profissional',revogarProfissional)
+  linha.append(acoes)
   painel.append(linha)
  }
  if(lista.length<3){
@@ -34,7 +44,16 @@ function listaProfissionais(lista){
   adicionar.textContent='Adicionar barbeiro'
   adicionar.onclick=()=>editarProfissional()
   painel.append(adicionar)
- }else painel.insertAdjacentHTML('beforeend','<p class="cfgNote">Equipe completa · 3 de 3</p>')
+ }else painel.insertAdjacentHTML('beforeend','<p class="cfgNote">As três vagas estão ocupadas.</p>')
+ const atualizar=document.createElement('button')
+ atualizar.id='atualizar-equipe'
+ atualizar.className='cfgEdit'
+ atualizar.textContent='Atualizar lista'
+ atualizar.onclick=()=>{
+  painel.hidden=true
+  gerirEquipe($('gerir-equipe'))
+ }
+ painel.append(atualizar)
 }
 async function gerirEquipe(botao){
  const painel=$('lista-profissionais')
@@ -49,13 +68,37 @@ async function gerirEquipe(botao){
  }catch(e){painel.textContent=e.message}
  finally{botao.disabled=false}
 }
+function revogarProfissional(p){
+ if(!gerirAtivo()||p.owner)return
+ const acao=p.pending?'Cancelar convite':'Revogar acesso'
+ modal(acao+'?',`<div class="stack"><strong>${esc(p.name)}</strong>
+  <p>${p.pending?'O convite deixará de funcionar e a vaga será liberada.':'O barbeiro perderá o acesso e deixará de receber novas reservas. O histórico será mantido. Confira os horários já marcados e fale com os clientes antes de fazer a troca.'}</p>
+  <button class="primary" id="confirmar-revogacao">${acao}</button>
+  <button class="btn" id="manter-acesso" onclick="closeModal()">Voltar</button></div>`)
+ $('manter-acesso').focus()
+ const confirmar=$('confirmar-revogacao')
+ confirmar.onclick=async()=>{
+  if(confirmar.disabled)return
+  confirmar.disabled=true
+  try{
+   const {professionals}=await pedidoEquipe('revogar',{id:p.id})
+   if(!confirmar.isConnected)return
+   closeModal()
+   listaProfissionais(professionals)
+   $('gerir-equipe')?.focus()
+   toast(p.pending?'Convite cancelado.':'Acesso revogado.')
+  }catch(err){
+   if(confirmar.isConnected){confirmar.disabled=false;toast(err.message)}
+  }
+ }
+}
 function editarProfissional(p){
  if(!gerirAtivo())return
- modal(p?'Editar nome':'Adicionar barbeiro',`<form id="form-profissional" class="stack">
+ modal(p?'Editar nome':'Convidar barbeiro',`<form id="form-profissional" class="stack">
  <label>Nome na agenda<input name="nome" maxlength="50" autocomplete="off" value="${esc(p?.name||'')}" required></label>
  ${p?'':`<label>E-mail da conta confirmada<input type="email" name="email" maxlength="254" required autocomplete="off"></label>
- <small>Confira o e-mail. Ao adicionar, essa conta terá acesso à agenda de trabalho e ao cadastro de clientes. O nome ficará disponível para reservas.</small>`}
- <output role="alert"></output><button type="submit" class="primary">${p?'Salvar nome':'Conceder acesso de barbeiro'}</button></form>`)
+ <small>O convite aparece quando o barbeiro entra na área da equipe. Ele tem 24 horas para aceitar. Só então terá acesso à agenda e aos clientes.</small>`}
+ <output role="alert"></output><button type="submit" class="primary">${p?'Salvar nome':'Criar convite'}</button></form>`)
  const form=$('form-profissional')
  form.onsubmit=async e=>{
   e.preventDefault()
@@ -72,7 +115,7 @@ function editarProfissional(p){
    closeModal()
    listaProfissionais(professionals)
    $('gerir-equipe')?.focus()
-   toast(p?'Nome atualizado.':'Barbeiro adicionado.')
+   toast(p?'Nome atualizado.':'Convite criado. Peça ao barbeiro para entrar.')
   }catch(err){aviso.textContent=err.message;btn.disabled=false}
  }
 }
@@ -106,7 +149,7 @@ async function consultarResumo(painel){
   const {rows,expenses}=await pedidoEquipe('resumo',{date:painel.dataset.inicio,days})
   if(!painel.isConnected)return
   if(painel.id==='agendas-dia'){
-   painel.innerHTML=`<div class="grupos-equipe">${rows.map(r=>`<article><h3>${esc(r.name)}</h3><div class="agenda-profissional">${horarios(r)}</div></article>`).join('')}</div>`
+   painel.innerHTML=`<div class="grupos-equipe">${rows.map(r=>`<article><h3>${esc(r.name)}${r.active===false?' · Inativo':''}</h3><div class="agenda-profissional">${horarios(r)}</div></article>`).join('')}</div>`
    return
   }
   const soma=k=>rows.reduce((acc,r)=>acc+Number(r[k]),0)
@@ -126,7 +169,7 @@ async function consultarResumo(painel){
   <div><div class="eyebrow">Saldo em caixa</div><h2 class="saldo-equipe ${metTone(saldo)}">${money(saldo)}</h2></div>
   </div>
   <p>${soma('completed')} atendimentos concluídos · ${soma('scheduled')} em aberto</p>
-  <div class="grupos-equipe">${rows.map(r=>`<article><div class="between"><strong>${esc(r.name)}</strong><b>${money(Number(r.revenue))}</b></div>
+  <div class="grupos-equipe">${rows.map(r=>`<article><div class="between"><strong>${esc(r.name)}${r.active===false?' · Inativo':''}</strong><b>${money(Number(r.revenue))}</b></div>
   <dl><div><dt>Faturado</dt><dd>${money(r.billed)}</dd></div>${[['Concluídos','completed'],['Em aberto','scheduled'],['Faltas','missed'],['Cancelamentos','cancelled']].map(([nome,k])=>`<div><dt>${nome}</dt><dd>${Number(r[k])}</dd></div>`).join('')}</dl>
   ${days===1?`<div class="agenda-profissional">${horarios(r)}</div>`:''}</article>`).join('')}</div>
   <p class="muted">O valor ao lado de cada nome é o recebido no período. O faturamento considera os serviços concluídos pela data da reserva.${days===1?'':' Escolha um dia para ver os horários.'}</p>${meta}</section>

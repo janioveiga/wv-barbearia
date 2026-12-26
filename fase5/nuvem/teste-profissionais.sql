@@ -14,8 +14,12 @@ declare
  pedido jsonb:='{"name":" Ana  Dias ","email":" P2@EXAMPLE.ORG "}';
  lista jsonb;
  item jsonb;
+ convite uuid;
 begin
  if has_function_privilege('anon','public.wv_profissionais(text,jsonb)','execute')
+ or has_function_privilege('anon','public.wv_convite_equipe(text,uuid)','execute')
+ or has_function_privilege('anon','wv_interno.convite_equipe(text,uuid)','execute')
+ or has_table_privilege('authenticated','wv_interno.convites_equipe','SELECT,INSERT,UPDATE,DELETE')
  or has_function_privilege('anon','wv_interno.profissionais(text,jsonb)','execute')
  or has_table_privilege('authenticated','wv_interno.eventos_equipe','SELECT,INSERT,UPDATE,DELETE')
  or has_table_privilege('authenticated','public.profissionais','SELECT,INSERT,UPDATE,DELETE')
@@ -30,17 +34,47 @@ begin
  begin perform public.wv_profissionais('criar',pedido||'{"email":"p5@example.org"}');
  raise exception 'Conta já associada'; exception when unique_violation then null; end;
  lista:=public.wv_profissionais('criar',pedido)->'professionals';
- if jsonb_array_length(lista)<>2 or (lista->1)-'id' is distinct from '{"name":"Ana Dias","owner":false}'::jsonb
+ if jsonb_array_length(lista)<>2 or (lista->1)-'id' is distinct from '{"name":"Ana Dias","owner":false,"pending":true}'::jsonb
  then raise exception 'Novo profissional incorreto %',lista; end if;
  begin perform public.wv_profissionais('criar',pedido); raise exception 'Aceitou conta duplicada';
  exception when unique_violation then null; end;
  begin perform public.wv_profissionais('renomear',jsonb_build_object('id',base||5,'name','Alterado'));
  raise exception 'Outra loja'; exception when insufficient_privilege then null; end;
+ convite:=(lista#>>'{1,id}')::uuid;
+ begin perform public.wv_profissionais('renomear',jsonb_build_object('id',convite,'name','Alterado'));
+ raise exception 'Convite renomeado'; exception when insufficient_privilege then null; end;
+ perform set_config('request.jwt.claim.sub',base||3,true);
+ if public.wv_convite_equipe('ler') is not null then raise exception 'Convite alheio'; end if;
+ begin perform public.wv_convite_equipe('aceitar',convite); raise exception 'Aceite por terceiro';
+ exception when insufficient_privilege then null; end;
+ perform set_config('request.jwt.claim.sub',base||2,true);
+ if public.wv_meu_perfil() is not null or public.wv_convite_equipe('ler') is distinct from
+  jsonb_build_object('id',convite,'name','Ana Dias','shop','Loja') then raise exception 'Acesso antecipado'; end if;
+ begin perform public.wv_convite_equipe('aceitar'); raise exception 'Aceite sem confirmação';
+ exception when insufficient_privilege then null; end;
+ if public.wv_convite_equipe('aceitar',convite) is distinct from '{"accepted":true}'::jsonb
+ then raise exception 'Falha no aceite'; end if;
+ begin perform public.wv_convite_equipe('aceitar',convite); raise exception 'Aceite repetido';
+ exception when insufficient_privilege then null; end;
+ perform set_config('request.jwt.claim.sub',base||1,true);
+ lista:=public.wv_profissionais('ler')->'professionals';
+ if lista#>'{1,pending}' is distinct from 'false'::jsonb then raise exception 'Ainda pendente'; end if;
  lista:=public.wv_profissionais('renomear',jsonb_build_object('id',lista->1->>'id','name','Ana'))->'professionals';
  if lista->1->>'name' is distinct from 'Ana' then raise exception 'Renomear'; end if;
  perform public.wv_profissionais('criar','{"email":"p3@example.org","name":"Bruno"}');
  begin perform public.wv_profissionais('criar','{"email":"p4@example.org","name":"Carlos"}');
  raise exception 'Excedeu limite'; exception when unique_violation then null; end;
+ perform set_config('request.jwt.claim.sub',base||3,true);
+ convite:=(public.wv_convite_equipe('ler')->>'id')::uuid;
+ if public.wv_convite_equipe('recusar',convite) is distinct from '{"accepted":false}'::jsonb
+ or public.wv_meu_perfil() is not null then raise exception 'Recusa incorreta'; end if;
+ perform set_config('request.jwt.claim.sub',base||1,true);
+ lista:=public.wv_profissionais('criar','{"email":"p3@example.org","name":"Bruno"}')->'professionals';
+ perform set_config('request.jwt.claim.sub',base||3,true);
+ begin perform public.wv_convite_equipe('aceitar',convite); raise exception 'Revisão antiga';
+ exception when insufficient_privilege then null; end;
+ perform public.wv_convite_equipe('aceitar',(public.wv_convite_equipe('ler')->>'id')::uuid);
+ perform set_config('request.jwt.claim.sub',base||1,true);
  for item in select value from jsonb_array_elements(
  '[{"days":0},{"days":32},{"days":"1"},{"days":1.5},{"date":"2025-02-29"},{"date":"2026-1-1"},{"owner":true}]') loop
   begin perform public.wv_profissionais('resumo','{"date":"2026-01-01","days":1}'::jsonb||item); raise exception 'Aceitou %',item;
@@ -115,7 +149,7 @@ do $$ begin
 end $$;
 reset role;
 do $$ begin
- if (select count(*) from wv_interno.eventos_equipe)<>3 then raise exception 'Histórico incorreto'; end if;
+ if (select count(*) from wv_interno.eventos_equipe)<>7 then raise exception 'Histórico incorreto'; end if;
  raise notice 'OK | Profissionais, acesso, limite, loja, horários, datas, recebimentos e histórico';
 end $$;
 rollback;
