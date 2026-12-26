@@ -67,6 +67,7 @@ export function banco(teste=false) {
       ${await arquivo('supabase/migrations/003_agenda.sql')}
       ${await arquivo('supabase/migrations/004_pausas.sql')}
       ${await arquivo('supabase/migrations/005_turnos.sql')}
+      ${await readFile(new URL('./nuvem/escala.sql',import.meta.url),'utf8')}
       insert into servicos(id,loja_id,nome,preco,duracao,preparo) values
         ${catalogo.map(([titulo,preco,min],i)=>`('${servicoId(i)}','${loja}','${titulo}',${preco},${min},5)`).join(',')}
         on conflict(id) do nothing;

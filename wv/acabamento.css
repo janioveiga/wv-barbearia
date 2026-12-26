@@ -68,3 +68,25 @@ main .booking .badge:not(:empty){font-size:var(--legenda)}
  main .nextLine time{font-size:36px}
  main .nextLine h2{font-size:var(--texto)}
 }
+
+/* Escala por dia. As duas colunas de horários mantêm o mesmo alinhamento. */
+dialog .cfgWeekly,dialog .cfgDay label{display:flex;align-items:center;gap:8px;margin:0;min-height:44px;cursor:pointer}
+dialog .cfgWeekly{justify-content:space-between;font-weight:600}
+dialog :is(.cfgDay,.cfgWeekly) input[type=checkbox]{width:19px;height:19px;min-height:0;margin:0;flex:none;cursor:pointer}
+#cfgWeek{border:0;min-width:0;margin:0;padding:0}
+#cfgWeek legend,#cfgWeek small,.cfgDayHead{font-size:var(--apoio);color:var(--muted)}
+#cfgWeek legend{padding:0;margin-bottom:12px}
+.cfgDay{display:grid;grid-template-columns:minmax(92px,1fr) repeat(2,minmax(0,1fr));gap:8px;align-items:center}
+.cfgDay+.cfgDay{margin-top:8px}
+.cfgDayHead span:not(:first-child){text-align:center}
+.cfgDay input[type=time]{width:100%;padding:6px;text-align:center}
+.cfgDay small{grid-column:2/-1;text-align:center}
+@media(max-width:460px){
+ .cfgDay:not(.cfgDayHead){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cfgDayHead{display:none}
+ .cfgDay label{grid-area:1/1/2/-1}
+ .cfgDay small{grid-area:1/2;justify-self:end;pointer-events:none}
+}
+@media(max-width:360px){
+ dialog .cfgPair input[type=time],.cfgDay input[type=time]{padding-inline:3px}
+}

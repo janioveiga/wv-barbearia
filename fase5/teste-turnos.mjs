@@ -34,6 +34,20 @@ try{
   const client=randomUUID()
   await pedido('Barbeiro','POST',{id:client,name:'Exemplo turno',contact:'turno@example.org'},200,'clientes')
   const anterior={id:randomUUID(),client,date:hoje,time:'18:00',paid:false,status:'agendado',service:0}
+  const week=Array(7).fill(null)
+  week[new Date(hoje).getUTCDay()]={start:480,end:1020}
+  const semanal={...padrao,week}
+  for(const w of [null,[],Array(7).fill(null),week.map(d=>d&&{...d,end:500}),week.map(d=>d&&{...d,extra:true})]){
+    await pedido('Dono','PUT',{...padrao,week:w},400)
+  }
+  assert.deepEqual(await pedido('Barbeiro','PUT',semanal),semanal)
+  await db.reiniciar()
+  assert.deepEqual(await pedido('Cliente'),semanal)
+  await pedido('Barbeiro','POST',anterior,400,'agenda')
+  await pedido('Barbeiro','POST',{...anterior,date:amanha,time:'12:00'},400,'agenda')
+  await pedido('Barbeiro','POST',{id:randomUUID(),date:amanha,start:720,end:750},400,'pausas')
+  assert.deepEqual(await pedido('Dono','PUT',padrao),padrao)
+  console.log('Escala semanal, reinício, folgas, limites e retorno ao padrão OK')
   const {bookings}=await pedido('Barbeiro','POST',anterior,200,'agenda')
   const regras={...padrao,step:19,lead:50,cancel:12}
   assert.deepEqual(await pedido('Dono','PUT',regras),regras)

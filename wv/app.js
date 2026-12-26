@@ -43,9 +43,14 @@ for(let d=-65;d<0;d++)if(dateAt(d).getDay()!==0)for(let i=0;i<6+(-d%4);i++)seed(
 // Dias com movimentos diferentes para demonstrar como a previsão acompanha a agenda.
 for(let d=1;d<=7;d++)for(let i=0;i<[0,3,4,1,5,2,0,3][d];i++)seed(d,hour(550+i*120),i+d,(d+i-1)%4)
 }
+function shiftForDay(day,config=settings){
+ return config.week?config.week[dateAt(day).getDay()]:{start:config.start,end:config.end}
+}
 function slots(d,s,ignore){
+ const shift=shiftForDay(d)
+ if(!shift)return []
  let out=[],a=settings,len=(byId(ignore)?.min??services[s].min)+a.prep
- for(let m=a.start;m+len<=a.end;m+=a.step){
+ for(let m=shift.start;m+len<=shift.end;m+=a.step){
   if(m+d*1440<NOW+a.lead+(nuvem?1:0))continue
   if(blocks.some(b=>b.day===d&&m<b.end&&m+len>b.start))continue
   if(!bookings.some(b=>b.day===d&&b.id!==ignore&&!['Cancelado','Faltou'].includes(b.status)&&clock(b.time)<m+len&&clock(b.time)+(b.min??services[b.service].min)+(b.prep??a.prep)>m))out.push(hour(m))
@@ -168,7 +173,7 @@ function agenda(){
  <div class="weekNav"><h2>${month}</h2>${!conjunta&&permiteEquipe?seletor:''}${day?'<button class="link" aria-label="Voltar para hoje" onclick="pickDay(0)">Hoje</button>':''}
  <button class="earlierWeek" aria-label="Semana anterior" onclick="pickDay(day-7,'.earlierWeek')">${icon('ChevronLeft')}</button><button class="laterWeek" aria-label="Próxima semana" onclick="pickDay(day+7,'.laterWeek')">${icon('ChevronRight')}</button></div>
  <div class="agendaDays">${days}</div>${wvLocal&&day>60?'<p class="muted">As reservas abrem com 60 dias de antecedência.</p>':''}</section>
- ${conjunta?agendasDoDia(day):`<section class="panel dailyList"><div class="between dailyTitle"><h2 aria-live="polite">${day===0?'Hoje':dayLabel(day).split(',')[0]}, ${dateLabel(day)}</h2><button onclick="blockTime()" ${offline||day<0||day>60?'disabled':''}>${icon('Lock')} Bloquear horário</button></div>${timeline(day)}</section>`}`
+ ${conjunta?agendasDoDia(day):`<section class="panel dailyList"><div class="between dailyTitle"><h2 aria-live="polite">${day===0?'Hoje':dayLabel(day).split(',')[0]}, ${dateLabel(day)}</h2><button onclick="blockTime()" ${offline||day<0||day>60||!shiftForDay(day)?'disabled':''}>${icon('Lock')} Bloquear horário</button></div>${shiftForDay(day)?'':'<p class="muted">Folga · sem novos horários.</p>'}${timeline(day)}</section>`}`
 }
 const byId=id=>bookings.find(b=>b.id===id)
 function canUndo(b){
@@ -195,7 +200,11 @@ function change(id,status,paid=false){let b=byId(id);if(b.day>0&&status!=='Cance
 function updated(id){if(offline)pending.add(id);closeModal();render();toast(offline?'A mudança fica nesta aba até a conexão voltar.':'Atendimento atualizado.')}
 function undo(){let prev=historyActions.at(-1),b=byId(prev?.id);if(!b||!canUndo(b))return toast('O atendimento mudou. Confira a agenda.');if(active(prev)&&!active(b)&&list(prev.day).some(x=>x.id!==prev.id&&active(x)&&clock(x.time)<clock(prev.time)+prev.min+(prev.prep??settings.prep)&&clock(prev.time)<clock(x.time)+x.min+(x.prep??settings.prep)))return toast('Conflito com outra reserva');if(b.uuid)return localUpdate(b,prev.status,prev.paid,true);Object.assign(b,historyActions.pop());updated(prev.id)}
 
-function availableMinutes(d,from=settings.start,to=settings.end){
+function availableMinutes(d,from=0,to=1440){
+ const shift=shiftForDay(d)
+ if(!shift)return 0
+ from=Math.max(from,shift.start)
+ to=Math.min(to,shift.end)
  const blocked=blocks.filter(b=>b.day===d).reduce((v,b)=>v+Math.max(0,Math.min(to,b.end)-Math.max(from,b.start)),0)
  return Math.max(0,to-from-blocked)
 }

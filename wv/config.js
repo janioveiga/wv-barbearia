@@ -25,18 +25,49 @@ function cfgService(i){
 function cfgStore(f,i){
  if(!cfgCan())return
  const name=f.elements.serviceName.value.trim(),price=metMoney(f.elements.price.value),min=Number(f.elements.duration.value)
- if(!name||!price||!Number.isInteger(min)||min<1||min+settings.prep>settings.end-settings.start||services.some((s,k)=>i!==k&&s.name.toLowerCase()===name.toLowerCase())){
- f.querySelector('output').textContent='Use um nome diferente dos serviços atuais, um preço maior que zero e uma duração que caiba no turno.';return
+ if(!name||!price||!Number.isInteger(min)||min<1||[settings,...(settings.week||[])].some(day=>day&&min+settings.prep>day.end-day.start)||services.some((s,k)=>i!==k&&s.name.toLowerCase()===name.toLowerCase())){
+ f.querySelector('output').textContent='Use um nome diferente dos serviços atuais, um preço maior que zero e uma duração que caiba em todos os turnos.';return
  }
  if(nuvem)return salvarServico(f,i,{name,price,min})
  services[i]={name,price,min}
  cfgCommit('Serviço salvo')
+}
+const cfgDays=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado']
+function cfgWeekEditor(){
+ const week=settings.week
+ const row=i=>{
+  const day=week?week[i]:settings
+  const time=(key,label)=>`<input type="time" required name="${key}${i}" aria-label="${label} de ${cfgDays[i].toLowerCase()}" value="${hour((day||settings)[key])}" ${day?'':'disabled hidden'}>`
+  return `<div class="cfgDay">
+   <label><input type="checkbox" name="work${i}" ${day?'checked':''} onchange="cfgWorkday(this)">${cfgDays[i]}</label>
+   ${time('start','Início')}${time('end','Fim')}<small ${day?'hidden':''}>Folga</small></div>`
+ }
+ return `<label class="cfgWeekly">Personalizar semana<input type="checkbox" name="weekly" aria-controls="cfgWeek" ${week?'checked':''} onchange="cfgToggleWeek(this)"></label>
+ <fieldset id="cfgWeek" ${week?'':'disabled hidden'}>
+ <legend>Os dias marcados seguem os horários abaixo. Desmarque as folgas.</legend>
+ <div class="cfgDay cfgDayHead" aria-hidden="true"><span>Dia</span><span>Início</span><span>Fim</span></div>
+ ${[1,2,3,4,5,6,0].map(row).join('')}
+ </fieldset>`
+}
+function cfgToggleWeek(toggle){
+ const f=toggle.form,week=f.querySelector('#cfgWeek')
+ week.disabled=week.hidden=!toggle.checked
+ if(toggle.checked&&!settings.week&&!week.dataset.started){
+  for(const i of cfgDays.keys())for(const key of ['start','end'])f.elements[key+i].value=f.elements[key].value
+  week.dataset.started='true'
+ }
+}
+function cfgWorkday(toggle){
+ const row=toggle.closest('.cfgDay')
+ row.querySelector('small').hidden=toggle.checked
+ for(const input of row.querySelectorAll('input[type=time]'))input.disabled=input.hidden=!toggle.checked
 }
 function cfgHours(){
  if(offline||role==='Cliente')return
  const input=(label,key,type='number',max=120,min=0)=>`<label>${label}<input required name="${key}" ${role==='Barbeiro'&&['step','lead','cancel'].includes(key)?'readonly':''} type="${type}" ${type==='time'?'':'min="'+min+'" max="'+max+'"'} value="${type==='time'?hour(settings[key]):settings[key]}"></label>`
  modal('Turno e reservas',`<form class="stack" onsubmit="event.preventDefault();cfgSchedule(this);return false">
  <div class="cfgPair">${input('Início','start','time')}${input('Fim','end','time')}</div>
+ ${cfgWeekEditor()}
  ${input('Preparo entre clientes, em minutos','prep')}
  ${input('Intervalo entre opções de horário, em minutos','step','number',120,1)}
  ${input('Antecedência mínima para agendar, em minutos','lead','number',10080)}
@@ -56,10 +87,21 @@ async function cfgSchedule(f){
  return error('Ajuste o início ou o fim do turno. É preciso ter tempo para o serviço mais longo e o preparo.')
  }
  if(role==='Barbeiro'&&(settings.step!==step||settings.lead!==lead||settings.cancel!==cancel))return
- const conflicts=bookings.filter(b=>b.day>=0&&active(b)&&(clock(b.time)<start||clock(b.time)+b.min+(b.prep??settings.prep)>end))
+ const data={start,end,step,prep,lead,cancel}
+ if(f.elements.weekly?.checked){
+  data.week=cfgDays.map((_,i)=>f.elements['work'+i].checked?{start:clock(v('start'+i)),end:clock(v('end'+i))}:null)
+  if(!data.week.some(Boolean))return error('Escolha pelo menos um dia de trabalho.')
+  const min=prep+Math.max(1,...services.map(s=>s.min))
+  const invalid=data.week.findIndex(day=>day&&!(day.end-day.start>=min))
+  if(invalid!==-1)return error('Ajuste o horário de '+cfgDays[invalid].toLowerCase()+'. Reserve pelo menos '+min+' minutos para o serviço e o preparo.')
+ }
+ const conflicts=bookings.filter(b=>{
+  if(b.day<0||!active(b))return false
+  const shift=shiftForDay(b.day,data)
+  return !shift||clock(b.time)<shift.start||clock(b.time)+(b.min??services[b.service].min)+(b.prep??settings.prep)>shift.end
+ })
  const warning=conflicts.length===1?'Uma reserva pode ficar':'Há '+conflicts.length+' reservas que podem ficar'
  if(conflicts.length&&!confirm(warning+' fora do turno. Manter as reservas e salvar os novos horários?'))return
- const data={start,end,step,prep,lead,cancel}
  if(wvLocal){
   const controls=[...f.elements].filter(el=>!el.disabled)
   controls.forEach(el=>el.disabled=true)
@@ -67,7 +109,10 @@ async function cfgSchedule(f){
   controls.forEach(el=>el.disabled=false)
   if(!f.isConnected||!$('sheet').open){render();return}
   if(issue)return error(issue)
- }else Object.assign(settings,data)
+ }else {
+  if(!data.week)delete settings.week
+  Object.assign(settings,data)
+ }
  cfgCommit('Horários salvos. As reservas foram mantidas.')
 }
 function cfgAlerts(f){
@@ -81,7 +126,7 @@ function config(){
  const action=(fn,text,enabled=owner)=>enabled&&(nuvem||!wvLocal||fn==='cfgToggle()'||fn==='cfgHours()')?`<button class="cfgEdit" onclick="${fn}" ${offline?'disabled':''}>${text}</button>`:''
  const mins=n=>n===1?'1 minuto':n+' minutos'
  const rows=[
-  ['Expediente',hour(s.start)+' às '+hour(s.end)],
+  ['Expediente',s.week?(s.week.filter(Boolean).length===1?'1 dia por semana':s.week.filter(Boolean).length+' dias por semana'):hour(s.start)+' às '+hour(s.end)],
   ['Preparo entre clientes',mins(s.prep)],
   ['Intervalo entre horários',mins(s.step)],
   ['Antecedência para reservar',s.lead?mins(s.lead):'Sem mínimo'],

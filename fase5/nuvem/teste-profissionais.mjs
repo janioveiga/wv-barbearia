@@ -21,7 +21,7 @@ const ler=nome=>readFileSync(new URL(nome,import.meta.url),'utf8')
 const schema=ler('../../fase4/perfis-teste.sql')+
  execFileSync('bash',['preparar.sh'],{cwd:import.meta.dirname,encoding:'utf8'})+
  ler('profissionais.sql')
-const permitidas=['wv_meu_perfil','wv_turno','wv_estado','wv_servicos','wv_clientes','wv_agenda',
+const permitidas=['wv_meu_perfil','wv_turno','wv_salvar_turno','wv_estado','wv_servicos','wv_clientes','wv_agenda',
  'wv_pausas','wv_profissionais','wv_convite_equipe']
 let browser,criado=false
 async function pagina(width,uid,email,erros,chamadas){
@@ -262,6 +262,23 @@ try{
    await entrar(q,email(barbeiro))
    await aba(proprio,'Ajustes')
    assert.equal(await proprio.locator('#gerir-equipe').count(),0)
+   await proprio.getByRole('button',{name:'Editar turno'}).click()
+   await proprio.locator('[name=weekly]').check()
+   await proprio.locator('[name=work0]').uncheck()
+   await proprio.locator('[name=start1]').fill('08:00')
+   await semExcesso(proprio)
+   await proprio.getByRole('button',{name:'Salvar horários'}).click()
+   await proprio.locator('dialog').waitFor({state:'hidden'})
+   assert(chamadasIndividuais.includes('wv_salvar_turno'))
+   await q.reload()
+   await entrar(q,email(barbeiro))
+   await aba(proprio,'Ajustes')
+   await proprio.getByRole('button',{name:'Editar turno'}).click()
+   assert(await proprio.locator('[name=weekly]').isChecked())
+   assert(!await proprio.locator('[name=work0]').isChecked())
+   assert.equal(await proprio.locator('[name=start1]').inputValue(),'08:00')
+   await proprio.getByRole('button',{name:'Fechar',exact:true}).click()
+   console.log(width,'px · escala do barbeiro preservada após novo login no banco temporário')
    await aba(proprio,'Agenda')
    assert.equal(await proprio.locator('#ver-agendas').count(),0)
    await aba(proprio,'Métricas')

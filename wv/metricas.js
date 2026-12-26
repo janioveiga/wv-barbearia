@@ -94,7 +94,7 @@ function metPreview(val,income,ticket) {
   const target=metMoney(val), left=target-income
   const now=dateAt(0),last=new Date(now.getFullYear(),now.getMonth()+1,0).getDate()
   const days=last-now.getDate()+1
-  const estimate=Array.from({length:days},(_,i)=>Math.floor(availableMinutes(i,i?settings.start:Math.max(settings.start,NOW),settings.end)/(40+settings.prep))).reduce((a,b)=>a+b,0)
+  const estimate=Array.from({length:days},(_,i)=>Math.floor(availableMinutes(i,i?0:NOW)/(40+settings.prep))).reduce((a,b)=>a+b,0)
   const info=document.getElementById('metPreview')
   info.textContent=!target?'Informe uma meta positiva.':left<=0?'Meta atingida.':'Faltam '+money(left)+(ticket?' · Cerca de '+Math.ceil(left/ticket)+' atendimentos com ticket de '+money(ticket):'')
   if(target&&left>0)info.textContent+=' · '+days+' dias corridos contando hoje · '+money(left/days)+' por dia. Projeção pelo ritmo atual de '+money(income/now.getDate()*last)+'. Capacidade teórica restante de '+estimate+' cortes de 40 minutos, incluindo os já agendados e considerando o turno diário.'+(ticket&&estimate*ticket<left?' A meta ultrapassa essa estimativa.':'')
@@ -131,12 +131,15 @@ function metricas() {
     return all.some(b=>b.clientId===name&&b.day>first&&b.day<=first+30)
   }).length
   const duration=b=>(b.min??services[b.service].min)+(b.prep??settings.prep)
-  const hours=settings.end-settings.start
+  const shifts=Array.from({length:1+end-start},(_,i)=>shiftForDay(start+i)).filter(Boolean)
+  const opening=shifts.length?Math.min(...shifts.map(s=>s.start)):settings.start
+  const closing=shifts.length?Math.max(...shifts.map(s=>s.end)):settings.end
+  const hours=closing-opening
   const occ=metRatio(done.reduce((v,b)=>v+duration(b),0),Array.from({length:1+end-start},(_,i)=>availableMinutes(start+i)).reduce((a,b)=>a+b,0))
   const hourly=start===end
   // Uma mudança no expediente não pode apagar vendas feitas no turno anterior.
-  const firstMinute=done.reduce((v,b)=>Math.min(v,clock(b.time)),settings.start)
-  const lastMinute=done.reduce((v,b)=>Math.max(v,clock(b.time)+1),settings.end)
+  const firstMinute=done.reduce((v,b)=>Math.min(v,clock(b.time)),opening)
+  const lastMinute=done.reduce((v,b)=>Math.max(v,clock(b.time)+1),closing)
   const bins=Array.from({length:hourly?Math.ceil((lastMinute-firstMinute)/120):1+end-start},(_,i)=>hourly?firstMinute+i*120:start+i)
   const labels=bins.map(v=>hourly?hour(v):metDateLabel(v))
   const values=bins.map(v=>total(done.filter(b=>hourly?clock(b.time)>=v&&clock(b.time)<v+120:b.day===v)))
@@ -147,7 +150,7 @@ function metricas() {
     return {name:s.name,count:visits.length,revenue:total(visits)}
   }).filter(s=>s.count).sort((a,b)=>b.revenue-a.revenue)
   const heat=Array.from({length:Math.ceil(hours/60)},(_,i)=>{
-    const lo=settings.start+i*60,hi=Math.min(lo+60,settings.end)
+    const lo=opening+i*60,hi=Math.min(lo+60,closing)
     const minutes=done.reduce((sum,b)=>sum+Math.max(0,Math.min(hi,clock(b.time)+duration(b))-Math.max(lo,clock(b.time))),0)
     const free=Array.from({length:1+end-start},(_,i)=>availableMinutes(start+i,lo,hi)).reduce((a,b)=>a+b,0)
     const rate=free?minutes/free:0

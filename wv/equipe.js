@@ -112,9 +112,15 @@ function eqConflict(d,start,end){
 }
 function suggestPause(){
  const d=+$('eqDay').value
- let start=d?settings.start:Math.max(NOW+(nuvem?1:0),settings.start)
- while(start+30<=settings.end&&eqConflict(d,start,start+30))start++
- const free=start+30<=settings.end
+ const shift=shiftForDay(d)
+ if(!shift){
+  $('eqStart').value=$('eqEnd').value=''
+  $('eqError').textContent='Dia de folga. Escolha outro dia.'
+  return
+ }
+ let start=d?shift.start:Math.max(NOW+(nuvem?1:0),shift.start)
+ while(start+30<=shift.end&&eqConflict(d,start,start+30))start++
+ const free=start+30<=shift.end
  $('eqStart').value=free?hour(start):''
  $('eqEnd').value=free?hour(start+30):''
  $('eqError').textContent=free?'':'Não há 30 minutos livres. Escolha um intervalo menor ou outro dia.'
@@ -131,7 +137,8 @@ function blockTime(){
 async function eqBlock(form){
  if(offline||role==='Cliente'||localBusy)return
  const d=+$('eqDay').value,start=clock($('eqStart').value),end=clock($('eqEnd').value)
- if(start>=end||start<settings.start||end>settings.end||d*1440+start<NOW)return $('eqError').textContent='Escolha um intervalo futuro dentro do expediente.'
+ const shift=shiftForDay(d)
+ if(!shift||start>=end||start<shift.start||end>shift.end||d*1440+start<NOW)return $('eqError').textContent='Escolha um intervalo futuro dentro do expediente.'
  if(eqConflict(d,start,end))return $('eqError').textContent='Já existe uma reserva, preparação ou bloqueio nesse intervalo.'
  if(wvLocal){
   const key=[d,start,end].join('/')

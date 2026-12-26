@@ -110,11 +110,17 @@ function applyClients(rows){
 }
 
 // Só aceita as regras de agenda. Evita misturar outros ajustes à resposta do turno.
-function localShift({start,end,step,prep,lead,cancel}){
+function localShift({start,end,step,prep,lead,cancel,week}){
  if(![start,end,step,prep,lead,cancel].every(Number.isInteger)||start<0||end>=1440||end<=start||
     step<1||step>120||prep<0||prep>120||lead<0||lead>10080||cancel<0||cancel>168||
     services.some(s=>s.min+prep>end-start))throw Error('Turno inválido.')
- return {start,end,step,prep,lead,cancel}
+ if(week!==undefined){
+  const valid=d=>d===null||(d&&Number.isInteger(d.start)&&Number.isInteger(d.end)&&
+    d.start>=0&&d.end<1440&&d.end-d.start>=prep+Math.max(1,...services.map(s=>s.min)))
+  if(!Array.isArray(week)||week.length!==7||!week.some(Boolean)||!week.every(valid))throw Error('Escala inválida.')
+  week=week.map(d=>d&&{start:d.start,end:d.end})
+ }
+ return {start,end,step,prep,lead,cancel,week}
 }
 async function localSaveShift(data){
  if(!wvLocal||!localReady||offline||localBusy||role==='Cliente')return 'Aguarde a conexão para salvar o turno.'

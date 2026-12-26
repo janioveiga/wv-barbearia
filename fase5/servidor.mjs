@@ -22,18 +22,27 @@ function eqContactKey(raw){
  return /^[1-9]{2}(?:9\d{8}|[2-5]\d{7})$/.test(national)?'+55'+national:''
 }
 const dataValida=date=>typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date
+// A data já representa o dia civil da loja. Evita deslocá-la pelo fuso do servidor.
+const expediente=(turno,date)=>turno.week?turno.week[new Date(date).getUTCDay()]:turno
 function horarioReservavel({date,time,service},turno){
   const dias=(Date.parse(date)-Date.parse(dataBrasil()))/86400000
   const inicio=Number(time.slice(0,2))*60+Number(time.slice(3))
   // Mesmo catálogo e relógio de demonstração da tela. A loja fechada aceita reservas.
   const fim=inicio+[40,30,30,60][service]+turno.prep
-  return dias>=0&&dias<=60&&inicio>=turno.start&&fim<=turno.end&&
-    (inicio-turno.start)%turno.step===0&&dias*1440+inicio>=830+turno.lead
+  const dia=expediente(turno,date)
+  return !!dia&&dias>=0&&dias<=60&&inicio>=dia.start&&fim<=dia.end&&
+    (inicio-dia.start)%turno.step===0&&dias*1440+inicio>=830+turno.lead
 }
 function validar(acao,dados){
   if(acao==='turno'){
-    if(!campos(dados,'cancel,end,lead,prep,start,step')||!Object.values(dados).every(Number.isInteger))return null
-    const {start,end,step,prep,lead,cancel}=dados
+    const {week,...padrao}=dados||{}
+    if(!campos(padrao,'cancel,end,lead,prep,start,step')||!Object.values(padrao).every(Number.isInteger))return null
+    const {start,end,step,prep,lead,cancel}=padrao
+    if(week!==undefined){
+      const valido=d=>d===null||(campos(d,'end,start')&&Number.isInteger(d.start)&&Number.isInteger(d.end)&&
+        d.start>=0&&d.end<1440&&d.end-d.start>=60+prep)
+      if(!Array.isArray(week)||week.length!==7||!week.some(Boolean)||!week.every(valido))return null
+    }
     return start>=0&&end<1440&&end-start>=60+prep&&step>=1&&step<=120&&prep>=0&&prep<=120&&
       lead>=0&&lead<=10080&&cancel>=0&&cancel<=168?dados:null
   }
@@ -131,8 +140,8 @@ export async function servir(db,porta=4177){
       if(req.url==='/api/turno')return resposta(200,await db.turno(perfil,acao==='turno'?entrada:undefined))
       if(req.url==='/api/pausas'){
         if(acao==='bloquear'){
-          const {start,end}=await db.turno(perfil)
-          if(entrada.start<start||entrada.end>end)return resposta(400,{erro:'Escolha uma pausa dentro do turno.'})
+          const dia=expediente(await db.turno(perfil),entrada.date)
+          if(!dia||entrada.start<dia.start||entrada.end>dia.end)return resposta(400,{erro:'Escolha uma pausa dentro do turno.'})
         }
         return resposta(200,await db.pausas(perfil,acao,entrada))
       }
