@@ -84,3 +84,14 @@ O servidor só inclui cadastro.html na rota /cliente quando iniciado com a opç�
 O transporte e o serviço de autenticação são simulados. Uma integração futura deve validar a configuração real de confirmação por código no modelo de e-mail, a entrega, os limites de envio, o tratamento de cadastros repetidos e a proteção contra abuso antes de liberar o serviço. Não publicar o SQL de teste. O arquivo primeiro-cliente.sql depende de vinculo.sql e não faz parte de preparar.sh.
 
 Na pasta fase5/nuvem, os testes locais são node teste-porta-cadastro.mjs, node teste-cadastro.mjs, node teste-retomar-cadastro.mjs, bash teste-banco.sh e node teste-primeira-reserva.mjs. Os dois últimos usam PostgreSQL descartável. Nenhum desses testes exige uma conta externa.
+
+## Gestão de até três profissionais no teste local
+
+A opção equipe:true do servidor é usada pelo teste integrado. Por padrão a gestão fica desativada, inclusive no pacote exclusivo da equipe. A função wv_profissionais está em profissionais.sql e não foi aplicada ao Supabase remoto. O teste usa contas fictícias com e-mail confirmado.
+
+- Em Ajustes, o dono abre Acesso da equipe e escolhe Gerenciar. Pode associar uma conta já confirmada e editar o nome público. O limite de três inclui o dono. Os demais profissionais não podem gerenciar a equipe nem abrir os relatórios consolidados.
+- Na Agenda, Ver equipe mostra a agenda do dia por pessoa. A visão conjunta é de consulta. Para bloquear e editar horários, volte à agenda individual.
+- Em Métricas, Ver equipe soma os serviços concluídos pela data da reserva e os recebimentos pela data de entrada no caixa. As despesas da unidade são descontadas uma vez. A receber soma os serviços concluídos no período ainda sem pagamento. Os detalhes das reservas são exibidos apenas no recorte diário. A meta é da loja e aparece na visão mensal consolidada.
+- Para reproduzir, rode bash teste-banco.sh, node teste-modo-equipe.mjs e node teste-profissionais.mjs nesta pasta. No último teste o navegador e o PostgreSQL são reais, a autenticação e o transporte são simulados. O teste insere atendimentos fictícios passados em banco descartável, sem enviar mensagens.
+
+Antes de liberar, exigir aceite do novo profissional e preparar suspensão e revogação sem perder reservas ou histórico. O piloto local associa diretamente a conta indicada. Não usar dados reais.

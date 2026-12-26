@@ -168,7 +168,7 @@ function turno(dados){
 // A sessão fica na página de acesso. O painel recebe apenas dados da equipe.
 let canal
 const operacoes={
- convite:['criar'],estado:['ler','loja','despesas','meta'],clientes:['ler','criar'],
+ profissionais:['ler','criar','renomear','resumo'],convite:['criar'],estado:['ler','loja','despesas','meta'],clientes:['ler','criar'],
  servicos:['ler','criar','editar'],agenda:['ler','criar','alterar'],
  pausas:['ler','bloquear','desbloquear'],turno:['ler','salvar']
 }
@@ -192,7 +192,8 @@ addEventListener('message',evento=>{
  let tema
  try{tema=localStorage.getItem('wv.theme')}catch{}
  const convites=config.convites===true&&perfil.dono===true
- porta.postMessage({convites,dono:perfil.dono,nome:perfil.nome,tema})
+ const equipe=config.equipe===true&&perfil.dono===true
+ porta.postMessage({equipe,convites,dono:perfil.dono,nome:perfil.nome,tema})
  canal.onmessage=async({data})=>{
   if(token!==sessao||!token||!painel.isConnected)return
   const {id,recurso,acao,dados}=data
@@ -204,6 +205,7 @@ addEventListener('message',evento=>{
   if(!Object.hasOwn(operacoes,recurso)||!operacoes[recurso].includes(acao))return
   const responder=(status,resultado)=>porta.postMessage({id,status,resultado})
   try{
+   if(recurso==='profissionais'&&!equipe)return responder(403)
    if(recurso==='convite'){
     if(!convites)return responder(403)
     return responder(200,await enviar('/rest/v1/rpc/wv_convite',{cliente:dados.cliente}))

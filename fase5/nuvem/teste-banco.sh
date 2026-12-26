@@ -15,6 +15,7 @@ done
  cat autoatendimento.sql teste-autoatendimento.sql
  cat vinculo.sql teste-vinculo.sql
  cat primeiro-cliente.sql teste-primeiro-cliente.sql
+ cat profissionais.sql teste-profissionais.sql
  echo "select 'autoatendimento OK' as resultado;"
  cat conferir-turno.sql
  cat teste.sql

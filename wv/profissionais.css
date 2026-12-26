@@ -1,0 +1,30 @@
+#lista-profissionais{overflow-wrap:anywhere}
+#lista-profissionais .cfgLine{border-top:var(--rule);padding-block:var(--row)}
+#novo-profissional{margin-top:14px}
+#form-profissional small{color:var(--muted)}
+.selecao-equipe{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:var(--gutter) 0}
+.selecao-equipe span{font-weight:600}
+.selecao-equipe button{min-height:44px}
+.grupos-equipe{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:var(--gutter);margin-block:20px}
+.grupos-equipe article{min-width:0;border-top:var(--rule);padding-top:16px}
+.grupos-equipe article>.between{font-size:17px}
+.grupos-equipe dl>div,.hora-equipe{display:flex;gap:12px;padding-block:5px}
+.grupos-equipe dt{color:var(--muted)}
+.grupos-equipe dd{margin-left:auto;font-weight:600}
+.hora-equipe{border-top:var(--rule);padding-block:var(--row)}
+.hora-equipe time{font-weight:700}
+.resultado-equipe .muted:last-child{margin-bottom:0}
+.resultado-equipe,.selecao-equipe{grid-column:1/-1;min-width:0}
+.valores-equipe{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gutter);margin-bottom:14px}
+.valores-equipe .eyebrow{color:var(--muted)}
+main .metRoot .valores-equipe h2{font-size:clamp(24px,3vw,38px);margin:5px 0 0}
+.bloco-equipe>.between{border-top:var(--rule);padding-top:var(--row)}
+@media(max-width:780px){.valores-equipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#agendas-dia .grupos-equipe{margin-bottom:0}
+#agendas-dia article{overflow-wrap:anywhere}
+#agendas-dia h3{font-size:17px;margin:0 0 12px}
+.weekNav #ver-agendas{padding:6px 13px;border:var(--rule)}
+@media(max-width:600px){
+ .weekNav:has(#ver-agendas){flex-wrap:wrap}
+ .weekNav #ver-agendas{order:2;width:100%;margin-top:4px}
+}

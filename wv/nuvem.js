@@ -1,5 +1,5 @@
 // Adaptador do painel isolado. Não armazena credenciais.
-let convitesAtivos=false,portaEquipe,profissional='',pedido=0
+let gestaoAtiva=false,convitesAtivos=false,portaEquipe,profissional='',pedido=0
 const respostas=new Map()
 function consultarEquipe(recurso,acao='ler',dados={}){
  return new Promise((resolve,reject)=>{
@@ -49,6 +49,7 @@ function iniciarEquipe(){
  portaEquipe.onmessage=e=>{
   portaEquipe.onmessage=({data})=>respostas.get(data.id)?.(data)
   role=e.data.dono?'Dono':'Barbeiro'
+  gestaoAtiva=e.data.dono===true&&e.data.equipe===true
   convitesAtivos=e.data.dono===true&&e.data.convites===true
   profissional=e.data.nome
   if(e.data.tema==='light'){theme='light';applyTheme()}

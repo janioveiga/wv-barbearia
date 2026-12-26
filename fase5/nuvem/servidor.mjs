@@ -4,7 +4,7 @@ const arquivos=new Map([['/painel',['../../wv/painel.html','text/html']],['/',['
 arquivos.set('/cliente',arquivos.get('/'))
 arquivos.set('/cliente.js',['cliente.js','text/javascript'])
 arquivos.set('/cliente.css',['cliente.css','text/css'])
-export function iniciar(env,porta=3000,{somenteEquipe=false,cadastro=false}={}){
+export function iniciar(env,porta=3000,{somenteEquipe=false,cadastro=false,equipe=false}={}){
  const {SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:key}=env
  if(!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(url)||!/^sb_publishable_[\w-]+$/.test(key))
   throw Error('Configure SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY do projeto de teste.')
@@ -14,7 +14,7 @@ export function iniciar(env,porta=3000,{somenteEquipe=false,cadastro=false}={}){
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('Referrer-Policy','no-referrer')
   if(!['localhost','127.0.0.1'].some(h=>req.headers.host===h+':'+app.address().port)||req.method!=='GET')return res.writeHead(403).end()
-  if(req.url==='/config')return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({url,key,convites:!somenteEquipe}))
+  if(req.url==='/config')return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({url,key,convites:!somenteEquipe,equipe:equipe===true&&!somenteEquipe}))
   if(req.url.split('?')[0]==='/painel')res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; sandbox allow-scripts allow-modals allow-forms")
   if(somenteEquipe&&req.url.startsWith('/cliente'))return res.writeHead(404).end()
   const arquivo=arquivos.get(req.url.split('?')[0])

@@ -125,10 +125,10 @@ function home(){
  const next=list(0).find(active), due=done(0).filter(b=>!b.paid)
  const date=dateAt(0).toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})
  return `<div class="today">
- <div class="between dayHead"><h1>${date}</h1>${newBtn()}</div>
+ <div class="between dayHead"><h1>${icon('CalendarDays')}<span>${date}</span></h1>${newBtn()}</div>
  <div class="visitColumn"><section class="nextVisit">
  ${next?`<div class="eyebrow muted">${next.status==='Agendado'?'Próximo cliente':'Em atendimento'}</div>
- <div class="nextLine"><time>${next.time}</time><div><h2>${esc(next.name)}</h2>
+ <div class="nextLine"><time datetime="${next.time}">${next.time}</time><div><h2>${esc(next.name)}</h2>
  <p>${esc(services[next.service].name)} · ${minutes(next.min??services[next.service].min)} · ${money(next.price)}</p></div></div>
  <div class="row actions"><button class="primary" data-inicio="${clock(next.time)}" ${nuvem&&clock(next.time)>NOW?'disabled title="Aguarde o horário reservado"':''} onclick="finish(${next.id})">${icon('Check')} Concluir</button><button onclick="detail(${next.id})">Detalhes ${icon('ChevronRight')}</button></div>`:nuvem&&!services.length?'<h2>Primeiro serviço</h2><p>'+(role==='Dono'?'Cadastre o nome, o preço e a duração para abrir a agenda.':'O dono precisa cadastrar os serviços para abrir a agenda.')+'</p>':'<h2>Agenda em dia</h2><p>Sem atendimentos pendentes para hoje.</p>'}
  </section>
@@ -137,7 +137,7 @@ function home(){
 }
 function timeline(d,short=false){
  let rows=list(d),n=rows.find(active),earlier=rows.filter(b=>!active(b))
- const line=b=>`<button class="booking ${b===n?'current':''}" onclick="detail(${b.id})"><strong>${b.time}</strong><div><b>${esc(b.name)}</b><small>${esc(services[b.service].name)}${short?'':' · '+minutes(b.min??services[b.service].min)}${pending.has(b.id)?' · Pendente':''}</small></div><span class="badge">${b.status==='Concluído'&&!b.paid?'A receber':b===n&&d===0&&b.status==='Agendado'?'Próximo':b.status==='Agendado'?'':b.status}</span>${icon('ChevronRight')}</button>`
+ const line=b=>`<button data-status="${b.status==='Concluído'&&!b.paid?'A receber':esc(b.status)}" class="booking ${b===n?'current':''}" onclick="detail(${b.id})"><strong>${b.time}</strong><div><b>${esc(b.name)}</b><small>${esc(services[b.service].name)}${short?'':' · '+minutes(b.min??services[b.service].min)}${pending.has(b.id)?' · Pendente':''}</small></div><span class="badge">${b.status==='Concluído'&&!b.paid?'A receber':b===n&&d===0&&b.status==='Agendado'?'Próximo':b.status==='Agendado'?'':b.status}</span>${icon('ChevronRight')}</button>`
  const upcoming=short?rows.filter(active).slice(1):rows
  const previous=short&&earlier.length?`<details><summary>Ver anteriores (${earlier.length})</summary>${earlier.map(line).join('')}</details>`:''
  const entries=upcoming.map(b=>({start:clock(b.time),html:line(b)}))
@@ -153,17 +153,22 @@ function pickDay(d,focusSelector){
  document.querySelector(focusSelector||'.agendaDays [aria-pressed=true]').focus({preventScroll:true})
 }
 function agenda(){
+ const permiteEquipe=nuvem&&gestaoAtiva&&cfgCan()
+ const conjunta=permiteEquipe&&agendaConjunta
  const monday=day-(dateAt(day).getDay()+6)%7
  const days=Array.from({length:7},(_,i)=>{
   const d=monday+i, count=list(d).filter(active).length
-  return `<button data-day="${d}" aria-label="${dayLabel(d)}, ${count} ${count===1?'reserva':'reservas'}" aria-pressed="${d===day}" ${d===0?'aria-current="date"':''} onclick="pickDay(${d})"><span>${['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'][i]}</span><b>${dateAt(d).getDate()}</b><i class="${count?'hasVisits':''}"></i></button>`
+  return `<button data-day="${d}" aria-label="${dayLabel(d)}${conjunta?'':', '+count+(count===1?' reserva':' reservas')}" aria-pressed="${d===day}" ${d===0?'aria-current="date"':''} onclick="pickDay(${d})"><span>${['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'][i]}</span><b>${dateAt(d).getDate()}</b><i class="${!conjunta&&count?'hasVisits':''}"></i></button>`
  }).join('')
  const month=dateAt(day).toLocaleDateString('pt-BR',{month:'long',year:'numeric'})
- return title(nuvem?esc(profissional):'Lucas','Agenda',newBtn())+`<section class="panel weekPicker">
- <div class="weekNav"><h2>${month}</h2>${day?'<button class="link" aria-label="Voltar para hoje" onclick="pickDay(0)">Hoje</button>':''}
+ const abertos=list(day).filter(active).length
+ const contexto=`<span class="agendaContext"><strong>${nuvem?esc(profissional):'Lucas'}</strong><span>${abertos===1?'1 reserva em aberto':abertos+' reservas em aberto'}</span></span>`
+ const seletor=permiteEquipe?`<button id="ver-agendas" class="btn" aria-pressed="${conjunta}" onclick="agendaConjunta=!agendaConjunta;render();$('ver-agendas').focus({preventScroll:true})">${conjunta?'Minha agenda':'Ver equipe'}</button>`:''
+ return title(conjunta?'Agenda da equipe':contexto,'Agenda',conjunta?seletor:newBtn())+`<section class="panel weekPicker">
+ <div class="weekNav"><h2>${month}</h2>${!conjunta&&permiteEquipe?seletor:''}${day?'<button class="link" aria-label="Voltar para hoje" onclick="pickDay(0)">Hoje</button>':''}
  <button class="earlierWeek" aria-label="Semana anterior" onclick="pickDay(day-7,'.earlierWeek')">${icon('ChevronLeft')}</button><button class="laterWeek" aria-label="Próxima semana" onclick="pickDay(day+7,'.laterWeek')">${icon('ChevronRight')}</button></div>
  <div class="agendaDays">${days}</div>${wvLocal&&day>60?'<p class="muted">As reservas abrem com 60 dias de antecedência.</p>':''}</section>
- <section class="panel dailyList"><div class="between dailyTitle"><h2 aria-live="polite">${day===0?'Hoje':dayLabel(day).split(',')[0]}, ${dateLabel(day)}</h2><button onclick="blockTime()" ${offline||day<0||day>60?'disabled':''}>${icon('Lock')} Bloquear horário</button></div>${timeline(day)}</section>`
+ ${conjunta?agendasDoDia(day):`<section class="panel dailyList"><div class="between dailyTitle"><h2 aria-live="polite">${day===0?'Hoje':dayLabel(day).split(',')[0]}, ${dateLabel(day)}</h2><button onclick="blockTime()" ${offline||day<0||day>60?'disabled':''}>${icon('Lock')} Bloquear horário</button></div>${timeline(day)}</section>`}`
 }
 const byId=id=>bookings.find(b=>b.id===id)
 function canUndo(b){

@@ -153,6 +153,8 @@ function metricas() {
     const rate=free?minutes/free:0
     return `<div class="barRow"><span>${hour(lo)}</span>${metBar(100*rate)}<b>${metRatio(minutes,free)}</b></div>`
   }).join('')
+  const equipe=nuvem&&gestaoAtiva&&owner
+  const financeiro=owner&&!equipe
   return `<style>
 .metRoot{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .metRoot .between{flex-wrap:wrap;gap:8px}
@@ -175,21 +177,22 @@ function metricas() {
 <div class="row periods">${['Hoje','Semana','Mês'].map(p=>`<button class="${p===metPeriod?'primary':'btn'}" aria-pressed="${p===metPeriod}" onclick="metPeriod='${p}';render();document.querySelector('.periods [aria-pressed=true]').focus({preventScroll:true})">${p}</button>`).join('')}</div>
 <label class="metCalendar"><span>${icon('Calendar')} ${metPeriod==='Dia'?dateAt(metDay).toLocaleDateString('pt-BR'):'Escolher dia'}</span><input aria-label="Escolher dia" type="date" id="metDate" class="${metPeriod==='Dia'?'selected':''}" min="${metDateValue(-65)}" max="${metDateValue(0)}" value="${metPeriod==='Dia'?metDateValue(metDay):''}" onclick="if(this.showPicker)try{this.showPicker()}catch{}" onchange="metChooseDay(this)"></label></div>
 <p class="muted metRange" aria-live="polite">${start===end?dayLabel(start):'De '+metDateLabel(start)+' a '+metDateLabel(end)}</p>
-<div class="metGrid"><section class="panel metRevenue"><div class="eyebrow">Faturamento</div><h2>${money(income)}</h2>
+${equipe?painelEquipe(start,end):''}
+${equipe&&verTodos?'':`<div class="metGrid"><section class="panel metRevenue"><div class="eyebrow">Faturamento</div><h2>${money(income)}</h2>
 ${prior>=-65?metTrend(income,previous,prior,start-1):''}
 ${metGraph(values,labels)}
 ${owner?`<div class="between"><span>Recebido no período</span><b>${money(cash)}</b></div>
 <div class="between"><span>A receber dos atendimentos</span><b>${money(total(done.filter(b=>!b.paid)))}</b></div>
-<div class="between metTotal"><span>Saldo em caixa</span><b class="${metTone(cash-cost)}">${money((Math.round(cash*100)-Math.round(cost*100))/100)}</b></div>
-<p class="muted">O saldo considera o que você recebeu. O lucro inclui serviços ainda não pagos. Ambos descontam despesas.</p>`:''}</section>
-${owner?metBalance(income,cost,done.length):metVisitSummary(done.length,income)}
+${equipe?'<p class="muted">Veja o saldo, o lucro e as despesas em Ver equipe.</p>':`<div class="between metTotal"><span>Saldo em caixa</span><b class="${metTone(cash-cost)}">${money((Math.round(cash*100)-Math.round(cost*100))/100)}</b></div>
+<p class="muted">O saldo considera o que você recebeu. O lucro inclui serviços ainda não pagos. Ambos descontam despesas.</p>`}`:''}</section>
+${financeiro?metBalance(income,cost,done.length):metVisitSummary(done.length,income)}
 <section class="panel metPeople"><h2>Clientes e retorno</h2>
 ${metVisitors(visitors.size,repeat)}
 ${nuvem?'<p class="muted">Clientes novos e retornos consideram os últimos 120 dias da sua agenda.</p>':''}
 <p class="muted">Clientes recorrentes já tinham vindo antes do período escolhido.</p>
 <details><summary>Retorno em 30 dias · ${metRatio(returned,unique(base).size)}</summary>
 <p class="muted">${returned} de ${unique(base).size} clientes que vieram pela primeira vez entre ${metDateLabel(-60)} e ${metDateLabel(-31)} voltaram em até 30 dias. Essa janela é calculada a partir de hoje.</p></details></section>
-${owner?metBreakdown(expenses,cost):''}</div>
+${financeiro?metBreakdown(expenses,cost):''}</div>
 ${metForecastReport()}
 <details class="report"><summary>Ocupação, faltas e cancelamentos</summary>
 ${metrics.map(([k,v])=>`<div class="between"><span>${k}</span><b class="${v>0&&['Faltas','Cancelamentos'].includes(k)?'metBad':''}">${v}</b></div>`).join('')}
@@ -199,8 +202,8 @@ ${byService.length?`<table class="metTable serviceTotals">
 <thead><tr><th>Serviço</th><th>Quantidade</th><th>Faturamento</th></tr></thead>
 <tbody>${byService.map(s=>`<tr><th scope="row">${esc(s.name)}</th><td>${s.count}</td><td>${money(s.revenue)}</td></tr>`).join('')}</tbody>
 <tfoot><tr><th>Total</th><td>${done.length}</td><td>${money(income)}</td></tr></tfoot></table>`:'<p class="muted">Nenhum serviço concluído neste período.</p>'}</details>
-${owner?`<details class="report"><summary>Meta mensal · ${metRatio(monthly,settings.goal)}</summary><div class="between"><b>${money(monthly)}</b><span>de ${money(settings.goal)}</span></div>${metBar(100*monthly/settings.goal)}
+${financeiro?`<details class="report"><summary>Meta mensal · ${metRatio(monthly,settings.goal)}</summary><div class="between"><b>${money(monthly)}</b><span>de ${money(settings.goal)}</span></div>${metBar(100*monthly/settings.goal)}
 <p class="${monthly>=settings.goal?'metGood':''}">${monthly>=settings.goal?'Você alcançou a meta deste mês.':'Faltam '+money(settings.goal-monthly)+' para a meta deste mês.'}</p>
 <button class="btn" onclick="metGoal(${monthly},${month.length?monthly/month.length:0})">Simular outra meta</button></details>`:''}
-</div>`
+`}</div>`
 }

@@ -10,7 +10,8 @@ html='''<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="view
 p('index.html').write_text(html)
 licenses='\n'.join(x.read_text() for x in p('assets').glob('*LICENSE*'))
 p('index.html').write_text(html.replace('</body>','<!-- '+licenses.replace('--','—')+' --></body>'))
-panel=p('index.html').read_text().replace('<script>const icons=', '<script>window.WV_NUVEM=true;const icons=').replace('startWV()</script>', p('convite.js').read_text()+'\niniciarEquipe()</script>')
+panel=p('index.html').read_text().replace('<script>const icons=', '<script>window.WV_NUVEM=true;const icons=').replace('startWV()</script>', p('convite.js').read_text()+'\n'+p('profissionais.js').read_text()+'\niniciarEquipe()</script>')
+panel=panel.replace('</style><body>',p('profissionais.css').read_text()+'</style><body>',1)
 p('painel.html').write_text(re.sub(r' +$','',panel,flags=re.M))
 brand='''<!DOCTYPE html><html lang="pt-BR"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WV • Monte Carmelo • Guia visual</title><style>'''+font+p('style.css').read_text()+p('distribuicao.css').read_text()+p('paineis.css').read_text()+'''
 .ident{padding:5vw;max-width:1200px;margin:auto}.head{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #444;padding-bottom:24px}

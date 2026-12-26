@@ -124,7 +124,7 @@ function config(){
  ${wvLocal&&!nuvem?'<p class="cfgNote">A agenda local usa este catálogo fixo.</p>':''}
  ${!services.length?'<p>Nenhum serviço cadastrado.</p>':''}
  ${services.map((item,i)=>`<div class="cfgLine"><div><strong>${esc(item.name)}</strong><small>${money(item.price)} · ${mins(item.min)}</small></div>${action('cfgService('+i+')','Editar')}</div>`).join('')}</section>
- ${nuvem?'<section><div class="cfgLine cfgHeading"><h2>Acesso da equipe</h2></div><p class="cfgNote">'+esc(profissional)+' · '+role+'</p><p class="cfgNote">Os avisos pelo WhatsApp ainda não estão ativos.</p></section>':`<section><div class="cfgLine cfgHeading"><h2>Avisos pelo WhatsApp</h2></div>
+ ${nuvem?'<section><div class="cfgLine cfgHeading"><h2>Acesso da equipe</h2>'+(gestaoAtiva?'<button class="cfgEdit" id="gerir-equipe" aria-expanded="false" aria-controls="lista-profissionais" onclick="gerirEquipe(this)">Gerenciar</button>':'')+'</div><div id="lista-profissionais" hidden></div><p class="cfgNote" id="nome-perfil">'+esc(profissional)+' · '+role+'</p><p class="cfgNote">Os avisos pelo WhatsApp ainda não estão ativos.</p></section>':`<section><div class="cfgLine cfgHeading"><h2>Avisos pelo WhatsApp</h2></div>
  <p class="cfgNote">Nesta demonstração, os avisos não são enviados.</p>
  <form onsubmit="event.preventDefault();cfgAlerts(this)">
  <label class="cfgLine">Mudanças na agenda de hoje<input type="checkbox" name="alerts" ${a.alerts?'checked':''} ${offline?'disabled':''}></label>
