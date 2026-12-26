@@ -1,0 +1,93 @@
+-- Piloto exclusivo da equipe. Cadastrar um número só após confirmar a posse.
+create table if not exists wv_interno.numeros_equipe(
+ telefone text primary key check (telefone ~ '^55[1-9]{2}[0-9]{8,9}$'),
+ loja_id uuid not null, profissional_id uuid not null unique,
+ foreign key(loja_id,profissional_id) references public.profissionais(loja_id,id)
+);
+create table if not exists wv_interno.eventos_whatsapp(
+ evento bytea primary key,
+ profissional_id uuid not null,
+ reserva_id uuid not null,
+ versao uuid not null unique,
+ estado_anterior text not null,
+ desfazer boolean not null,
+ registrado_em timestamptz not null default clock_timestamp()
+);
+alter table wv_interno.numeros_equipe enable row level security;
+alter table wv_interno.eventos_whatsapp enable row level security;
+revoke all on wv_interno.numeros_equipe,wv_interno.eventos_whatsapp from public,anon,authenticated;
+
+create or replace function wv_interno.assistente(telefone text,acao text,dados jsonb)
+returns jsonb language plpgsql security definer set search_path='' set request.jwt.claim.sub='' as $$
+declare
+ pessoa public.profissionais%rowtype;
+ r public.reservas%rowtype;
+ zona constant text:='America/Sao_Paulo';
+ hoje date:=(now() at time zone zona)::date;
+ dia date;
+ novo text:=dados->>'status';
+ retorno uuid;
+ evento_id bytea;
+begin
+ select p.* into pessoa from wv_interno.numeros_equipe n
+ join public.profissionais p on p.id=n.profissional_id and p.loja_id=n.loja_id
+ join auth.users u on u.id=p.usuario_id and u.email_confirmed_at is not null
+ where n.telefone=$1 for share of p,n;
+ if not found then return null; end if;
+ if acao='agenda' then
+  dia:=(dados->>'date')::date;
+  if dia is null or dia not between hoje-1 and hoje then return null; end if;
+  return (select jsonb_build_object('profissional',pessoa.id,'bookings',coalesce(jsonb_agg(jsonb_build_object(
+   'id',b.id,'version',b.versao,'name',c.nome,'date',dia,'time',to_char(b.inicio at time zone zona,'HH24:MI'),
+   'status',b.status,'price',b.preco/100.0,'paid',pg.reserva_id is not null) order by b.inicio),'[]'::jsonb))
+   from public.reservas b join public.clientes c on c.id=b.cliente_id and c.loja_id=b.loja_id
+   left join public.recebimentos pg on pg.reserva_id=b.id
+   where b.loja_id=pessoa.loja_id and b.profissional_id=pessoa.id and b.inicio>=dia::timestamp at time zone zona
+    and b.inicio<(dia+1)::timestamp at time zone zona);
+ end if;
+ if acao='cadastrar' then
+  if dados->>'profissional' is distinct from pessoa.id::text or coalesce(length(dados->>'name'),0) not between 1 and 50
+   or dados->>'name' ~ '[[:cntrl:]]' or coalesce(length(dados->>'contact'),0) not between 1 and 254
+  then return null; end if;
+  insert into public.clientes(id,loja_id,nome,email,telefone,cadastrado_por)
+  values((dados->>'id')::uuid,pessoa.loja_id,btrim(dados->>'name'),
+     case when strpos(dados->>'contact','@')>0 then dados->>'contact' end,
+     case when dados->>'contact' ~ '^[+]55[1-9][0-9](9[0-9]{8}|[2-5][0-9]{7})$' then dados->>'contact' end,
+     pessoa.usuario_id) on conflict do nothing;
+  return jsonb_build_object('created',found);
+ end if;
+ if acao is distinct from 'alterar' or dados->>'profissional' is distinct from pessoa.id::text
+  or jsonb_typeof(dados->'undo') is distinct from 'boolean' or jsonb_typeof(dados->'paid') is distinct from 'boolean'
+  or coalesce(length(dados->>'eventId'),0) not between 1 and 512 or novo is null then return null; end if;
+ select * into r from public.reservas where id=(dados->>'id')::uuid and loja_id=pessoa.loja_id
+  and profissional_id=pessoa.id and inicio<=now() and (inicio at time zone zona)::date=hoje for update;
+ if not found or r.versao is distinct from (dados->>'version')::uuid then return '{"conflict":true}'; end if;
+ if (dados->>'undo')::boolean then
+   if (dados->>'paid')::boolean or not exists(select from wv_interno.eventos_whatsapp e
+    where e.reserva_id=r.id and e.profissional_id=pessoa.id and e.versao=r.versao and not e.desfazer
+      and e.estado_anterior=novo and e.registrado_em>=clock_timestamp()-interval '5 minutes')
+   then return '{"conflict":true}'; end if;
+ elsif r.status not in ('agendado','iniciado') or novo not in ('falta','concluido')
+  or (novo='falta' and (dados->>'paid')::boolean) or exists(select from public.recebimentos where reserva_id=r.id)
+ then return '{"conflict":true}'; end if;
+ evento_id:=sha256(convert_to(dados->>'eventId','UTF8'));
+ -- A autoria vem do vínculo autorizado, nunca de uma identidade informada pela mensagem.
+ perform set_config('request.jwt.claim.sub',pessoa.usuario_id::text,true);
+ perform wv_interno.agendar(pessoa.loja_id,pessoa.id,r.servico_id,false,jsonb_build_object(
+  'id',r.id,'client',r.cliente_id,'version',r.versao,'date',hoje,'time',(r.inicio at time zone zona)::time,
+  'status',novo,'paid',dados->'paid'));
+ select versao into retorno from public.reservas where id=r.id;
+ insert into wv_interno.eventos_whatsapp(evento,profissional_id,reserva_id,versao,estado_anterior,desfazer)
+ values(evento_id,pessoa.id,r.id,retorno,r.status,(dados->>'undo')::boolean);
+ return jsonb_build_object('version',retorno);
+exception when unique_violation or exclusion_violation or serialization_failure then
+ return '{"conflict":true}';
+end $$;
+
+create or replace function public.wv_whatsapp(telefone text,acao text,dados jsonb)
+returns jsonb language sql security invoker set search_path='' as $$
+ select wv_interno.assistente(telefone,acao,dados)
+$$;
+revoke all on function public.wv_whatsapp(text,text,jsonb),wv_interno.assistente(text,text,jsonb) from public,anon,authenticated;
+grant usage on schema wv_interno to service_role;
+grant execute on function public.wv_whatsapp(text,text,jsonb),wv_interno.assistente(text,text,jsonb) to service_role;

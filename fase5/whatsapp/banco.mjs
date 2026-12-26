@@ -1,0 +1,11 @@
+// Exclusivo do processo servidor, nunca importar no painel do navegador.
+export async function consultar(telefone,acao,dados={}){
+ if(!/^55[1-9]{2}[0-9]{8,9}$/.test(telefone)||!['agenda','alterar','cadastrar'].includes(acao))return null
+ const {SUPABASE_URL:url,WV_SUPABASE_SECRET_KEY:key}=process.env
+ if(!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(url)||!/^sb_secret_[\w-]+$/.test(key))throw Error('Configure o acesso privado ao banco.')
+ const resposta=await fetch(url+'/rest/v1/rpc/wv_whatsapp',{method:'POST',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000),
+  headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({telefone,acao,dados})})
+ if(!resposta.ok)throw Error('Não foi possível consultar o banco.')
+ const texto=await resposta.text()
+ return texto?JSON.parse(texto):null
+}
