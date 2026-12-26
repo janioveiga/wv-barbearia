@@ -95,3 +95,11 @@ A opção equipe:true do servidor é usada pelo teste integrado. Por padrão a g
 - Para reproduzir, rode bash teste-banco.sh, node teste-modo-equipe.mjs e node teste-profissionais.mjs nesta pasta. No último teste o navegador e o PostgreSQL são reais, a autenticação e o transporte são simulados. O teste insere atendimentos fictícios passados em banco descartável, sem enviar mensagens.
 
 O convite da equipe vale por 24 horas. A conta convidada pode aceitar ou recusar. O dono pode cancelar o convite ou revogar o acesso, preservando as reservas e os lançamentos anteriores. O profissional inativo sai da lista para novas reservas. A reserva antiga continua visível ao cliente, com cancelamento sujeito às regras da loja. Para verificar, rode também `node teste-acesso-equipe.mjs` e `node teste-sessao-cliente.mjs`. Use apenas dados fictícios.
+
+## Escala e cadastros no piloto local
+
+Em Ajustes, abra Editar turno e marque Personalizar semana. Os dias desmarcados viram folgas. O turno padrão volta a valer ao desativar a opção. O banco usa o horário de São Paulo e confere a duração do serviço e o preparo. Alterar a escala não cancela reservas. Cada barbeiro edita o próprio turno. Os prazos gerais continuam restritos ao dono.
+
+O arquivo escala.sql depende da migração 005. O script preparar.sh já os ordena. As alterações desta rodada ainda não foram aplicadas ao Supabase. Para verificar o piloto local com dados fictícios, execute nesta pasta `bash teste-banco.sh`, `node teste-profissionais.mjs` e `node teste-painel.mjs`.
+
+A leitura de clientes devolve até 100 registros. Quando há outra página, o painel envia o identificador fornecido em `next` no campo `after`. A criação devolve a ficha registrada e o painel atualiza a lista. A ordem de apresentação por nome é aplicada no navegador.

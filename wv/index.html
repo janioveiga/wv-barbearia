@@ -1551,7 +1551,7 @@ ${financeiro?metBreakdown(expenses,cost):''}</div>
 ${metForecastReport()}
 <details class="report"><summary>Ocupação, faltas e cancelamentos</summary>
 ${metrics.map(([k,v])=>`<div class="between"><span>${k}</span><b class="${v>0&&['Faltas','Cancelamentos'].includes(k)?'metBad':''}">${v}</b></div>`).join('')}
-<h3>Ocupação por horário</h3><p class="muted">Parte do tempo disponível usada em serviços concluídos e na preparação entre clientes.</p>${heat}</details>
+<h3>Ocupação por horário</h3><p class="muted">Consideramos os serviços concluídos e o preparo. Para dias anteriores, estimamos o tempo disponível pela escala atual.</p>${heat}</details>
 <details class="report"><summary>Serviços realizados</summary>
 ${byService.length?`<table class="metTable serviceTotals">
 <thead><tr><th>Serviço</th><th>Quantidade</th><th>Faturamento</th></tr></thead>
