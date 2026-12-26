@@ -149,3 +149,88 @@ begin
         and (acao<>'disponibilidade' or lower(periodo)>=(hoje::timestamp at time zone zona))
     ) as blocos);
 end $$;
+
+-- Uma versão por dia de alteração. A última edição do dia vale até a seguinte.
+-- Não guardar identidade, regras de cancelamento ou dados de clientes neste histórico.
+create table if not exists wv_interno.historico_turnos (
+  loja_id uuid not null,
+  profissional_id uuid not null,
+  dia date not null,
+  escala jsonb not null,
+  primary key (loja_id,profissional_id,dia),
+  foreign key (loja_id,profissional_id) references public.profissionais(loja_id,id)
+);
+alter table wv_interno.historico_turnos enable row level security;
+revoke all on wv_interno.historico_turnos from public,anon,authenticated;
+
+create or replace function wv_interno.jornada_historica(dados jsonb)
+returns jsonb language sql immutable strict set search_path='' as $$
+ select jsonb_strip_nulls(jsonb_build_object(
+   'start',dados->'start','end',dados->'end','week',dados->'week'))
+$$;
+revoke all on function wv_interno.jornada_historica(jsonb) from public,anon,authenticated;
+
+create or replace function wv_interno.registrar_historico_turno()
+returns trigger language plpgsql security definer set search_path='' as $$
+declare
+ pessoa uuid;
+ instante timestamptz;
+ dados jsonb;
+begin
+ if tg_table_schema='public' and tg_table_name='profissionais' then
+   pessoa:=new.id;
+   instante:=clock_timestamp();
+   dados:=wv_interno.turno_atual(new.loja_id,pessoa);
+ else
+   pessoa:=new.profissional_id;
+   instante:=new.alterado_em;
+   dados:=new.dados;
+ end if;
+ insert into wv_interno.historico_turnos(loja_id,profissional_id,dia,escala)
+ values(new.loja_id,pessoa,(instante at time zone 'America/Sao_Paulo')::date,
+        wv_interno.jornada_historica(dados))
+ on conflict(loja_id,profissional_id,dia) do update set escala=excluded.escala;
+ return new;
+end $$;
+revoke all on function wv_interno.registrar_historico_turno() from public,anon,authenticated;
+
+create or replace trigger historico_turno_novo after insert on public.profissionais
+ for each row execute function wv_interno.registrar_historico_turno();
+create or replace trigger historico_turno_edicao after insert or update of dados on wv_interno.turnos
+ for each row execute function wv_interno.registrar_historico_turno();
+
+-- A data da última gravação é o primeiro dado comprovável em instalações anteriores.
+-- Sem gravação anterior só conhecemos a regra padrão a partir desta migração.
+insert into wv_interno.historico_turnos(loja_id,profissional_id,dia,escala)
+select p.loja_id,p.id,(coalesce(t.alterado_em,clock_timestamp()) at time zone 'America/Sao_Paulo')::date,
+       wv_interno.jornada_historica(wv_interno.turno_atual(p.loja_id,p.id))
+from public.profissionais p
+left join wv_interno.turnos t on t.loja_id=p.loja_id and t.profissional_id=p.id
+where p.usuario_id is not null and not exists (
+ select from wv_interno.historico_turnos h where h.loja_id=p.loja_id and h.profissional_id=p.id)
+on conflict do nothing;
+
+create or replace function wv_interno.historico_turno(unidade uuid,profissional uuid)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare perfil jsonb;
+begin
+ if profissional is null or not wv_interno.equipe(unidade,profissional)
+    or not exists(select from public.profissionais where loja_id=unidade and id=profissional)
+ then raise insufficient_privilege; end if;
+ -- Somente o servidor da demonstração usa o papel wv_local sem contas reais.
+ if session_user<>'wv_local' then
+   perfil:=wv_interno.meu_perfil();
+   if (perfil->>'unidade')::uuid is distinct from unidade then raise insufficient_privilege; end if;
+ end if;
+ return (select coalesce(jsonb_agg(escala||jsonb_build_object('date',dia) order by dia),'[]'::jsonb)
+      from wv_interno.historico_turnos where loja_id=unidade and profissional_id=profissional);
+end $$;
+
+create or replace function public.wv_historico_turno(unidade uuid,profissional uuid)
+returns jsonb language sql stable security invoker set search_path='' as $$
+ select wv_interno.historico_turno(unidade,profissional)
+$$;
+revoke all on function public.wv_historico_turno(uuid,uuid),wv_interno.historico_turno(uuid,uuid)
+ from public,anon,authenticated;
+grant execute on function public.wv_historico_turno(uuid,uuid),wv_interno.historico_turno(uuid,uuid)
+ to authenticated;

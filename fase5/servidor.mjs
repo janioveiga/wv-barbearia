@@ -107,6 +107,10 @@ export async function servir(db,porta=4177){
       }
       const perfil=h['x-wv-perfil']
       if(!h.cookie?.split('; ').includes(chave))return negar()
+      if(req.method==='GET'&&req.url==='/api/historico'){
+        if(!['Dono','Barbeiro'].includes(perfil))return negar()
+        return resposta(200,await db.historico(perfil))
+      }
       if(perfil==='Cliente'&&req.url==='/api/agenda'&&req.method==='GET')
         return resposta(200,await db.ocupados())
       if(perfil==='Cliente'&&req.url==='/api/pausas'&&req.method==='GET')

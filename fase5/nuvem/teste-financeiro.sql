@@ -101,4 +101,39 @@ begin
  end loop;
  raise notice 'OK | Funcionamento, meta, despesas, histórico, validação, repetição, perfis e isolamento';
 end $$;
+reset role;
+insert into public.despesas(loja_id,categoria,descricao,valor,data)
+ select '20000000-0000-4000-8000-000000000011','Produtos','Teste '||i,100,
+   (now() at time zone 'America/Sao_Paulo')::date-i%2 from generate_series(1,205) i;
+set local role authenticated;
+do $$
+declare
+ pagina jsonb;
+ todas jsonb:='[]';
+ anterior text;
+ dados jsonb:=jsonb_build_object('id',gen_random_uuid(),'item','Antiga','category','Produtos',
+   'amount',9.87,'date',(now() at time zone 'America/Sao_Paulo')::date-50);
+begin
+ perform set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
+ for i in 1..3 loop
+  pagina:=case when i=1 then public.wv_estado('despesas',dados)
+    else public.wv_estado('ler',jsonb_build_object('after',anterior)) end;
+  if jsonb_array_length(pagina->'expenses')<>(case when i=3 then 8 else 100 end)
+  then raise exception 'Quantidade de despesas incorreta na página %',i; end if;
+  todas:=todas||(pagina->'expenses');
+  anterior:=pagina->>'next';
+  if (i<3)<>(anterior is not null) then raise exception 'Cursor inconsistente'; end if;
+ end loop;
+ if (select count(distinct value->>'id') from jsonb_array_elements(todas))<>208 or todas->206<>dados
+ then raise exception 'Despesa duplicada, faltando ou fora de ordem'; end if;
+ begin perform public.wv_estado('ler','{"after":"x"}'); raise exception 'Cursor inválido aceito';
+ exception when invalid_parameter_value then null; end;
+ perform set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
+ begin perform public.wv_estado('ler',jsonb_build_object('after',todas->99->>'id'));
+  raise exception 'Cursor aceito para barbeiro'; exception when insufficient_privilege then null; end;
+ perform set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003',true);
+ begin perform public.wv_estado('ler',jsonb_build_object('after',todas->99->>'id'));
+  raise exception 'Cursor de outra loja aceito'; exception when invalid_parameter_value then null; end;
+ raise notice 'OK | 208 despesas em três páginas, gravação, ordem e isolamento entre lojas e perfis';
+end $$;
 rollback;

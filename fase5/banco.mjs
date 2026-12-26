@@ -91,22 +91,38 @@ export function banco(teste=false) {
         select (d->>'id')::uuid,'${loja}',d->>'item',d->>'category',(d->>'centavos')::integer,(d->>'date')::date
         from (select ${entrada} d) x on conflict(id) do nothing;`
     }
-    const resultado=await sql(`begin;
-      set local role authenticated;
-      set local request.jwt.claim.sub='${dono}';
-      set local timezone='America/Sao_Paulo';
-      set local statement_timeout='4s';
-      select pg_advisory_xact_lock(5001);
-      ${operacoes[acao]}
-      select json_build_object('open',aberta,
-        'goal',coalesce((select valor/100.0 from metas where loja_id='${loja}'
-          and mes=date_trunc('month',current_date)::date),12000),
-        'expenses',(
-        select coalesce(json_agg(json_build_object('id',id,'item',descricao,'category',categoria,
-          'amount',valor/100.0,'date',data) order by data desc,id),'[]'::json) from despesas where loja_id='${loja}'
-      )) from lojas where id='${loja}';
-      commit;`)
-    return JSON.parse(resultado)
+    // Limita a saída do psql por chamada. Só a primeira página executa a alteração.
+    const limite=4096
+    let estado,anterior
+    do{
+      if(anterior&&!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(anterior))throw Error('Identificador de despesa inválido.')
+      const resultado=await sql(`begin;
+        set local role authenticated;
+        set local request.jwt.claim.sub='${dono}';
+        set local timezone='America/Sao_Paulo';
+        set local statement_timeout='4s';
+        select pg_advisory_xact_lock(5001);
+        ${anterior?'':operacoes[acao]}
+        select json_build_object('open',aberta,
+          'goal',coalesce((select valor/100.0 from metas where loja_id='${loja}'
+            and mes=date_trunc('month',current_date)::date),12000),
+          'expenses',(
+            select coalesce(json_agg(json_build_object('id',id,'item',descricao,'category',categoria,
+              'amount',valor/100.0,'date',data) order by id),'[]'::json)
+            from (
+              select id,descricao,categoria,valor,data from despesas
+              where loja_id='${loja}' ${anterior?"and id>'"+anterior+"'::uuid":''}
+              order by id limit ${limite+1}
+            ) pagina
+          )) from lojas where id='${loja}';
+        commit;`)
+      const pagina=JSON.parse(resultado)
+      estado??={open:pagina.open,goal:pagina.goal,expenses:[]}
+      estado.expenses.push(...pagina.expenses.slice(0,limite))
+      anterior=pagina.expenses.length>limite?pagina.expenses[limite-1].id:null
+    }while(anterior)
+    estado.expenses.sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id))
+    return estado
   }
   async function clientes(perfil,novo,{after,id=novo?.id}={}){
     for(const chave of [after,id]){
@@ -143,6 +159,16 @@ export function banco(teste=false) {
   }
   const momento=" 'date',to_char(r.inicio,'YYYY-MM-DD'),'time',to_char(r.inicio,'HH24:MI'),'min',r.duracao,'prep',r.preparo "
   const lucas=`(select id from profissionais where loja_id='${loja}' and usuario_id='${barbeiro}')`
+  async function historico(perfil){
+    if(!['Dono','Barbeiro'].includes(perfil))throw Object.assign(Error('Perfil inválido.'),{status:403})
+    const usuario=perfil==='Dono'?dono:barbeiro
+    return JSON.parse(await sql(`begin;
+      set local role authenticated;
+      set local request.jwt.claim.sub='${usuario}';
+      set local statement_timeout='4s';
+      select public.wv_historico_turno('${loja}',${lucas});
+      commit;`))
+  }
   async function turno(perfil,dados){
     if(!['Dono','Barbeiro','Cliente'].includes(perfil)||(perfil==='Cliente'&&dados!==undefined))
       throw Object.assign(Error('Perfil inválido.'),{status:403})
@@ -168,17 +194,48 @@ export function banco(teste=false) {
       throw e
     }
   }
+  // Lotes menores que o limite de saída de cada processo SQL. Apenas o primeiro
+  // lote pode gravar. As consultas seguintes usam a mesma identidade e loja.
+  async function lotesAgenda(usuario,gravar='',vagas=false){
+    const itens=[]
+    let cursor=''
+    const campos=vagas?'':`,'client',r.cliente_id,'name',c.nome,
+      'service',array_position(array[${servicos}],r.servico_id)-1,
+      'status',r.status,'paid',p.reserva_id is not null,'version',r.versao,
+      'receivedDate',to_char(p.recebido_em,'YYYY-MM-DD'),'price',r.preco/100.0`
+    do{
+      const saida=await sql(String.raw`\set VERBOSITY verbose
+        begin;
+        set local role authenticated;
+        set local request.jwt.claim.sub='${usuario}';
+        set local timezone='America/Sao_Paulo';
+        set local statement_timeout='4s';
+        ${cursor?'':gravar}
+        select coalesce(json_agg(json_build_object(
+          ${momento},'id',r.id${campos}
+        ) order by r.id),'[]'::json)
+        from (
+          select * from reservas
+          where loja_id='${loja}' and profissional_id=${lucas}
+          ${vagas?"and inicio>=current_date and status not in ('falta','cancelado')":''}
+          ${cursor?"and id>'"+cursor+"'::uuid":''}
+          order by id limit 500
+        ) r
+        ${vagas?'':'join clientes c on c.id=r.cliente_id and c.loja_id=r.loja_id left join recebimentos p on p.reserva_id=r.id'};
+        commit;`)
+      const pagina=JSON.parse(saida)
+      itens.push(...pagina)
+      if(pagina.length<500)break
+      const ultimo=pagina.at(-1).id
+      if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(ultimo)||ultimo<=cursor)throw Error('Cursor de agenda inválido.')
+      cursor=ultimo
+    }while(true)
+    return itens.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.id.localeCompare(b.id))
+  }
   async function ocupados(){
-    const saida=await sql(`begin;
-      set local role authenticated;
-      set local request.jwt.claim.sub='${barbeiro}';
-      set local timezone='America/Sao_Paulo';
-      select json_build_object('slots',coalesce(json_agg(json_build_object(
-         ${momento}) order by r.inicio),'[]'::json))
-        from reservas r where r.loja_id='${loja}' and r.profissional_id=${lucas}
-        and r.inicio>=current_date and r.status not in ('falta','cancelado');
-      commit;`)
-    return JSON.parse(saida)
+    const itens=await lotesAgenda(barbeiro,'',true)
+    // O cursor interno nunca é entregue ao cliente.
+    return {slots:itens.map(({date,time,min,prep})=>({date,time,min,prep}))}
   }
   async function pausas(perfil,acao='ler',dados={}){
     if(!['Dono','Barbeiro','Cliente'].includes(perfil)||!['ler','bloquear','desbloquear'].includes(acao)||
@@ -212,24 +269,7 @@ export function banco(teste=false) {
       select wv_interno.agendar('${loja}',${lucas},'${servicoId(dados.service)}',${acao==='criar'},
         convert_from(decode('${json}','base64'),'UTF8')::jsonb);`
     try{
-      const saida=await sql(String.raw`\set VERBOSITY verbose
-        begin;
-        set local role authenticated;
-        set local request.jwt.claim.sub='${usuario}';
-        set local timezone='America/Sao_Paulo';
-        set local statement_timeout='4s';
-        ${gravar}
-        select json_build_object('bookings',coalesce(json_agg(json_build_object(
-          ${momento},'id',r.id,'client',r.cliente_id,'name',c.nome,
-          'service',array_position(array[${servicos}],r.servico_id)-1,
-          'status',r.status,'paid',p.reserva_id is not null,'version',r.versao,
-          'receivedDate',to_char(p.recebido_em,'YYYY-MM-DD'),'price',r.preco/100.0
-        ) order by r.inicio,r.id),'[]'::json))
-          from reservas r join clientes c on c.id=r.cliente_id
-          left join recebimentos p on p.reserva_id=r.id
-          where r.loja_id='${loja}' and r.profissional_id=${lucas};
-        commit;`)
-      return JSON.parse(saida)
+      return {bookings:await lotesAgenda(usuario,gravar)}
     }catch(e){
       if(/ERROR:\s+(23P01|2350[35]|40001|23514):/.test(e.message))
         throw Object.assign(Error('Horário, cadastro ou versão em conflito.'),{status:409})
@@ -240,5 +280,5 @@ export function banco(teste=false) {
     if(teste)await docker(['rm','-fv',nome])
     else await docker(['stop',nome])
   }
-  return {...(teste?{containerTeste:nome}:{}),iniciar,consultar,clientes,agenda,ocupados,pausas,turno,encerrar,reiniciar:async()=>{await docker(['stop',nome]);await iniciar()}}
+  return {...(teste?{containerTeste:nome}:{}),iniciar,consultar,clientes,agenda,ocupados,pausas,turno,historico,encerrar,reiniciar:async()=>{await docker(['stop',nome]);await iniciar()}}
 }

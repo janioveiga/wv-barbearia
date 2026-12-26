@@ -27,10 +27,18 @@ declare
  agora timestamp:=wv_interno.agora_loja();
  hoje date:=agora::date;
  servico uuid;
+ depois uuid;
 begin
  if perfil is null then raise insufficient_privilege; end if;
  if acao='ler' then
-   perform wv_interno.validar_agenda(dados,'{}');
+   if dados ? 'after' then
+     perform wv_interno.validar_agenda(dados,array['after']);
+     if dados->>'after' !~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+       then raise check_violation using message='Continuação de agenda inválida'; end if;
+     depois:=(dados->>'after')::uuid;
+   else
+     perform wv_interno.validar_agenda(dados,'{}');
+   end if;
  elsif acao in ('criar','alterar') then
    if acao='alterar' then campos:=array_append(campos,'version'); end if;
    perform wv_interno.validar_agenda(dados,campos);
@@ -52,16 +60,25 @@ begin
    perform wv_interno.agendar(unidade,profissional,servico,acao='criar',dados);
  else raise exception 'Operação inválida' using errcode='23514';
  end if;
- return (select jsonb_build_object('bookings',coalesce(jsonb_agg(jsonb_build_object(
+ -- A ordem do cursor usa uma chave imutável. Remarcar não desloca a reserva entre páginas.
+ return (with lote as materialized (
+   select r.* from public.reservas r
+   where r.loja_id=unidade and r.profissional_id=profissional
+     and r.inicio>=hoje-120 and r.inicio<hoje+61 and (depois is null or r.id>depois)
+   order by r.id limit 101
+ )
+ select jsonb_build_object('bookings',coalesce(jsonb_agg(jsonb_build_object(
    'date',to_char(r.inicio,'YYYY-MM-DD'),'time',to_char(r.inicio,'HH24:MI'),
    'min',r.duracao,'prep',r.preparo,'id',r.id,'client',r.cliente_id,'name',c.nome,
    'service',r.servico_id,'status',r.status,'paid',p.reserva_id is not null,'version',r.versao,
    'receivedDate',to_char(p.recebido_em,'YYYY-MM-DD'),'price',r.preco/100.0
  ) order by r.inicio,r.id),'[]'::jsonb))
- from public.reservas r join public.clientes c on c.id=r.cliente_id and c.loja_id=r.loja_id
- left join public.recebimentos p on p.reserva_id=r.id
- where r.loja_id=unidade and r.profissional_id=profissional
- and r.inicio>=hoje-120 and r.inicio<hoje+61);
+ || case when (select count(*) from lote)>100
+      then jsonb_build_object('next',(select id from lote order by id offset 99 limit 1))
+      else '{}'::jsonb end
+ from (select * from lote order by id limit 100) r
+ join public.clientes c on c.id=r.cliente_id and c.loja_id=r.loja_id
+ left join public.recebimentos p on p.reserva_id=r.id);
 exception when datetime_field_overflow or invalid_datetime_format then
  raise exception 'Data inválida' using errcode='23514';
 end $$;

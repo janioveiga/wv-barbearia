@@ -1,4 +1,6 @@
 -- Aplicar depois de piloto.sql e desempenho.sql. A unidade vem somente do vínculo confirmado.
+create index if not exists despesas_pagina_idx on public.despesas(loja_id,data desc,id);
+
 create or replace function wv_interno.piloto_estado(acao text,dados jsonb)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
@@ -13,6 +15,9 @@ declare
  dia date;
  item text;
  categoria_informada text;
+ depois uuid;
+ data_anterior date;
+ itens jsonb := '[]'::jsonb;
 begin
  if unidade is null or dono is null or (not dono and acao is distinct from 'ler')
  then raise insufficient_privilege; end if;
@@ -28,7 +33,15 @@ begin
 
  case acao
  when 'ler' then
-  if dados is not null and dados <> '{}'::jsonb then raise invalid_parameter_value; end if;
+  if dados is not null and dados <> '{}'::jsonb then
+   if not dono then raise insufficient_privilege; end if;
+   if jsonb_typeof(dados)<>'object' then raise invalid_parameter_value; end if;
+   if dados-'after'<>'{}'::jsonb or coalesce(dados->>'after','') !~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+   then raise invalid_parameter_value; end if;
+   depois:=(dados->>'after')::uuid;
+   select data into data_anterior from public.despesas where loja_id=unidade and id=depois and data between hoje-119 and hoje;
+   if not found then raise invalid_parameter_value; end if;
+  end if;
  when 'loja' then
   if jsonb_typeof(dados->'open') is distinct from 'boolean' or dados-'open' <> '{}'::jsonb
   then raise invalid_parameter_value; end if;
@@ -67,16 +80,23 @@ begin
  else raise invalid_parameter_value;
  end case;
 
+ if dono then
+  select coalesce(jsonb_agg(jsonb_build_object('id',d.id,'item',d.descricao,'category',d.categoria,
+    'amount',d.valor/100.0,'date',d.data) order by d.data desc,d.id),'[]'::jsonb) into itens
+  from (
+   select id,descricao,categoria,valor,data from public.despesas
+   where loja_id=unidade and data between hoje-119 and coalesce(data_anterior,hoje)
+    and (depois is null or data<data_anterior or id>depois)
+   order by data desc,id limit 101
+  ) d;
+ end if;
  return (select jsonb_build_object(
    'open',l.aberta,
    'goal',case when dono then coalesce((select m.valor/100.0 from public.metas m
      where m.loja_id=unidade and m.mes=mes_atual),12000) end,
-   'expenses',coalesce(case when dono then (
-     select jsonb_agg(jsonb_build_object('id',d.id,'item',d.descricao,'category',d.categoria,
-       'amount',d.valor/100.0,'date',d.data) order by d.data desc,d.id)
-     from public.despesas d where d.loja_id=unidade and d.data between hoje-119 and hoje
-   ) end,'[]'::jsonb)
- ) from public.lojas l where l.id=unidade);
+   'expenses',itens-100
+ ) || case when jsonb_array_length(itens)>100 then jsonb_build_object('next',itens->99->>'id')
+       else '{}'::jsonb end from public.lojas l where l.id=unidade);
 end $$;
 
 create or replace function public.wv_estado(acao text,dados jsonb)

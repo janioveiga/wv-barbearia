@@ -112,4 +112,39 @@ begin
  if a#>>'{bookings,0,paid}' is distinct from 'false' then raise exception 'Estorno'; end if;
  raise notice 'OK | Agenda, pausas, isolamento, horário, preparo, versão, pagamento e estorno';
 end $$;
+reset role;
+set local timezone='America/Sao_Paulo';
+alter table public.reservas disable trigger reservar;
+insert into public.reservas(loja_id,profissional_id,cliente_id,servico_id,inicio,preco,duracao,preparo,periodo)
+ select c.loja_id,c.cadastrado_por,c.id,s.id,t,4590,40,5,tstzrange(t,t+interval '45 minutes')
+ from public.clientes c join public.servicos s using(loja_id)
+ cross join generate_series(current_date-60+time '10:00',current_date-60+time '10:00'+interval '202 hours',interval '1 hour') t
+ where c.id='10000000-0000-4000-8000-000000000005';
+alter table public.reservas enable trigger reservar;
+set local role authenticated;
+do $$
+declare
+ pagina jsonb;
+ todos jsonb:='[]';
+ cursor_id text;
+begin
+ for i in 1..3 loop
+  perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+  pagina:=public.wv_agenda('ler',case when cursor_id is null then '{}'::jsonb else jsonb_build_object('after',cursor_id) end);
+  if jsonb_array_length(pagina->'bookings') is distinct from (case i when 3 then 5 else 100 end)
+   then raise exception 'Tamanho incorreto na página % da agenda',i; end if;
+  todos:=todos||(pagina->'bookings');
+  cursor_id:=pagina->>'next';
+  if (i<3)<>(cursor_id is not null) then raise exception 'Continuação incorreta'; end if;
+  if cursor_id is not null then
+   perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+   if public.wv_agenda('ler',jsonb_build_object('after',cursor_id)) is distinct from '{"bookings":[]}'::jsonb
+    then raise exception 'Cursor revelou agenda de outro profissional'; end if;
+  end if;
+ end loop;
+ if (select count(distinct value->>'id') from jsonb_array_elements(todos))<>205 then raise exception 'Reservas ausentes ou repetidas'; end if;
+ begin perform public.wv_agenda('ler','{"after":"invalido"}'); raise exception 'Cursor inválido aceito';
+ exception when check_violation then null; end;
+ raise notice 'OK | 205 reservas em três páginas sem repetição e cursor isolado por perfil';
+end $$;
 rollback;
