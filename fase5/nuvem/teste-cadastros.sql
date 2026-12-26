@@ -86,12 +86,16 @@ begin
   exception when insufficient_privilege then null; end;
  begin perform public.wv_servicos('criar',servico); raise exception 'Criação indevida';
   exception when insufficient_privilege then null; end;
- perform public.wv_salvar_turno(loja,barbeiro,public.wv_turno(loja,barbeiro)||'{"end":575}'::jsonb);
+ perform public.wv_salvar_turno(loja,barbeiro,public.wv_turno(loja,barbeiro)||'{"week":[null,{"start":540,"end":575},null,null,null,null,null]}'::jsonb);
  perform set_config('request.jwt.claim.sub',dono::text,true);
  if jsonb_array_length(public.wv_clientes('ler','{}')->'clients')<>2 then raise exception 'Lista do dono'; end if;
  begin perform public.wv_servicos('editar',servico||'{"min":31}'::jsonb); raise exception 'Ignorou turno do barbeiro';
   exception when check_violation then null; end;
 
+ -- Restaura o turno diário para a reserva de amanhã, qualquer que seja o dia da semana.
+ perform set_config('request.jwt.claim.sub',barbeiro::text,true);
+ perform public.wv_salvar_turno(loja,barbeiro,public.wv_turno(loja,barbeiro)-'week'||'{"end":575}'::jsonb);
+ if public.wv_turno(loja,barbeiro) ? 'week' then raise exception 'Não removeu a escala'; end if;
  perform set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000003',true);
  if public.wv_clientes('ler','{}') is distinct from '{"clients":[]}'::jsonb
  or public.wv_servicos('ler','{}') is distinct from '{"services":[]}'::jsonb then raise exception 'Misturou unidades'; end if;

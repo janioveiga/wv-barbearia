@@ -99,7 +99,7 @@ begin
    -- Só expõe horas livres. A gravação revalida o horário em caso de disputa.
    return (
     with turnos as materialized (
-      select p.id,wv_interno.turno_atual(unidade,p.id) as t,coalesce(anterior.duracao,s.duracao) as duracao,
+      select p.id,wv_interno.turno_dia(unidade,p.id,(dados->>'date')::date) as t,coalesce(anterior.duracao,s.duracao) as duracao,
              (dados->>'date')::date as dia
       from public.profissionais p join public.servicos s on s.loja_id=p.loja_id
       where p.loja_id=unidade and p.usuario_id is not null and s.id=servico

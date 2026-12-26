@@ -100,8 +100,8 @@ begin
   perform from public.profissionais p where p.loja_id=unidade order by p.id for update;
   if acao='editar' and not exists(select from public.servicos s where s.loja_id=unidade and s.id=chave)
   then raise no_data_found; end if;
-  for turno in select wv_interno.turno_atual(unidade,p.id) from public.profissionais p where p.loja_id=unidade loop
-   if minutos+(turno->>'prep')::int>(turno->>'end')::int-(turno->>'start')::int
+  for turno in select wv_interno.turno_atual(unidade,p.id) from public.profissionais p where p.loja_id=unidade and p.usuario_id is not null loop
+   if minutos+(turno->>'prep')::int>wv_interno.menor_turno(turno)
    then raise check_violation using message='O serviço e o preparo precisam caber em todos os turnos'; end if;
   end loop;
   if exists(select from public.servicos s where s.loja_id=unidade and s.id<>chave

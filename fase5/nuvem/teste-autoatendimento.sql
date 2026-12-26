@@ -151,4 +151,63 @@ begin
  if vagas is null or not vagas ?& array['13:10','18:10'] or vagas ? '16:00'
  then raise exception 'Ignorou duração original ou pausa'; end if;
 end $$;
+
+-- Escala de um profissional. Domingo de folga, segunda com turno curto.
+reset role;
+update public.profissionais set usuario_id='10000000-0000-4000-8000-000000000005'
+ where id='20000000-0000-4000-8000-000000000001';
+set local role authenticated;
+do $$
+declare
+ unidade uuid:='10000000-0000-4000-8000-000000000006';
+ p uuid:='20000000-0000-4000-8000-000000000001';
+ consulta jsonb:=jsonb_build_object('service',unidade,'professional',p,'date','2030-02-03');
+ pedido jsonb:=jsonb_build_object('id',gen_random_uuid(),'time','09:00','expectedCents',4590,'expectedMinutes',70);
+ base jsonb;
+ escala jsonb;
+ entrada jsonb;
+begin
+ perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005',true);
+ base:=public.wv_turno(unidade,p);
+ escala:=base||'{"week":[null,{"start":600,"end":685},null,null,null,null,null]}'::jsonb;
+ for entrada in select value from jsonb_array_elements('[
+   null,{},[],[null,null,null,null,null,null,null],
+   [{"start":600,"end":674},null,null,null,null,null,null],
+   [{"start":"600","end":700},null,null,null,null,null,null],
+   [{"start":600,"end":700,"x":1},null,null,null,null,null,null],
+   [{"start":600,"end":1440},null,null,null,null,null,null],
+   [true,null,null,null,null,null,null]
+ ]'::jsonb) loop
+  begin
+   perform public.wv_salvar_turno(unidade,p,base||jsonb_build_object('week',entrada));
+   raise exception 'Escala inválida aceita %',entrada;
+  exception when check_violation then null; end;
+ end loop;
+ perform public.wv_salvar_turno(unidade,p,escala);
+ if public.wv_turno(unidade,p) is distinct from escala then raise exception 'Escala divergente'; end if;
+ begin
+  perform public.wv_pausas('bloquear',jsonb_build_object('id',gen_random_uuid(),'date','2030-02-03','start',600,'end',610));
+  raise exception 'Bloqueou em dia de folga';
+ exception when check_violation then null; end;
+ begin
+  perform public.wv_pausas('bloquear',jsonb_build_object('id',gen_random_uuid(),'date','2030-02-04','start',590,'end',610));
+  raise exception 'Bloqueou fora do turno de segunda';
+ exception when check_violation then null; end;
+ begin perform public.wv_salvar_turno(unidade,p,escala||'{"step":15}'::jsonb);
+  raise exception 'Aceitou regra geral do barbeiro';
+ exception when insufficient_privilege then null; end;
+ perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+ if public.wv_autoatendimento('vagas',consulta)->'times' is distinct from '[]'::jsonb
+ or not (public.wv_autoatendimento('vagas',consulta-'professional')->'times' ? '09:00')
+ then raise exception 'Folga não respeitada ou bloqueou outro profissional'; end if;
+ begin perform public.wv_autoatendimento('criar',consulta||pedido);
+  raise exception 'Reservou em folga'; exception when check_violation then null; end;
+ consulta:=consulta||'{"date":"2030-02-04"}'::jsonb;
+ if public.wv_autoatendimento('vagas',consulta)->'times' is distinct from '["10:00","10:10"]'::jsonb
+ then raise exception 'Turno específico de segunda ignorado'; end if;
+ begin perform public.wv_autoatendimento('criar',consulta||pedido);
+  raise exception 'Reservou fora da escala'; exception when check_violation then null; end;
+ perform public.wv_autoatendimento('criar',consulta||pedido||'{"time":"10:10"}'::jsonb);
+ raise notice 'OK | Escala semanal, folga, permissão, vagas e reserva';
+end $$;
 rollback;
