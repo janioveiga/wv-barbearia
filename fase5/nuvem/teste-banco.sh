@@ -12,6 +12,7 @@ done
  echo 'create role anon; create role authenticated;'
  cat ../../fase4/perfis-teste.sql
  bash preparar.sh
+ cat teste-mfa.sql
  cat autoatendimento.sql teste-autoatendimento.sql
  cat vinculo.sql teste-vinculo.sql
  cat primeiro-cliente.sql teste-primeiro-cliente.sql

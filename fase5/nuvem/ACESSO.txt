@@ -15,13 +15,21 @@ Se a porta 3000 estiver ocupada, verifique qual programa está usando a porta.
 2. Abra o link mais recente no mesmo computador e navegador, usando o mesmo
    perfil, em até 15 minutos. Escolha uma senha exclusiva com pelo menos
    12 caracteres. Nunca compartilhe a senha nem o link. Entre novamente.
-3. Em Hoje, use Novo serviço para abrir o catálogo. Em Ajustes, confira
+   Se uma senha já apareceu em conversa, substitua-a por outra exclusiva.
+3. No primeiro acesso, use um aplicativo autenticador de confiança. Escolha
+   adicionar uma chave de configuração baseada no tempo. Digite a chave
+   exibida pela WV no autenticador. Depois informe os seis dígitos na WV.
+   Nunca envie a chave nem o código pelo chat. Guarde uma cópia protegida
+   da chave em local seguro para o caso de perda do aparelho.
+4. Em Hoje, use Novo serviço para abrir o catálogo. Em Ajustes, confira
    expediente, preparo e regras. Abrir ou fechar a loja mantém as reservas.
-4. Em Clientes, crie um cadastro fictício com e-mail ou telefone com DDD.
+5. Em Clientes, crie um cadastro fictício com e-mail ou telefone com DDD.
    Em Agenda, escolha Novo horário, cliente, serviço e horário disponível.
-5. A partir do horário escolhido, conclua o atendimento ou registre a falta.
+6. A partir do horário escolhido, conclua o atendimento ou registre a falta.
    Confira o efeito em Métricas. O dono pode registrar despesas e definir metas.
-6. Para reler o banco após uma alteração em outro aparelho, use Atualizar dados
+7. O painel verifica mudanças ao retornar à aba e a cada 90 segundos
+   enquanto visível. Durante uma edição, a atualização pode ser adiada.
+   Para reler o banco após uma alteração em outro aparelho, use Atualizar dados
    no topo. Ao terminar, clique em Sair e encerre o terminal com Ctrl+C.
 
 A chave publicável é própria para o navegador e não dá acesso administrativo.

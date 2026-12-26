@@ -15,7 +15,7 @@ export function iniciar(env,porta=3000,{somenteEquipe=false,cadastro=false,equip
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('Referrer-Policy','no-referrer')
   if(!['localhost','127.0.0.1'].some(h=>req.headers.host===h+':'+app.address().port)||req.method!=='GET')return res.writeHead(403).end()
-  if(req.url==='/config')return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({url,key,convites:!somenteEquipe,equipe:equipe===true&&!somenteEquipe}))
+  if(req.url==='/config')return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({url,key,mfa:somenteEquipe||env.WV_MFA==='sim',convites:!somenteEquipe,equipe:equipe===true&&!somenteEquipe}))
   if(req.url.split('?')[0]==='/painel')res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; sandbox allow-scripts allow-modals allow-forms")
   if(somenteEquipe&&req.url.startsWith('/cliente'))return res.writeHead(404).end()
   const arquivo=arquivos.get(req.url.split('?')[0])
@@ -31,4 +31,4 @@ export function iniciar(env,porta=3000,{somenteEquipe=false,cadastro=false,equip
  })
  return app.listen(porta,'127.0.0.1')
 }
-if(import.meta.main)iniciar(process.env).once('listening',()=>console.log('WV Barbearia em http://localhost:3000'))
+if(import.meta.main)iniciar({...process.env,WV_MFA:'sim'}).once('listening',()=>console.log('WV Barbearia em http://localhost:3000'))

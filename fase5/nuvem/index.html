@@ -10,6 +10,11 @@
 <button id="aceitar-equipe">Aceitar convite</button>
 <button id="recusar-equipe">Recusar e sair</button>
 </section>
+<form id="mfa" hidden method="post">
+<p id="mfa-ajuda"></p>
+<code id="mfa-segredo" hidden></code>
+<label>Código de seis dígitos<input id="mfa-codigo" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+<button>Confirmar acesso</button></form>
 <form id="login" method="post">
 <label>E-mail<input type="email" name="email" required autocomplete="username"></label>
 <label>Senha<input type="password" name="password" required autocomplete="current-password"></label>

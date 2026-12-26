@@ -95,6 +95,7 @@ function ocultarConviteEquipe(){
  el('loja-equipe').textContent=el('nome-equipe').textContent=''
 }
 function limpar(){
+ limparMfa()
  clearInterval(temporizadorEquipe)
  ocultarConviteEquipe()
  token=perfil=null
@@ -316,17 +317,7 @@ async function executar(acao){
   if(conviteEquipe)el('aceitar-equipe').focus()
  }
 }
-login.onsubmit=e=>{
- e.preventDefault()
- executar(async()=>{
-  const dados=Object.fromEntries(new FormData(login))
-  const codigo=cliente&&!codigoConvite.disabled?codigoConvite.value.toLowerCase():''
-  codigoConvite.value=''
-  login.elements.password.value=''
-  const sessao=await enviar('/auth/v1/token?grant_type=password',dados)
-  token=sessao.access_token
-  if(!token)throw Error()
-  if(codigo)return revisarConvite(codigo,dados.email)
+async function finalizarLogin(sessao){
   try{await identificar()}catch(e){
    if(!cliente&&config.equipe&&perfil===null&&!e.status)return mostrarConviteEquipe()
    // Apenas a tela experimental oferece retomar uma conta confirmada ainda sem ficha.
@@ -339,6 +330,78 @@ login.onsubmit=e=>{
   if(cliente)await abrirReservas()
   else abrirPainel()
   aviso.textContent=''
+}
+let fatorPendente,limiteMfa
+function limparMfa(){
+ clearTimeout(limiteMfa)
+ fatorPendente=null
+ el('mfa').reset()
+ el('mfa').hidden=true
+ el('mfa-segredo').textContent=''
+ el('mfa-segredo').hidden=true
+}
+async function iniciarMfa(usuario){
+ const fatores=usuario?.factors??[]
+ const verificado=fatores.find(f=>f.status==='verified'&&f.factor_type==='totp')
+ if(!verificado&&fatores.some(f=>f.status==='verified'))throw Error()
+ let fator=verificado
+ if(!fator){
+  fator=await enviar('/auth/v1/factors',{factor_type:'totp',friendly_name:'WV '+crypto.randomUUID().slice(0,8),issuer:'WV Barbearia'})
+  if(!fator?.totp?.secret)throw Error()
+  el('mfa-segredo').textContent=fator.totp.secret
+  el('mfa-segredo').hidden=false
+ }
+ if(!fator?.id)throw Error()
+ fatorPendente=fator.id
+ login.reset()
+ login.hidden=primeiro.hidden=true
+ sair.hidden=false
+ el('titulo').textContent=verificado?'Confirme seu acesso':'Proteja sua conta'
+ el('mfa-ajuda').textContent=verificado?'Digite o código atual do seu aplicativo autenticador.':'No aplicativo autenticador, adicione uma conta com esta chave. Guarde a chave em segurança e não a compartilhe.'
+ el('mfa').hidden=false
+ aviso.textContent=''
+ el('mfa-codigo').focus()
+ limiteMfa=setTimeout(()=>{limpar();aviso.textContent='O tempo de confirmação terminou. Entre novamente.'},300000)
+}
+el('mfa').onsubmit=e=>{
+ e.preventDefault()
+ if(!fatorPendente||!token)return
+ executar(async()=>{
+  const sessao=token,fator=fatorPendente,codigo=el('mfa-codigo').value
+  el('mfa-codigo').value=''
+  const path='/auth/v1/factors/'+encodeURIComponent(fator)
+  try{
+   const desafio=await enviar(path+'/challenge',{})
+   if(token!==sessao||!desafio?.id)return
+   const resposta=await enviar(path+'/verify',{challenge_id:desafio.id,code:codigo})
+   if(token!==sessao)return
+   if(!resposta?.access_token)throw Error()
+   token=resposta.access_token
+  }catch(e){
+   if(token!==sessao)return
+   aviso.textContent=e.status===429?'Aguarde para tentar de novo.':'Confira o código mais recente e tente de novo.'
+   el('mfa-codigo').focus()
+   return
+  }
+  limparMfa()
+  try{await finalizarLogin({})}
+  catch{await encerrar();aviso.textContent='Acesso indisponível. Confira o vínculo com a equipe.'}
+ })
+}
+login.onsubmit=e=>{
+ e.preventDefault()
+ executar(async()=>{
+  const dados=Object.fromEntries(new FormData(login))
+  const codigo=cliente&&!codigoConvite.disabled?codigoConvite.value.toLowerCase():''
+  codigoConvite.value=''
+  login.elements.password.value=''
+  const sessao=await enviar('/auth/v1/token?grant_type=password',dados)
+  token=sessao.access_token
+  if(!token)throw Error()
+  if(codigo)return revisarConvite(codigo,dados.email)
+  if(!cliente&&config.mfa)return iniciarMfa(sessao.user)
+  await finalizarLogin(sessao)
+
  })
 }
 sair.onclick=()=>executar(async()=>{
