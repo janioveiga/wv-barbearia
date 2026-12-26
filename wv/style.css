@@ -7,7 +7,7 @@ button{background:transparent;border:0;display:inline-flex;align-items:center;ju
 button svg,.row svg{flex:none}button:hover{background:var(--hover)}button:disabled{opacity:.48;cursor:default}button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .primary,.btn{padding:12px 21px;font-weight:700}.primary{background:var(--ink);color:var(--bg)}.primary:hover{background:var(--solid-hover)}.btn{border:1px solid var(--border);background:transparent}.btn:hover{background:var(--hover)}
 .accent,.link{color:var(--ink)}.link{font-size:13px;padding:0 5px}.link svg{width:17px}
-h1,h2,h3,.nextLine time{font:700 48px/.99 'Barlow Condensed',Impact,sans-serif;text-transform:uppercase;margin:0;letter-spacing:-.018em}h2{font-size:30px}h3{font-size:23px}p{line-height:1.55}
+h1,h2,h3,.nextLine time{font:700 32px/1.2 Inter,Arial,sans-serif;margin:0;letter-spacing:-.025em}h2{font-size:20px}h3{font-size:16px}p{line-height:1.55}
 .eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:1.7px;font-weight:700}.muted,small{color:var(--muted)}
 .row,.between{display:flex;align-items:center;gap:12px}.between{justify-content:space-between}.stack{display:grid;gap:12px}.wrap{max-width:1240px;padding:0 30px;margin:auto}
 header{background:var(--bg);border-bottom:1px solid var(--line)}.top{height:82px}.brand{display:grid;justify-items:center;gap:4px;padding:0;border-radius:0}.brand svg{width:74px}.brand span{font-size:9px;letter-spacing:2px;font-weight:700}.brand:hover{background:none}
@@ -53,7 +53,7 @@ header nav button.on{font-weight:700}
 .booking{display:grid;grid-template-columns:68px minmax(0,1fr) auto 18px;gap:12px;text-align:left;width:100%;border-bottom:1px solid var(--line);border-radius:0;padding:21px 12px;font-weight:400}
 .booking b{font-size:17px}
 .booking small{display:block;margin-top:3px;font-size:13px}
-.booking strong{font:700 27px 'Barlow Condensed'}
+.booking strong{font:700 20px/1.25 Inter,Arial,sans-serif}
 .booking svg{color:var(--muted)}
 .badge{font-size:12px;color:var(--soft)}
 .current .badge{font-weight:bold;color:var(--ink)}
@@ -74,7 +74,7 @@ header nav button.on{font-weight:700}
  .heading{margin-bottom:20px;align-items:end;flex-wrap:wrap;gap:6px}
  .heading .newSlot,.heading .primary{padding:10px 12px;font-size:13px}
  .eyebrow{font-size:10px;letter-spacing:1.2px}
- h1{font-size:38px}h2{font-size:27px}
+ h1{font-size:28px}h2{font-size:18px}
  .booking{padding:16px 9px;grid-template-columns:47px minmax(0,1fr) auto 14px}
  .booking small{font-size:12px}.booking b{font-size:15px}.booking strong{font-size:22px}
  .booking svg{width:16px}
@@ -167,7 +167,7 @@ main:has(.today) footer{margin:36px auto 0}
 .metRoot .periods button{background:none;color:var(--muted);border:0;border-radius:0;padding:10px 14px}
 .metRoot .periods button[aria-pressed=true]{box-shadow:inset 0 -2px var(--ink);color:var(--ink)}
 .metRoot .report{border-top:1px solid var(--line)}
-.metRoot .report>summary{font:700 24px 'Barlow Condensed';text-transform:uppercase;padding:18px 0}
+.metRoot .report>summary{font:700 18px/1.35 Inter,Arial,sans-serif;padding:18px 0}
 .metRoot .report .between{padding-bottom:12px}
 .metRoot .report .barRow{display:grid;grid-template-columns:54px 1fr 52px;align-items:center;gap:12px;margin-bottom:10px}
 .metRoot .barRow b{text-align:right}
