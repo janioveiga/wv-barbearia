@@ -103,3 +103,11 @@ Em Ajustes, abra Editar turno e marque Personalizar semana. Os dias desmarcados 
 O arquivo escala.sql depende da migração 005. O script preparar.sh já os ordena. As alterações desta rodada ainda não foram aplicadas ao Supabase. Para verificar o piloto local com dados fictícios, execute nesta pasta `bash teste-banco.sh`, `node teste-profissionais.mjs` e `node teste-painel.mjs`.
 
 A leitura de clientes devolve até 100 registros. Quando há outra página, o painel envia o identificador fornecido em `next` no campo `after`. A criação devolve a ficha registrada e o painel atualiza a lista. A ordem de apresentação por nome é aplicada no navegador.
+
+## Histórico, acesso e recuperação
+
+O piloto de equipe com `equipe:true` consulta as versões de escala do profissional autenticado. A última alteração do dia em São Paulo vale até a próxima mudança. Quando não há versão para um dia anterior, o cálculo informa que usa a escala atual como estimativa. O painel consulta reservas e despesas em páginas de até 100 itens, preservando o período da consulta. Não modifique o limite das páginas sem verificar o tratamento da continuação.
+
+Durante uma queda detectada pelo navegador, a tela já carregada pode continuar visível enquanto a sessão for válida. A confirmação de acesso prevalece sobre a consulta. Se ela falhar, será preciso entrar de novo. Não há sincronização automática das alterações feitas sem conexão. Ao reconectar, atualize os dados e confira a última operação antes de repetir.
+
+Execute `bash teste-restauracao.sh` nesta pasta para criar um piloto descartável, gerar cópia protegida, restaurar em outro banco da mesma instância e comparar as duas bases. O script usa dados fictícios e apaga a chave e a cópia ao sair. Não serve para guardar cópias de produção.
