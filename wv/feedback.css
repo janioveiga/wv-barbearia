@@ -1,0 +1,21 @@
+.fbGrid{display:grid;grid-template-columns:1fr 1fr;gap:var(--gutter);align-items:start}
+.fbGrid .panel{min-width:0;display:grid;gap:16px;overflow-wrap:anywhere}
+.fbGrid h2,.fbGrid h3,.fbGrid p,.fbGrid ol{margin:0}
+.fbGrid :is(p,small,output){color:var(--muted);line-height:1.55}
+.fbGrid ol{display:grid;gap:20px;padding-left:24px;line-height:1.55}
+.fbGrid li{padding-left:6px}
+.fbGrid li::marker{color:var(--muted);font-variant-numeric:tabular-nums}
+.fbGrid select,.fbGrid textarea{display:block;width:100%;min-width:0;max-width:100%;resize:vertical}
+.fbGrid select{margin-top:6px}
+.fbGrid label,.fbGrid .fbLinks{min-width:0}
+.fbGrid .fbCheck,.fbGrid .fbLinks{display:flex;align-items:center;gap:12px}
+.fbGrid .fbLinks{flex-wrap:wrap}
+.fbGrid .fbCheck input{width:20px;height:20px;flex:none;margin:0}
+.fbGrid .fbCheck{cursor:pointer;min-height:44px}
+.fbGrid .fbRetorno{grid-column:2;grid-row:1/span 2}
+.fbGrid [hidden],.fbGrid output:empty,#fbPrevia:empty{display:none}
+#fbPrevia{display:grid;gap:14px}
+#fbErro{color:var(--bad,var(--ink))}
+@media(max-width:780px){.fbGrid{grid-template-columns:100%;gap:16px}.fbGrid .fbRetorno{grid-column:auto;grid-row:auto}}
+@media(max-width:940px){header nav.comFeedback{grid-template-columns:repeat(6,minmax(0,1fr));gap:1px}header nav.comFeedback button{min-width:0;font-size:clamp(10px,2.85vw,12px)}}
+@media(min-width:941px) and (max-width:1170px){header nav.comFeedback{gap:2px}header nav.comFeedback button{padding-inline:7px}header nav.comFeedback button svg{display:none}}

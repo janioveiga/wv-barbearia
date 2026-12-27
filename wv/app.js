@@ -106,16 +106,17 @@ function shopStatus(full=false){
 }
 function render(){
  let tabs=['Hoje','Agenda','Clientes','Métricas','Ajustes'],ic=['House','CalendarDays','Users','ChartNoAxesCombined','SlidersHorizontal']
+ if(fbPermitido()){tabs.push('Feedback');ic.push('MessageSquareText')}
  const detailKey=d=>d.id||d.querySelector('summary')?.textContent.split(/[·(]/)[0].trim()
  const openDetails=new Set([...document.querySelectorAll('main details[open]')].map(detailKey))
  const lastView=$('root').dataset.view
  const view=role+'-'+page
  $('root').dataset.view=view
  $('root').innerHTML=`<header><div class="wrap top between"><div class="row shopBrand"><button class="brand" aria-label="WV Barbearia, início" onclick="if(role==='Cliente')cliTab('new');go(0)">${logo}<span>BARBEARIA</span></button>${page===4&&role!=='Cliente'?'':shopStatus()}</div>
- ${role==='Cliente'?'':`<nav aria-label="Principal">${tabs.map((t,i)=>`<button aria-current="${page===i?'page':'false'}" class="${page===i?'on':''}" onclick="go(${i})">${icon(ic[i])}${t}</button>`).join('')}</nav>`}
+ ${role==='Cliente'?'':`<nav aria-label="Principal" class="${fbPermitido()?'comFeedback':''}">${tabs.map((t,i)=>`<button aria-current="${page===i?'page':'false'}" class="${page===i?'on':''}" onclick="go(${i})">${icon(ic[i])}${t}</button>`).join('')}</nav>`}
  <div class="row tools"><button class="themeSwitch" title="${themeLabel()}" aria-label="${themeLabel()}" onclick="toggleTheme(this)">${themeIcon()}</button>${nuvem?`<button aria-label="Atualizar dados" onclick="location.reload()">${icon('RefreshCw')}</button><button onclick="sairEquipe()">Sair</button>`:`<label class="profile"><select ${offline?'disabled':''} aria-label="Perfil de demonstração" onchange="profile(this.value)">${['Dono','Barbeiro','Cliente'].map(t=>`<option ${t===role?'selected':''}>${t}</option>`).join('')}</select></label>`}</div></div></header>
  <main class="wrap">${offline?`<div id="aviso-rede" class="banner" role="status">${icon('WifiOff')} Sem conexão. Os dados podem estar desatualizados. Aguarde para salvar.</div>`:''}
- ${role==='Cliente'?cliente():[home,agenda,clients,metricas,config][page]()}
+ ${role==='Cliente'?cliente():[home,agenda,clients,metricas,config,feedback][page]()}
  <footer>WV Barbearia · ${nuvem?'Ambiente de teste · Use dados fictícios':'Demonstração com dados fictícios'}${wvLocal&&!nuvem?' · Turno, agenda da equipe, pagamentos, clientes, funcionamento, despesas e meta salvos localmente':''}</footer></main>`
  if(page===3&&role!=='Cliente')metLineLayout()
  if(lastView===view)document.querySelectorAll('main details').forEach(d=>{if(openDetails.has(detailKey(d)))d.open=true})
