@@ -188,7 +188,9 @@ async function abrirReservas(){
   aviso.textContent='Sua sessão expirou. Entre novamente.'
   login.elements.email.focus()
  }
- const rpc=async(acao,dados={})=>{
+ const rpc=async(acao,dados={},recurso='autoatendimento')=>{
+  const lembrete=recurso==='lembretes'
+  if(recurso!=='autoatendimento'&&(!lembrete||config.avisos!==true||!['ler','salvar'].includes(acao)))throw Error('Recurso indisponível')
   if(!ativa())throw Object.assign(Error(),{status:401})
   if(acao==='catalogo'&&perfil.catalogo){
    const inicial=perfil.catalogo
@@ -196,7 +198,7 @@ async function abrirReservas(){
    return inicial
   }
   try{
-   const resposta=await enviar('/rest/v1/rpc/wv_autoatendimento',{acao,dados})
+   const resposta=await enviar(lembrete?'/rest/v1/rpc/wv_lembretes':'/rest/v1/rpc/wv_autoatendimento',{acao,dados})
    if(!ativa())throw Object.assign(Error(),{status:401})
    return resposta
   }catch(e){
@@ -204,7 +206,7 @@ async function abrirReservas(){
    throw e
   }
  }
- desmontar=abrirCliente(rpc,expirarSessao)
+ desmontar=abrirCliente(rpc,expirarSessao,{avisosAtivos:config.avisos===true})
  principal.hidden=true
  sair.hidden=false
 }
@@ -217,7 +219,7 @@ let canal
 const operacoes={
  profissionais:['ler','criar','renomear','resumo','revogar'],convite:['criar'],estado:['ler','loja','despesas','meta'],clientes:['ler','criar'],
  servicos:['ler','criar','editar'],agenda:['ler','criar','alterar'],
- historico:['ler'],pausas:['ler','bloquear','desbloquear'],turno:['ler','salvar']
+ avisos:['ler','salvar'],historico:['ler'],pausas:['ler','bloquear','desbloquear'],turno:['ler','salvar']
 }
 // O banco verifica toda operação. A releitura retira da tela dados que já tinham sido carregados.
 let verificandoAcesso=false
@@ -261,7 +263,7 @@ addEventListener('message',evento=>{
  try{tema=localStorage.getItem('wv.theme')}catch{}
  const convites=config.convites===true&&perfil.dono===true
  const equipe=config.equipe===true&&perfil.dono===true
- porta.postMessage({equipe,convites,historico:config.equipe===true,dono:perfil.dono,nome:perfil.nome,tema})
+ porta.postMessage({equipe,convites,avisos:config.avisos===true,historico:config.equipe===true,dono:perfil.dono,nome:perfil.nome,tema})
  canal.onmessage=async({data})=>{
   if(token!==sessao||!token||!painel.isConnected)return
   const {id,recurso,acao,dados}=data
@@ -273,6 +275,7 @@ addEventListener('message',evento=>{
   if(!Object.hasOwn(operacoes,recurso)||!operacoes[recurso].includes(acao))return
   const responder=(status,resultado)=>porta.postMessage({id,status,resultado})
   try{
+   if(recurso==='avisos'&&config.avisos!==true)return responder(403)
    if(recurso==='historico'){
     if(!config.equipe)return responder(403)
     const {unidade,profissional}=perfil

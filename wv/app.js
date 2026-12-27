@@ -96,6 +96,7 @@ async function profile(s){
   }
  }
  if(role==='Cliente')Object.assign(cliState,{tab:'new',verified:false,edit:null,time:'',expanded:false})
+ rascunhoAvisos=null
  role=s
  go(0)
 }

@@ -1,10 +1,15 @@
 // Exclusivo do processo servidor, nunca importar no painel do navegador.
 export async function consultar(telefone,acao,dados={}){
  if(!/^55[1-9]{2}[0-9]{8,9}$/.test(telefone)||!['agenda','alterar','cadastrar'].includes(acao))return null
+ return rpc('wv_whatsapp',{telefone,acao,dados})
+}
+export const proximoAviso=()=>rpc('wv_proximo_aviso',{})
+export const registrarResultado=(id,ok)=>rpc('wv_resultado_aviso',{id,ok})
+async function rpc(nome,corpo){
  const {SUPABASE_URL:url,WV_SUPABASE_SECRET_KEY:key}=process.env
  if(!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(url)||!/^sb_secret_[\w-]+$/.test(key))throw Error('Configure o acesso privado ao banco.')
- const resposta=await fetch(url+'/rest/v1/rpc/wv_whatsapp',{method:'POST',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000),
-  headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({telefone,acao,dados})})
+ const resposta=await fetch(url+'/rest/v1/rpc/'+nome,{method:'POST',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000),
+  headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify(corpo)})
  if(!resposta.ok)throw Error('Não foi possível consultar o banco.')
  const texto=await resposta.text()
  return texto?JSON.parse(texto):null

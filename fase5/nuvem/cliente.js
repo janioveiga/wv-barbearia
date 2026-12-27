@@ -31,7 +31,7 @@ function fim(hora,min){
  return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
 }
 
-export function abrirCliente(rpc,encerrar){
+export function abrirCliente(rpc,encerrar,{avisosAtivos=false}={}){
  const raiz=document.getElementById('cliente')
  const loja=criar('div','cli-loja')
  const agendar=botao('Agendar',()=>agenda())
@@ -181,6 +181,45 @@ export function abrirCliente(rpc,encerrar){
   const iso=new Date(limite).toISOString()
   return 'Para remarcar ou cancelar, faça a alteração até '+dataBr(iso.slice(0,10))+' às '+iso.slice(11,16)+'.'
  }
+ // O consentimento é da conta e nunca faz parte da confirmação de uma reserva.
+ // Reusar o painel impede uma segunda leitura durante uma gravação em andamento.
+ const nota=criar('p','','15 minutos antes de cada atendimento. O piloto ainda não envia mensagens.')
+ const recado=criar('p')
+ recado.setAttribute('role','status')
+ const acaoLembrete=botao('',null)
+ acaoLembrete.hidden=true
+ const lembrete=criar('section','cli-bloco cli-lembrete',
+  criar('div','',criar('h2','','Lembretes pelo WhatsApp'),nota,recado),acaoLembrete)
+ let atualizando=false
+ async function preferencia(enabled){
+  if(encerrado||atualizando)return
+  atualizando=true
+  const consultando=enabled===undefined
+  acaoLembrete.disabled=true
+  recado.textContent=consultando?'Consultando preferência…':'Salvando preferência…'
+  try{
+   const resultado=await rpc(consultando?'ler':'salvar',consultando?{}:{enabled},'lembretes')
+   if(encerrado)return
+   if(typeof resultado?.available!=='boolean'||typeof resultado.enabled!=='boolean')throw Error()
+   const ativo=resultado.enabled
+   acaoLembrete.hidden=!resultado.available&&!ativo
+   acaoLembrete.textContent=ativo?'Desativar lembretes':'Ativar lembretes'
+   acaoLembrete.onclick=()=>preferencia(!ativo)
+   recado.textContent=!resultado.available?'Para receber lembretes, é preciso ter um telefone verificado.':
+    ativo?'Lembretes ativados.':'Lembretes desativados.'
+  }catch(e){
+   if(encerrado)return
+   if(e.status===401||e.status===403)return encerrar()
+   recado.textContent='Não foi possível confirmar sua preferência. Isso não afeta seus horários.'
+   acaoLembrete.hidden=false
+   acaoLembrete.textContent='Conferir preferência'
+   acaoLembrete.onclick=()=>preferencia()
+  }finally{
+   atualizando=false
+   acaoLembrete.disabled=false
+  }
+ }
+
  function reservas(lista,mensagem){
   mudar(true,mensagem)
   const proximas=lista.filter(b=>b.status==='agendado'||b.status==='iniciado')
@@ -199,6 +238,10 @@ export function abrirCliente(rpc,encerrar){
      botao('Cancelar reserva',()=>revisao('cancelar',b))))
    }
    grupo.append(cartao)
+  }
+  if(avisosAtivos){
+   tela.append(lembrete)
+   preferencia()
   }
   exibir(grupo)
  }

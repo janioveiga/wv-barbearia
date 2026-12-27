@@ -7,10 +7,11 @@ const idMeta=s=>typeof s==='string'&&/^\d{1,40}$/.test(s)
 const maxBytes=1024*1024
 
 // O destino vem da configuração do servidor. Não aceita URLs vindas da conversa.
-export function criarEnvio({phoneId,version,token,fetcher=fetch}){
+export function criarEnvio({phoneId,version,token,fetcher=fetch,modelosPermitidos=[]}){
  if(!idMeta(phoneId)||!/^v\d{1,3}\.\d$/.test(version)||!token)throw Error('Configuração de envio incompleta.')
  return async(de,resposta)=>{
-  if(!numero(de)||!['text','interactive'].includes(resposta.type))throw Error('Resposta inválida.')
+  const modelo=resposta.type==='template'&&modelosPermitidos.includes(resposta.template?.name)
+  if(!numero(de)||(!modelo&&!['text','interactive'].includes(resposta.type)))throw Error('Resposta inválida.')
   const r=await fetcher('https://graph.facebook.com/'+version+'/'+phoneId+'/messages',{
    method:'POST',redirect:'error',signal:AbortSignal.timeout(6000),
    headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},

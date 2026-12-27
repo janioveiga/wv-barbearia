@@ -1,5 +1,5 @@
 const cfgCan=()=>role==='Dono'&&!offline
-const cfgOther={summary:true,alerts:true,reminder:15}
+const avisosDemo=new Map()
 function cfgCommit(msg){
  closeModal(); render();toast(msg)
 }
@@ -115,14 +115,114 @@ async function cfgSchedule(f){
  }
  cfgCommit('Horários salvos. As reservas foram mantidas.')
 }
-function cfgAlerts(f){
- if(offline||!['Dono','Barbeiro'].includes(role))return
- const a=role==='Dono'?settings:cfgOther
- a.summary=f.elements.summary.checked;a.alerts=f.elements.alerts.checked;a.reminder=+f.elements.reminder.value
- cfgCommit('Preferências salvas')
+async function cfgPreferencias(acao,dados){
+ if(nuvem)return consultarEquipe('avisos',acao,dados)
+ if(acao==='salvar')avisosDemo.set(role,{...dados})
+ return {status:200,resultado:{alerts:false,summary:false,reminder:false,minutes:15,morning:480,...avisosDemo.get(role)}}
+}
+// Mantém o formulário da sessão enquanto há edição ou uma gravação em andamento.
+let rascunhoAvisos
+function cfgPainelAvisos(){
+ queueMicrotask(()=>{
+  const section=$('cfgAvisos')
+  if(!section||!avisosAtivos)return
+  if(rascunhoAvisos)section.replaceWith(rascunhoAvisos)
+  else cfgLerAvisos(section)
+ })
+ return `<section id="cfgAvisos" aria-labelledby="titulo-avisos">
+  <div class="cfgLine cfgHeading"><h2 id="titulo-avisos">Avisos pelo WhatsApp</h2></div>
+  <p class="cfgNote">${nuvem?'Neste piloto, você pode salvar suas preferências.':'Suas escolhas valem só nesta demonstração.'} Nenhuma mensagem será enviada.</p>
+  <div class="cfgAvisosCorpo"></div></section>`
+}
+function cfgDadosAvisos(d){
+ return d&&['reminder','summary','alerts'].every(k=>typeof d[k]==='boolean')&&
+  Number.isInteger(d.minutes)&&d.minutes>=1&&d.minutes<=120&&
+  Number.isInteger(d.morning)&&d.morning>=0&&d.morning<1440
+}
+async function cfgLerAvisos(section){
+ const area=section.querySelector('.cfgAvisosCorpo')
+ area.innerHTML='<p role="status">Carregando preferências…</p>'
+ try{
+  const {status,resultado:d}=await cfgPreferencias('ler',{})
+  if(!section.isConnected)return
+  if(status!==200||!cfgDadosAvisos(d))throw Error()
+  area.innerHTML=`<form>
+   <fieldset>
+    <div>
+     <label class="cfgLine">Lembrar antes do atendimento<input type="checkbox" name="reminder" aria-controls="cfgMinutos"></label>
+     <label class="cfgAvisoHora" id="cfgMinutos">Minutos antes<input name="minutes" type="number" required inputmode="numeric" min="1" max="120"></label>
+    </div>
+    <div>
+     <label class="cfgLine">Resumo da manhã<input type="checkbox" name="summary" aria-controls="cfgManha"></label>
+     <label class="cfgAvisoHora" id="cfgManha">Horário do resumo<input name="morning" type="time" required></label>
+    </div>
+    <label class="cfgLine">Mudanças na agenda de hoje<input type="checkbox" name="alerts"></label>
+   </fieldset>
+   <div class="cfgAvisosAcoes"><output role="status"></output>
+    <button class="cfgEdit" type="button" hidden>Descartar</button>
+    <button class="primary" disabled>Salvar preferências</button>
+   </div>
+  </form>`
+  const form=area.querySelector('form'),campos=form.elements
+  const salvar=form.querySelector('.primary'),descartar=form.querySelector('.cfgEdit')
+  const retorno=form.querySelector('output'),grupo=form.querySelector('fieldset')
+  for(const k of ['reminder','summary','alerts'])campos[k].checked=d[k]
+  campos.minutes.value=d.minutes
+  campos.morning.value=hour(d.morning)
+  function alternar(){
+   for(const [opcao,campo] of [['reminder','minutes'],['summary','morning']]){
+    const input=campos[campo]
+    if(!campos[opcao].checked)input.value=campo==='minutes'?d.minutes:hour(d.morning)
+    input.parentElement.hidden=input.disabled=!campos[opcao].checked
+   }
+  }
+  alternar()
+  function editar(ativo){
+   if(ativo)rascunhoAvisos=section
+   else if(rascunhoAvisos===section)rascunhoAvisos=null
+   section.dataset.editando=ativo?'sim':'nao'
+   salvar.disabled=descartar.hidden=!ativo
+  }
+  form.oninput=()=>{
+   alternar()
+   editar(true)
+   retorno.textContent=''
+  }
+  descartar.onclick=()=>{
+   editar(false)
+   cfgLerAvisos(section)
+  }
+  form.onsubmit=async evento=>{
+   evento.preventDefault()
+   if(salvar.disabled||!avisosAtivos)return
+   if(offline){retorno.textContent='Reconecte para salvar suas preferências.';return}
+   const dados={alerts:campos.alerts.checked,summary:campos.summary.checked,reminder:campos.reminder.checked,
+    minutes:campos.minutes.disabled?d.minutes:campos.minutes.valueAsNumber,
+    morning:campos.morning.disabled?d.morning:clock(campos.morning.value)}
+   if(!cfgDadosAvisos(dados))return
+   salvar.disabled=descartar.disabled=grupo.disabled=true
+   retorno.textContent='Salvando…'
+   try{
+    const resposta=await cfgPreferencias('salvar',dados)
+    if(resposta.status!==200||!cfgDadosAvisos(resposta.resultado)||
+     Object.keys(dados).some(k=>dados[k]!==resposta.resultado[k]))throw Error()
+    Object.assign(d,dados)
+    editar(false)
+    retorno.textContent='Preferências salvas.'
+   }catch{
+    salvar.disabled=false
+    retorno.textContent='Não foi possível confirmar. Confira a conexão e tente de novo.'
+   }finally{
+    descartar.disabled=grupo.disabled=false
+   }
+  }
+ }catch{
+  area.innerHTML='<p role="status">Não foi possível carregar suas preferências.</p><button class="cfgEdit">Tentar de novo</button>'
+  area.querySelector('button').onclick=()=>cfgLerAvisos(section)
+ }
 }
 function config(){
- const s=settings,owner=role==='Dono',a=owner?s:cfgOther
+ const s=settings,owner=role==='Dono'
  const action=(fn,text,enabled=owner)=>enabled&&(nuvem||!wvLocal||fn==='cfgToggle()'||fn==='cfgHours()')?`<button class="cfgEdit" onclick="${fn}" ${offline?'disabled':''}>${text}</button>`:''
  const mins=n=>n===1?'1 minuto':n+' minutos'
  const rows=[
@@ -169,12 +269,7 @@ function config(){
  ${wvLocal&&!nuvem?'<p class="cfgNote">A agenda local usa este catálogo fixo.</p>':''}
  ${!services.length?'<p>Nenhum serviço cadastrado.</p>':''}
  ${services.map((item,i)=>`<div class="cfgLine"><div><strong>${esc(item.name)}</strong><small>${money(item.price)} · ${mins(item.min)}</small></div>${action('cfgService('+i+')','Editar')}</div>`).join('')}</section>
- ${nuvem?'<section><div class="cfgLine cfgHeading"><h2>Acesso da equipe</h2>'+(gestaoAtiva?'<button class="cfgEdit" id="gerir-equipe" aria-expanded="false" aria-controls="lista-profissionais" onclick="gerirEquipe(this)">Gerenciar</button>':'')+'</div><div id="lista-profissionais" hidden></div><p class="cfgNote" id="nome-perfil">'+esc(profissional)+' · '+role+'</p><p class="cfgNote">Os avisos pelo WhatsApp ainda não estão ativos.</p></section>':`<section><div class="cfgLine cfgHeading"><h2>Avisos pelo WhatsApp</h2></div>
- <p class="cfgNote">Nesta demonstração, os avisos não são enviados.</p>
- <form onsubmit="event.preventDefault();cfgAlerts(this)">
- <label class="cfgLine">Mudanças na agenda de hoje<input type="checkbox" name="alerts" ${a.alerts?'checked':''} ${offline?'disabled':''}></label>
- <label class="cfgLine">Resumo da manhã<input type="checkbox" name="summary" ${a.summary?'checked':''} ${offline?'disabled':''}></label>
- <label class="cfgLine">Lembrar antes do atendimento<select name="reminder" ${offline?'disabled':''}>${[0,5,10,15,30,60].map(t=>`<option value="${t}" ${a.reminder===t?'selected':''}>${t===60?'1 hora':t?mins(t):'Sem lembrete'}</option>`).join('')}</select></label>
- <button class="primary" ${offline?'disabled':''}>Salvar preferências</button></form></section>`}
+ ${nuvem?'<section><div class="cfgLine cfgHeading"><h2>Acesso da equipe</h2>'+(gestaoAtiva?'<button class="cfgEdit" id="gerir-equipe" aria-expanded="false" aria-controls="lista-profissionais" onclick="gerirEquipe(this)">Gerenciar</button>':'')+'</div><div id="lista-profissionais" hidden></div><p class="cfgNote" id="nome-perfil">'+esc(profissional)+' · '+role+'</p>'+(avisosAtivos?'':'<p class="cfgNote">Os avisos pelo WhatsApp ainda não estão ativos.</p>')+'</section>':''}
+ ${avisosAtivos?cfgPainelAvisos():''}
  </div></div>`
 }

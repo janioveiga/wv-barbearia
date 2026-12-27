@@ -90,3 +90,23 @@ dialog :is(.cfgDay,.cfgWeekly) input[type=checkbox]{width:19px;height:19px;min-h
 @media(max-width:360px){
  dialog .cfgPair input[type=time],.cfgDay input[type=time]{padding-inline:3px}
 }
+
+/* Avisos pessoais da equipe */
+main .cfgGrid>section#cfgAvisos{grid-column:1/-1}
+#cfgAvisos fieldset{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--inset);align-items:start;min-width:0;margin:0;border:0;padding:0}
+#cfgAvisos .cfgLine{flex-wrap:nowrap}
+#cfgAvisos input[type=checkbox]{background:var(--control)}
+#cfgAvisos input[type=checkbox]:checked{background:var(--ink)}
+#cfgAvisos .cfgAvisoHora:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--muted);font-size:var(--apoio)}
+#cfgAvisos .cfgAvisoHora input{width:8.5rem;max-width:60%;color:var(--ink);padding-inline:8px}
+#cfgAvisos .cfgAvisosAcoes{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:12px;margin-top:var(--row)}
+#cfgAvisos output{flex:1;min-width:min(200px,100%);font-size:var(--apoio)}
+#cfgAvisos output:empty,#cfgAvisos button[hidden]{display:none}
+#cfgAvisos .primary{margin:0;border-radius:32px}
+@media(max-width:940px){
+ #cfgAvisos fieldset{grid-template-columns:1fr;gap:0}
+ #cfgAvisos .cfgAvisosAcoes{gap:6px}
+}
+@media(min-width:821px) and (max-width:1129px){
+ main .cfgGrid:has(#cfgAvisos)>section:nth-last-child(2){grid-column:1/-1}
+}
