@@ -65,3 +65,14 @@ Na área da equipe, em **Clientes**, abra uma ficha sem conta e escolha **Corrig
 A versão depende das funções de vagas e contato e da atualização de cadastros.sql. Para uma instalação anterior, valide as alterações primeiro em outra base, incluindo as versões anteriores da agenda. Não execute preparar.sh em uma instalação já utilizada. A consulta sem login exige uma única loja e só devolve dados comerciais e vagas. A função de leitura fica disponível ao visitante se a migração for aplicada, mesmo que o botão esteja oculto. Para desativá-la, revogue a execução de public.wv_vagas_publicas(text,jsonb) para anon e authenticated.
 
 As verificações locais não substituem a configuração de confirmação segura de e-mail, limites de consultas públicas, proteção contra abuso e testes com contas e aparelhos reais. Valide a presença do método e do horário de autenticação por senha no token do Supabase. Teste as mensagens de confirmação nos dois endereços e a opção de redefinição antes do uso com clientes reais. O HTML avulso é uma demonstração e não oferece essas integrações.
+
+## Piloto 05 • Métricas e relatórios
+
+Em Minhas métricas, abra Ocupação, faltas e cancelamentos. O percentual divide os minutos ocupados pelos minutos disponíveis em todo o período, sem fazer média dos percentuais de cada dia. Cada faixa começa na hora cheia e considera só o trecho disponível. Contam os atendimentos concluídos e o preparo. Pausas e minutos sobrepostos são descontados ou contados uma única vez. As vendas permanecem integrais.
+
+O painel conectado considera a última escala registrada para cada dia e as pausas vigentes. Alterar o turno no mesmo dia pode mudar o percentual. Se faltar histórico, o painel indica a cobertura e exclui os dias desconhecidos da ocupação. Sem tempo disponível, mostra um traço. Na demonstração, a escala fictícia vale desde o início. A ocupação é individual. Ver equipe mantém o resumo de produção e caixa da loja.
+
+Para repetir a verificação com Chromium e Playwright disponíveis, execute em wv
+
+    python3 build.py
+    node test-ocupacao.cjs

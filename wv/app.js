@@ -200,11 +200,15 @@ function change(id,status,paid=false){let b=byId(id);if(b.day>0&&status!=='Cance
 function updated(){closeModal();render();toast('Atendimento atualizado.')}
 function undo(){let prev=historyActions.at(-1),b=byId(prev?.id);if(!b||!canUndo(b))return toast('O atendimento mudou. Confira a agenda.');if(active(prev)&&!active(b)&&list(prev.day).some(x=>x.id!==prev.id&&active(x)&&clock(x.time)<clock(prev.time)+prev.min+(prev.prep??settings.prep)&&clock(prev.time)<clock(x.time)+x.min+(x.prep??settings.prep)))return toast('Conflito com outra reserva');if(b.uuid)return localUpdate(b,prev.status,prev.paid,true);Object.assign(b,historyActions.pop());updated(prev.id)}
 
+// Um minuto só pode ficar disponível uma vez, mesmo com pausas sobrepostas.
+function scheduleMinutes(day){
+ const shift=metricShift(day), minutes=new Uint8Array(1440)
+ if(shift){
+  minutes.fill(1,shift.start,shift.end)
+  for(const b of blocks)if(b.day===day)minutes.fill(0,Math.max(0,b.start),Math.max(0,b.end))
+ }
+ return minutes
+}
 function availableMinutes(d,from=0,to=1440){
- const shift=metricShift(d)
- if(!shift)return 0
- from=Math.max(from,shift.start)
- to=Math.min(to,shift.end)
- const blocked=blocks.filter(b=>b.day===d).reduce((v,b)=>v+Math.max(0,Math.min(to,b.end)-Math.max(from,b.start)),0)
- return Math.max(0,to-from-blocked)
+ return scheduleMinutes(d).subarray(Math.max(0,from),Math.max(0,to)).reduce((n,v)=>n+v,0)
 }

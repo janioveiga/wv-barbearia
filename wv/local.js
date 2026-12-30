@@ -61,7 +61,7 @@ async function carregarHistorico(perfil){
    if(res.ok)setShiftHistory(await res.json())
   }
  }catch{
-  // O painel informa que estima os períodos sem versão conhecida.
+  // O painel sinaliza a falta de histórico e exclui dias sem escala conhecida.
  }
 }
 async function startWV(){

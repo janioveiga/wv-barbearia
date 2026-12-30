@@ -133,6 +133,45 @@ function metricShift(day){
  }
  return shiftForDay(day,lo?shiftHistory[lo-1]:settings)
 }
+function metOccupancy(start,end,done){
+ const hours=Array.from({length:24},(_,i)=>({start:i*60,total:0,used:0}))
+ let used=0,total=0,missing=0,outside=0
+ const visits=new Map()
+ for(const b of done){
+  if(!visits.has(b.day))visits.set(b.day,[])
+  visits.get(b.day).push(b)
+ }
+ for(let day=start;day<=end;day++){
+  // Apenas a demonstração isolada tem escala fixa desde o início.
+  if(day<0&&(wvLocal||shiftHistory.length)&&(!shiftHistory.length||day<shiftHistory[0].day)){
+   missing++
+   continue
+  }
+  const capacity=scheduleMinutes(day),busy=new Uint8Array(1440)
+  for(const b of visits.get(day)??[]){
+   const from=clock(b.time),duration=(b.min??services[b.service].min)+(b.prep??settings.prep)
+   busy.fill(1,from,from+duration)
+  }
+  for(let m=0;m<1440;m++){
+   if(!capacity[m]){outside+=busy[m];continue}
+   const bin=hours[Math.floor(m/60)]
+   bin.total++
+   bin.used+=busy[m]
+   total++
+   used+=busy[m]
+  }
+ }
+ return {used,total,missing,outside,hours:hours.filter(h=>h.total)}
+}
+function metOccupancyDetails({used,total,missing,outside,hours},days){
+ const coverage=missing?'<p class="muted">'+(missing===days?'Sem histórico de escala para este período.':'Ocupação parcial. Há escala registrada para '+(days-missing)+' de '+days+' dias.')+'</p>':''
+ if(missing===days)return coverage
+ const summary=total?used+' de '+total+' minutos disponíveis. Contamos os serviços concluídos e o preparo dentro do turno, descontando as pausas.':'Sem minutos disponíveis na escala registrada.'
+ const extra=outside?' Tempo fora da escala ou durante pausas ('+outside+' min) não entra na ocupação. O faturamento inclui todas as vendas.':''
+ return coverage+'<p class="muted">'+summary+extra+'</p>'+hours.map(h=>
+  `<div class="barRow" title="${h.used} de ${h.total} minutos"><span>${hour(h.start)}</span>${metBar(100*h.used/h.total)}<b>${metRatio(h.used,h.total)}</b></div>`
+ ).join('')
+}
 function metricas() {
   const owner=role==='Dono', today=dateAt(0), monthStart=1-today.getDate()
   const end=metPeriod==='Dia'?metDay:0
@@ -159,12 +198,11 @@ function metricas() {
     return first>=-60&&first<=-31&&b.day>first&&b.day<=first+30
   }).map(b=>b.clientId)).size
   const historicoLimitado=nuvem&&all.some(b=>typeof b.priorVisit!=='boolean')
-  const duration=b=>(b.min??services[b.service].min)+(b.prep??settings.prep)
   const shifts=Array.from({length:1+end-start},(_,i)=>metricShift(start+i)).filter(Boolean)
   const opening=shifts.length?Math.min(...shifts.map(s=>s.start)):settings.start
   const closing=shifts.length?Math.max(...shifts.map(s=>s.end)):settings.end
-  const hours=closing-opening
-  const occ=metRatio(done.reduce((v,b)=>v+duration(b),0),Array.from({length:1+end-start},(_,i)=>availableMinutes(start+i)).reduce((a,b)=>a+b,0))
+  const occupancy=metOccupancy(start,end,done)
+  const occ=metRatio(occupancy.used,occupancy.total)
   const hourly=start===end
   // Uma mudança no expediente não pode apagar vendas feitas no turno anterior.
   const firstMinute=done.reduce((v,b)=>Math.min(v,clock(b.time)),opening)
@@ -178,13 +216,6 @@ function metricas() {
     const visits=done.filter(b=>b.service===i)
     return {name:s.name,count:visits.length,revenue:total(visits)}
   }).filter(s=>s.count).sort((a,b)=>b.revenue-a.revenue)
-  const heat=Array.from({length:Math.ceil(hours/60)},(_,i)=>{
-    const lo=opening+i*60,hi=Math.min(lo+60,closing)
-    const minutes=done.reduce((sum,b)=>sum+Math.max(0,Math.min(hi,clock(b.time)+duration(b))-Math.max(lo,clock(b.time))),0)
-    const free=Array.from({length:1+end-start},(_,i)=>availableMinutes(start+i,lo,hi)).reduce((a,b)=>a+b,0)
-    const rate=free?minutes/free:0
-    return `<div class="barRow"><span>${hour(lo)}</span>${metBar(100*rate)}<b>${metRatio(minutes,free)}</b></div>`
-  }).join('')
   const equipe=nuvem&&gestaoAtiva&&owner
   const financeiro=owner&&!equipe
   return `<style>
@@ -228,7 +259,7 @@ ${financeiro?metBreakdown(expenses,cost):''}</div>
 ${metForecastReport()}
 <details class="report"><summary>Ocupação, faltas e cancelamentos</summary>
 ${metrics.map(([k,v])=>`<div class="between"><span>${k}</span><b class="${v>0&&['Faltas','Cancelamentos'].includes(k)?'metBad':''}">${v}</b></div>`).join('')}
-<h3>Ocupação por horário</h3><p class="muted">Consideramos os serviços concluídos e o preparo. ${start<0&&(!shiftHistory.length||start<shiftHistory[0].day)?'Nos dias sem histórico, estimamos o tempo disponível pela escala atual.':'Usamos a escala de cada dia, descontando as pausas.'}</p>${heat}</details>
+<h3>Ocupação por horário</h3>${metOccupancyDetails(occupancy,end-start+1)}</details>
 <details class="report"><summary>Serviços realizados</summary>
 ${byService.length?`<table class="metTable serviceTotals">
 <thead><tr><th>Serviço</th><th>Quantidade</th><th>Faturamento</th></tr></thead>
