@@ -115,3 +115,6 @@ Execute `bash teste-restauracao.sh` nesta pasta para criar um piloto descartáve
 ## Verificação em duas etapas
 
 O pacote WV-Equipe-MFA e a execução direta de servidor.mjs pedem um código gerado por aplicativo autenticador na entrada da equipe. A chave de configuração só é exibida ao cadastrar o fator e deve ser protegida. Para sessões locais de teste com o servidor importado, o modo de teste padrão usa identidade simulada. O teste teste-mfa.mjs usa o mesmo modo do pacote com chamadas simuladas. A migração mfa.sql foi aplicada no projeto remoto existente, sem alterar contas. Ela exige o nível de sessão aal2 no perfil após a ativação de um fator. Antes da primeira ativação, a conta ainda pode consultar o perfil com senha. O servidor não obriga a adesão de contas sem fator. Definir recuperação em caso de perda do autenticador antes da produção.
+
+## Piloto integrado
+Consulte [PILOTO-WV.md](../../PILOTO-WV.md) para testar a equipe, o cadastro e o Feedback com segundo fator. A execução padrão continua independente.

@@ -34,8 +34,8 @@ try{
  await p.click('#cadastro button')
  await p.getByText(/Não foi possível iniciar a confirmação/).waitFor()
  assert.equal(saidas,1)
- async function entrar(){
-  await p.fill('#login [name=email]',email)
+ async function entrar(informado=email){
+  await p.fill('#login [name=email]',informado)
   await p.fill('#login [name=password]','exemplo-de-teste')
   await p.click('#login button')
  }
@@ -51,8 +51,12 @@ try{
  await entrar()
  await p.getByText(/conferir seu cadastro/).waitFor()
  assert.equal(saidas,3)
+ confirmada=true
+ await entrar('outra@example.org')
+ await p.waitForFunction(()=>!document.querySelector('#login button').disabled)
+ assert.equal(saidas,4)
  assert(!await p.isVisible('#primeira-visita'))
  assert(await p.evaluate(()=>!localStorage.length&&!sessionStorage.length))
  assert.deepEqual(erros,[])
- console.log('390 px · interrompe sessão automática no cadastro, retoma conta confirmada, limpa após 15 minutos e impede retomada sem confirmação OK')
+ console.log('390 px · interrompe sessão automática no cadastro, retoma conta confirmada, limpa após 15 minutos e impede retomada sem confirmação ou com e-mail divergente OK')
 }finally{await browser.close();app.close()}

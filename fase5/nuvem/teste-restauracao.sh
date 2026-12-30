@@ -23,9 +23,17 @@ sql(){ docker exec -i "$db" psql -Xq -v ON_ERROR_STOP=1 -U postgres -d "$1"; }
   echo 'create role anon; create role authenticated; create database recuperado;'
   cat ../../fase4/perfis-teste.sql
   bash preparar.sh
-  cat autoatendimento.sql vinculo.sql primeiro-cliente.sql profissionais.sql
+  cat autoatendimento.sql vinculo.sql primeiro-cliente.sql profissionais.sql historico-feedback.sql feedback.sql
   # Mantém a massa fictícia do teste de agenda apenas neste contêiner.
   sed 's/^rollback;$/commit;/' teste-agenda.sql
+  cat <<'SQL'
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
+set local request.jwt.claims='{"aal":"aal2"}';
+select public.wv_feedback('salvar','{"revisao":0,"feedbacks":["Conferir caixa"]}');
+commit;
+SQL
   echo "insert into despesas(loja_id,categoria,descricao,valor,data)
     values('10000000-0000-4000-8000-000000000004','Produtos','Teste',1590,current_date);"
 } | sql postgres
@@ -51,6 +59,11 @@ begin
      or has_table_privilege('authenticated','wv_interno.historico_turnos','SELECT')
   then raise exception 'Agenda, histórico ou permissões inconsistentes'; end if;
   perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+  perform set_config('request.jwt.claims','{"aal":"aal2"}',true);
+  if public.wv_feedback('ler','{}') is distinct from '{"revisao":1,"feedbacks":["Conferir caixa"]}'::jsonb
+    or has_table_privilege('authenticated','wv_interno.eventos_feedback','SELECT')
+    or has_function_privilege('authenticated','wv_interno.historico_feedback(uuid,uuid,boolean)','EXECUTE')
+  then raise exception 'Feedback ou controle de acesso inconsistente'; end if;
   if public.wv_estado('ler','{}')#>>'{expenses,0,item}' is distinct from 'Teste'
   then raise exception 'Despesa ausente'; end if;
 end $$;
@@ -58,4 +71,4 @@ rollback;
 SQL
 done
 cmp "$dir/postgres" "$dir/recuperado"
-echo 'Cópia protegida e restaurada em outro banco do mesmo PostgreSQL. Conteúdo, estrutura, permissões, agenda, despesas e histórico conferidos.'
+echo 'Cópia protegida e restaurada em outro banco do mesmo PostgreSQL. Conteúdo, estrutura, permissões, agenda, despesas, feedback e histórico conferidos.'

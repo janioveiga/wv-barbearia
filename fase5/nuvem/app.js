@@ -121,7 +121,7 @@ async function enviar(path,body,method='POST'){
  if(!r.ok){
   const falha=await r.json().catch(()=>({}))
   const code=falha?.error_code||falha?.code
-  const status=['23505','23P01','40001','P0002'].includes(code)?409:code==='42501'?403:['23503','23514'].includes(code)?422:r.status
+  const status=['23505','23P01','40001','P0002'].includes(code)?409:code==='42501'?403:['23503','23514','22023'].includes(code)?422:r.status
   throw Object.assign(Error(),{status,code})
  }
  return r.status===204?null:r.json()
@@ -219,7 +219,7 @@ let canal
 const operacoes={
  profissionais:['ler','criar','renomear','resumo','revogar'],convite:['criar'],estado:['ler','loja','despesas','meta'],clientes:['ler','criar'],
  servicos:['ler','criar','editar'],agenda:['ler','criar','alterar'],
- avisos:['ler','salvar'],historico:['ler'],pausas:['ler','bloquear','desbloquear'],turno:['ler','salvar']
+ feedback:['ler','salvar','restaurar','exportar'],avisos:['ler','salvar'],historico:['ler'],pausas:['ler','bloquear','desbloquear'],turno:['ler','salvar']
 }
 // O banco verifica toda operação. A releitura retira da tela dados que já tinham sido carregados.
 let verificandoAcesso=false
@@ -241,13 +241,32 @@ async function conferirAcesso(){
 addEventListener('focus',conferirAcesso)
 addEventListener('online',conferirAcesso)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)conferirAcesso()})
+function feedbackAtivo(){
+ return config.feedback===true&&config.mfa===true&&config.equipe===true&&perfil.dono===true
+}
+function feedbackValido(acao,dados){
+ if(!dados||Object.getPrototypeOf(dados)!==Object.prototype)return false
+ const campos=(...nomes)=>Object.keys(dados).length===nomes.length&&nomes.every(n=>Object.hasOwn(dados,n))
+ if(acao==='ler')return campos()
+ if(acao==='exportar'){
+  if(typeof dados.individual!=='boolean'||typeof dados.identificado!=='boolean')return false
+  if(!dados.individual)return campos('individual','identificado')
+  return campos('individual','identificado','cliente')&&typeof dados.cliente==='string'&&
+   /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(dados.cliente)
+ }
+ if(!Number.isSafeInteger(dados.revisao)||dados.revisao<0||dados.revisao>2147483647)return false
+ if(acao==='restaurar')return campos('revisao')
+ const textos=dados.feedbacks
+ return acao==='salvar'&&campos('revisao','feedbacks')&&Array.isArray(textos)&&textos.length>=1&&textos.length<=10&&
+  [...textos].every(t=>typeof t==='string'&&t.trim()&&t.length<=600&&!t.includes('\0'))
+}
 function abrirPainel(){
  if(config.equipe)temporizadorEquipe=setInterval(()=>{if(!document.hidden)conferirAcesso()},60000)
  primeiro.hidden=login.hidden=true
  const painel=document.createElement('iframe')
  painel.id='painel'
  painel.title='Painel da equipe'
- painel.sandbox='allow-scripts allow-modals allow-forms'
+ painel.sandbox='allow-scripts allow-modals allow-forms'+(feedbackAtivo()?' allow-downloads':'')
  painel.src='/painel#'+crypto.randomUUID()
  document.body.append(painel)
 }
@@ -263,7 +282,7 @@ addEventListener('message',evento=>{
  try{tema=localStorage.getItem('wv.theme')}catch{}
  const convites=config.convites===true&&perfil.dono===true
  const equipe=config.equipe===true&&perfil.dono===true
- porta.postMessage({equipe,convites,avisos:config.avisos===true,historico:config.equipe===true,dono:perfil.dono,nome:perfil.nome,tema})
+ porta.postMessage({equipe,convites,feedback:feedbackAtivo(),avisos:config.avisos===true,historico:config.equipe===true,dono:perfil.dono,nome:perfil.nome,tema})
  canal.onmessage=async({data})=>{
   if(token!==sessao||!token||!painel.isConnected)return
   const {id,recurso,acao,dados}=data
@@ -272,9 +291,14 @@ addEventListener('message',evento=>{
    return
   }
   if(recurso==='sair'){sair.click();return}
-  if(!Object.hasOwn(operacoes,recurso)||!operacoes[recurso].includes(acao))return
+  if(typeof recurso!=='string'||!Object.hasOwn(operacoes,recurso)||!operacoes[recurso].includes(acao))return
   const responder=(status,resultado)=>porta.postMessage({id,status,resultado})
   try{
+   if(recurso==='feedback'){
+    if(!feedbackAtivo())return responder(403)
+    if(!feedbackValido(acao,dados))return responder(422)
+    return responder(200,await enviar('/rest/v1/rpc/wv_feedback',{p_acao:acao,p_dados:dados}))
+   }
    if(recurso==='avisos'&&config.avisos!==true)return responder(403)
    if(recurso==='historico'){
     if(!config.equipe)return responder(403)
@@ -320,12 +344,12 @@ async function executar(acao){
   if(conviteEquipe)el('aceitar-equipe').focus()
  }
 }
-async function finalizarLogin(sessao){
+async function finalizarLogin(sessao,emailInformado){
   try{await identificar()}catch(e){
    if(!cliente&&config.equipe&&perfil===null&&!e.status)return mostrarConviteEquipe()
    // Apenas a tela experimental oferece retomar uma conta confirmada ainda sem ficha.
-   if(e.status===403&&continuarCadastro&&sessao.user?.email_confirmed_at&&
-      sessao.user.email?.trim().toLowerCase()===dados.email.trim().toLowerCase()){
+   if(e.status===403&&cliente&&continuarCadastro&&emailInformado?.trim()&&sessao.user?.email_confirmed_at&&
+      sessao.user.email?.trim().toLowerCase()===emailInformado?.trim().toLowerCase()){
     return continuarCadastro(sessao.user.email)
    }
    throw e
@@ -403,7 +427,7 @@ login.onsubmit=e=>{
   if(!token)throw Error()
   if(codigo)return revisarConvite(codigo,dados.email)
   if(!cliente&&config.mfa)return iniciarMfa(sessao.user)
-  await finalizarLogin(sessao)
+  await finalizarLogin(sessao,dados.email)
 
  })
 }

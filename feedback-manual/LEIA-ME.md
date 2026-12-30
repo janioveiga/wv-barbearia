@@ -8,3 +8,9 @@
 6. Para desfazer, escolha Restaurar orientações fixas e confirme. A importação substitui apenas as orientações gerais, mesmo ao analisar um cliente. Não altera reservas nem pagamentos.
 
 Os textos ficam neste navegador. Se o armazenamento local estiver bloqueado, a alteração poderá ser perdida ao fechar ou recarregar. Guarde uma cópia da resposta. O seletor de perfil é demonstrativo e não oferece proteção de acesso real.
+
+## Painel conectado do piloto
+
+O painel iniciado pelo piloto exige o perfil de dono e verificação em duas etapas. A exportação geral inclui clientes, serviços, reservas de todos os profissionais, situação dos recebimentos e despesas desde o início do histórico disponível. A individual inclui o cadastro selecionado, seus atendimentos e os serviços relacionados. Os códigos internos do arquivo servem apenas para relacionar registros daquele arquivo. A exportação não contém credenciais nem substitui um backup.
+
+As orientações são gerais da unidade. Se outro aparelho salvar primeiro, selecione Conferir alterações para ler as novas orientações mantendo seu rascunho. Os eventos de gravação, restauração e solicitação de exportação registram autor, hora, loja e revisão, sem duplicar os textos ou contatos. O registro da solicitação não garante que o navegador terminou o download.

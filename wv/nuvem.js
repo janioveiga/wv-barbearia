@@ -36,7 +36,7 @@ async function bancoFetch(url,opcoes,catalog=services){
 // Uma gravação iniciada durante a consulta invalida a resposta mais antiga.
 let revisaoPainel=0,consultandoPainel=false,adiado=false,temporizadorLeitura
 function emEdicao(){
- return $('sheet').open||$('cfgAvisos')?.dataset.editando==='sim'||document.activeElement?.matches('input,select,textarea')||
+ return fbOcupado||!!$('fbTexto')?.value||!!$('fbEscopo')?.value||!!$('fbPessoal')?.checked||$('sheet').open||$('cfgAvisos')?.dataset.editando==='sim'||document.activeElement?.matches('input,select,textarea')||
    $('gerir-equipe')?.getAttribute('aria-expanded')==='true'
 }
 function renderPreservandoBusca(){
@@ -118,6 +118,7 @@ function iniciarEquipe(){
   portaEquipe.onmessage=({data})=>respostas.get(data.id)?.(data)
   historyEnabled=e.data.historico===true
   role=e.data.dono?'Dono':'Barbeiro'
+  fbAtivo=e.data.feedback===true&&e.data.dono===true
   avisosAtivos=e.data.avisos===true
   gestaoAtiva=e.data.dono===true&&e.data.equipe===true
   convitesAtivos=e.data.dono===true&&e.data.convites===true
@@ -134,7 +135,8 @@ function iniciarEquipe(){
    revisaoPainel++
    offline=!navigator.onLine
    if(!$('root').dataset.view)return
-   renderPreservandoBusca()
+   if($('fbPainel')&&emEdicao())toast(offline?'Sem conexão. Seu texto continua aqui.':'Conexão restabelecida.')
+   else renderPreservandoBusca()
    if(!offline)agendarLeitura()
   }
   addEventListener('offline',sinalizarRede)

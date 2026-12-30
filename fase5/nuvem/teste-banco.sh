@@ -13,6 +13,8 @@ done
  cat ../../fase4/perfis-teste.sql
  bash preparar.sh
  cat teste-mfa.sql
+ cat historico-feedback.sql feedback.sql teste-historico-feedback.sql teste-feedback.sql
+ if [[ "${WV_TESTE_ESCALA:-}" == sim ]]; then cat teste-escala-feedback.sql; fi
  cat autoatendimento.sql teste-autoatendimento.sql
  cat vinculo.sql teste-vinculo.sql
  cat primeiro-cliente.sql teste-primeiro-cliente.sql

@@ -2458,7 +2458,7 @@ async function bancoFetch(url,opcoes,catalog=services){
 // Uma gravação iniciada durante a consulta invalida a resposta mais antiga.
 let revisaoPainel=0,consultandoPainel=false,adiado=false,temporizadorLeitura
 function emEdicao(){
- return $('sheet').open||$('cfgAvisos')?.dataset.editando==='sim'||document.activeElement?.matches('input,select,textarea')||
+ return fbOcupado||!!$('fbTexto')?.value||!!$('fbEscopo')?.value||!!$('fbPessoal')?.checked||$('sheet').open||$('cfgAvisos')?.dataset.editando==='sim'||document.activeElement?.matches('input,select,textarea')||
    $('gerir-equipe')?.getAttribute('aria-expanded')==='true'
 }
 function renderPreservandoBusca(){
@@ -2540,6 +2540,7 @@ function iniciarEquipe(){
   portaEquipe.onmessage=({data})=>respostas.get(data.id)?.(data)
   historyEnabled=e.data.historico===true
   role=e.data.dono?'Dono':'Barbeiro'
+  fbAtivo=e.data.feedback===true&&e.data.dono===true
   avisosAtivos=e.data.avisos===true
   gestaoAtiva=e.data.dono===true&&e.data.equipe===true
   convitesAtivos=e.data.dono===true&&e.data.convites===true
@@ -2556,7 +2557,8 @@ function iniciarEquipe(){
    revisaoPainel++
    offline=!navigator.onLine
    if(!$('root').dataset.view)return
-   renderPreservandoBusca()
+   if($('fbPainel')&&emEdicao())toast(offline?'Sem conexão. Seu texto continua aqui.':'Conexão restabelecida.')
+   else renderPreservandoBusca()
    if(!offline)agendarLeitura()
   }
   addEventListener('offline',sinalizarRede)
@@ -2598,8 +2600,59 @@ async function salvarServico(f,i,data){
  }finally{button.disabled=localBusy=false}
 }
 
-// Recurso temporário do HTML de demonstração. Sem chamadas de rede ou credenciais.
-const fbPermitido=()=>!wvLocal&&role==='Dono'
+// O piloto só é oferecido pela porta autenticada. Nunca usa o cache da demonstração.
+let fbAtivo=false,fbRevisao=0,fbOcupado=false
+const fbPermitido=()=>role==='Dono'&&(!wvLocal||(nuvem&&fbAtivo))
+function fbReceber(dados){
+ if(!Number.isSafeInteger(dados?.revisao)||dados.revisao<0)throw Error()
+ const manual=dados.feedbacks===null?null:fbValidar({versao:1,feedbacks:dados.feedbacks})
+ fbRevisao=dados.revisao
+ fbManual=manual
+}
+async function fbCarregar(rascunho=''){
+ const area=$('fbPainel')
+ if(!area||!fbPermitido()||!nuvem)return
+ area.innerHTML='<p role="status">Buscando orientações…</p>'
+ try{
+  const {status,resultado}=await consultarEquipe('feedback')
+  if(!area.isConnected)return
+  if(status!==200)throw Error()
+  fbReceber(resultado)
+  area.innerHTML=fbConteudo()
+  $('fbTexto').value=rascunho
+  if(rascunho)$('fbErro').textContent='Confira as orientações atuais antes de revisar sua resposta de novo.'
+ }catch{
+  if(!area.isConnected)return
+  area.innerHTML='<section class="panel"><p role="alert">Não foi possível consultar as orientações. Confira sua conexão e o acesso com verificação em duas etapas.</p><button class="btn">Tentar novamente</button></section>'
+  area.querySelector('button').onclick=()=>fbCarregar(rascunho)
+ }
+}
+async function fbGravar(restaurar){
+ const area=$('fbPainel')
+ if(!area||fbOcupado||!fbPermitido())return
+ const dados={revisao:fbRevisao}
+ if(!restaurar)dados.feedbacks=fbProposta.feedbacks
+ const texto=$('fbTexto').value
+ if(restaurar)closeModal()
+ fbOcupado=true
+ area.inert=true
+ try{
+  const {status,resultado}=await consultarEquipe('feedback',restaurar?'restaurar':'salvar',dados)
+  if(!area.isConnected)return
+  if(status===409){
+   fbLimpar()
+   $('fbErro').innerHTML='As orientações mudaram em outro aparelho. Seu texto foi mantido. <button class="link">Conferir alterações</button>'
+   $('fbErro').querySelector('button').onclick=()=>fbCarregar(texto)
+   return
+  }
+  if(status!==200)throw Error()
+  fbReceber(resultado)
+  area.innerHTML=fbConteudo()
+  toast(restaurar?'Orientações fixas restauradas.':'Orientações salvas na barbearia.')
+ }catch{
+  if(area.isConnected)$('fbErro').textContent='Não foi possível confirmar a alteração. Confira a conexão e tente novamente.'
+ }finally{fbOcupado=false;area.inert=false}
+}
 const fbFixos=[
  'Confira os horários de amanhã e reserve tempo para a preparação entre clientes.',
  'Antes de fechar o caixa, confira os atendimentos concluídos que ainda estão sem pagamento.',
@@ -2611,7 +2664,7 @@ let fbManual=null,fbProposta=null
 function fbValidar(d){
  if(!d||d.versao!==1||Object.keys(d).some(k=>!['versao','feedbacks'].includes(k))||
     !Array.isArray(d.feedbacks)||!d.feedbacks.length||d.feedbacks.length>10||
-    !d.feedbacks.every(v=>typeof v==='string'&&v.trim()&&v.length<=600))throw Error()
+    !d.feedbacks.every(v=>typeof v==='string'&&v.trim()&&!v.includes('\0')&&v.length<=600))throw Error()
  return {versao:1,feedbacks:d.feedbacks.map(v=>v.trim())}
 }
 if(!wvLocal)try{fbManual=fbValidar(JSON.parse(localStorage.getItem(fbChave)))}catch{}
@@ -2656,12 +2709,36 @@ function fbDados(indice,identificar){
  }
  return dados
 }
-function fbExportar(){
- if(!fbPermitido())return
- const pessoal=$('fbPessoal').checked
- const dados=fbDados($('fbEscopo').value,pessoal)
- fbArquivo(dados,'WV-'+(pessoal?'privado':'agente')+'-'+shopDay)
- $('fbSaida').textContent=dados.reservas.length+' reservas no arquivo. '+(pessoal?'Guarde esta cópia em local seguro.':'Confira o conteúdo antes de compartilhar.')
+async function fbExportar(){
+ if(!fbPermitido()||fbOcupado)return
+ const botao=$('fbExportar'),saida=$('fbSaida'),pessoal=$('fbPessoal').checked
+ const indice=$('fbEscopo').value
+ const individual=indice!==''
+ const controles=[botao,$('fbEscopo'),$('fbPessoal')]
+ fbOcupado=true
+ controles.forEach(el=>el.disabled=true)
+ saida.textContent='Preparando o arquivo…'
+ try{
+  let dados
+  if(nuvem){
+   const pedido={individual,identificado:pessoal}
+   if(individual){
+    pedido.cliente=[...localIndices].find(([,i])=>i===Number(indice))?.[0]
+    if(!pedido.cliente)throw Error()
+   }
+   const {status,resultado}=await consultarEquipe('feedback','exportar',pedido)
+   if(!botao.isConnected)return
+   dados=resultado?.historico
+   if(status!==200||dados?.incluiIdentificacao!==pessoal||!Array.isArray(dados.reservas)||
+      dados.escopo!==(individual?'Cliente':'Barbearia')||
+      (individual&&(dados.clientes.length!==1||'despesas' in dados)))throw Error()
+   dados.formatoDeResposta=fbModelo
+  }else dados=fbDados(indice,pessoal)
+  fbArquivo(dados,'WV-'+(pessoal?'privado':'agente')+'-'+shopDay)
+  const total=dados.reservas.length
+  saida.textContent=total+(total===1?' reserva':' reservas')+' no arquivo. '+(pessoal?'Guarde esta cópia em local seguro.':'Confira o conteúdo antes de compartilhar.')
+ }catch{saida.textContent='Não foi possível gerar o arquivo. Confira a conexão e seu acesso.'}
+ finally{fbOcupado=false;controles.forEach(el=>el.disabled=false)}
 }
 function fbLista(itens){return '<ol>'+itens.map(v=>'<li>'+esc(v)+'</li>').join('')+'</ol>'}
 function fbLimpar(){
@@ -2697,6 +2774,7 @@ async function fbLer(input){
 }
 function fbSalvar(restaurar){
  if(!fbPermitido()||(!restaurar&&!fbProposta))return
+ if(nuvem)return fbGravar(restaurar)
  fbManual=restaurar?null:fbProposta
  let mensagem=restaurar?'Orientações fixas restauradas.':'Feedback atualizado neste navegador.'
  try{
@@ -2709,10 +2787,15 @@ function fbSalvar(restaurar){
  toast(mensagem)
 }
 function fbRestaurarFixos(){
- modal('Voltar às orientações fixas?','<p>Isso remove o feedback importado deste navegador.</p><button id="fbConfirmar" class="primary" onclick="fbSalvar(true)">Restaurar</button>')
+ modal('Voltar às orientações fixas?','<p>Isso remove o feedback importado '+(nuvem?'da barbearia em todos os aparelhos':'deste navegador')+'.</p><button id="fbConfirmar" class="primary" onclick="fbSalvar(true)">Restaurar</button>')
 }
 function feedback(){
  if(!fbPermitido())return ''
+ if(!nuvem)return fbConteudo()
+ queueMicrotask(()=>fbCarregar())
+ return '<div id="fbPainel"></div>'
+}
+function fbConteudo(){
  fbProposta=null
  return `<div class="fbGrid">
  <section class="panel" id="fbAtual"><div class="between"><h2>Orientações</h2><span class="muted">${fbManual?'Importadas':'Fixas'}</span></div>
@@ -2720,7 +2803,7 @@ function feedback(){
  ${fbManual?`<button id="fbRestaurar" class="btn" onclick="fbRestaurarFixos()">Restaurar orientações fixas</button>`:''}
  </section>
  <section class="panel"><h2>Exportar dados</h2>
- <p>Escolha o histórico disponível nesta demonstração. O arquivo fica no seu aparelho.</p>
+ <p>${nuvem?'Exporte as reservas de toda a equipe ou de um cliente. O arquivo geral inclui despesas.':'Escolha o histórico disponível nesta demonstração.'} O arquivo fica no seu aparelho.</p>
  <label>Histórico<select id="fbEscopo" onchange="$('fbSaida').textContent=''"><option value="">Toda a barbearia</option>${people.map((nome,i)=>'<option value="'+i+'">'+esc(nome)+'</option>').join('')}</select></label>
  <label class="fbCheck"><input type="checkbox" id="fbPessoal" onchange="$('fbSaida').textContent=''">Incluir nomes, contatos e descrições</label>
  <small>Para usar com o agente, deixe essa opção desmarcada. Datas e valores ainda podem identificar pessoas.</small>
@@ -2734,7 +2817,7 @@ function feedback(){
  <textarea id="fbTexto" aria-label="Resposta do agente em JSON" rows="4" maxlength="32768" spellcheck="false" oninput="fbLimpar()" placeholder='${esc(JSON.stringify(fbModelo))}'></textarea>
  <button class="btn" onclick="fbRevisar()">Revisar resposta</button>
  <output id="fbErro" role="alert"></output><div id="fbPrevia"></div>
- <small>O feedback fica neste navegador. Não há envio automático para serviços de IA.</small>
+ <small>${nuvem?'As orientações ficam salvas na barbearia.':'O feedback fica neste navegador.'} Não há envio automático para serviços de IA.</small>
  </section></div>`
 }
 

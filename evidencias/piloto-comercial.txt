@@ -1,0 +1,76 @@
+WV • Piloto local • dados fictícios • Chromium e PostgreSQL temporário, login e envio de e-mails simulados
+Nuvem, dispositivos físicos, simultaneidade de 20 lojas e WhatsApp real não foram testados.
+Primeiras tentativas paralelas em Docker esgotaram o espaço temporário. Os testes abaixo foram repetidos em sequência.
+
+Cadastro e equipe
+390 px · interrompe sessão automática no cadastro, retoma conta confirmada, limpa após 15 minutos e impede retomada sem confirmação ou com e-mail divergente OK
+320 px OK · conta e confirmação simuladas, ficha sem convite, primeira reserva e reentrada no PostgreSQL local.
+390 px OK · conta e confirmação simuladas, ficha sem convite, primeira reserva e reentrada no PostgreSQL local.
+1366 px OK · conta e confirmação simuladas, ficha sem convite, primeira reserva e reentrada no PostgreSQL local.
+PASS
+320 px · escala do barbeiro preservada após novo login no banco temporário
+320 px · convites, cancelamento, recusa, aceite, revogação e histórico, limite de três, edição, agenda, dia, semana, mês, recebidos R$ 65,75, lucro R$ 53,25, isolamento da loja e perfil individual OK
+1366 px · escala do barbeiro preservada após novo login no banco temporário
+1366 px · convites, cancelamento, recusa, aceite, revogação e histórico, limite de três, edição, agenda, dia, semana, mês, recebidos R$ 65,75, lucro R$ 53,25, isolamento da loja e perfil individual OK
+Equipe 1366 px e cliente 320 px · geração, confirmação, vínculo no PostgreSQL, reentrada sem código e reserva anterior OK
+Equipe 390 px e cliente 390 px · geração, confirmação, vínculo no PostgreSQL, reentrada sem código e reserva anterior OK
+teste-piloto.mjs
+Piloto local · equipe, verificação em duas etapas, cadastro e feedback habilitados. Avisos desligados e arquivos privados fora das rotas.
+teste-feedback-painel.mjs
+OK · painel, PostgreSQL, autenticação simulada, 2 aparelhos, conflito, exportações, restauração, auditoria e barbeiro
+teste-mfa.mjs
+320 px · MFA simulado, recusa de código inválido, troca de sessão e limpeza OK
+1366 px · MFA simulado, recusa de código inválido, troca de sessão e limpeza OK
+teste-porta-cadastro.mjs
+Cadastro só em /cliente com opção explícita, ausente no retorno de senha e no pacote da equipe OK
+teste-modo-equipe.mjs
+Gestão local isolada do pacote de equipe já distribuído OK
+teste-modo-avisos.mjs
+Avisos opcionais no piloto e desligados no pacote da equipe OK
+teste-acesso-equipe.mjs
+320 px · convite retirado durante a revisão não abre o painel, credenciais limpas e largura OK
+390 px · convite retirado durante a revisão não abre o painel, credenciais limpas e largura OK
+1366 px · convite retirado durante a revisão não abre o painel, credenciais limpas e largura OK
+teste-senha.mjs
+/cliente 320 px · simulação OK · pedido, retorno em outra aba, divergência, senha, saída, link repetido e ausência de vínculo
+/cliente 390 px · simulação OK · pedido, retorno em outra aba, divergência, senha, saída, link repetido e ausência de vínculo
+/cliente 1366 px · simulação OK · pedido, retorno em outra aba, divergência, senha, saída, link repetido e ausência de vínculo
+/ 320 px · simulação OK · pedido, retorno em outra aba, divergência, senha, saída, link repetido e ausência de vínculo
+/ 390 px · simulação OK · pedido, retorno em outra aba, divergência, senha, saída, link repetido e ausência de vínculo
+/ 1366 px · simulação OK · pedido, retorno em outra aba, divergência, senha, saída, link repetido e ausência de vínculo
+Feedback · piloto opcional, MFA simulado, permissões, quatro ações, validação e conflito OK
+Banco, carga sequencial e restauração
+NOTICE:  OK | Primeiro acesso, proteção após ativação e níveis de sessão
+NOTICE:  OK | Histórico de 200 dias, duas agendas, pagamento, despesas, proteção de identidade, cliente e loja
+NOTICE:  OK | Feedback, segundo fator, permissões, lojas, dados inválidos, revisão, restauração e auditoria
+NOTICE:  CARGA | 1 lojas | 3744 reservas | 806377 bytes por loja | média 129.3 ms | máximo 129.3 ms
+NOTICE:  CARGA | 5 lojas | 18720 reservas | 806377 bytes por loja | média 48.5 ms | máximo 52.8 ms
+NOTICE:  CARGA | 20 lojas | 74880 reservas | 806377 bytes por loja | média 85.5 ms | máximo 160.1 ms
+NOTICE:  OK | Escala semanal, folga, permissão, vagas e reserva
+NOTICE:  OK | Convites, isolamento, confirmação, expiração, substituição, acesso revogado, vínculo único e histórico
+NOTICE:  OK | Primeira ficha, loja única, nome, confirmação, conflito, convite preservado, catálogo e histórico
+NOTICE:  OK | Profissionais, acesso, limite, loja, horários, datas, recebimentos e histórico
+NOTICE:  OK | Histórico de escalas por dia de São Paulo, folgas, troca de semana, perfis e isolamento
+NOTICE:  OK | Piloto, isolamento das unidades, perfil confirmado, gravação, leitura, permissões e e-mail pendente
+NOTICE:  OK | Cadastros, perfis, unidades, validação, reenvios, turnos e preservação da reserva
+NOTICE:  OK | 207 clientes em três páginas
+NOTICE:  OK | Funcionamento, meta, despesas, histórico, validação, repetição, perfis e isolamento
+NOTICE:  OK | 208 despesas em três páginas, gravação, ordem e isolamento entre lojas e perfis
+NOTICE:  OK | Agenda, pausas, isolamento, horário, preparo, versão, pagamento e estorno
+NOTICE:  OK | 205 reservas em três páginas sem repetição e cursor isolado por perfil
+Cópia protegida e restaurada em outro banco do mesmo PostgreSQL. Conteúdo, estrutura, permissões, agenda, despesas, feedback e histórico conferidos.
+Interface
+320 px · exportação com e sem identificação, filtro individual, importação por arquivo e texto, revisão, recarga, restauração e acesso do dono OK, sem rede
+390 px · exportação com e sem identificação, filtro individual, importação por arquivo e texto, revisão, recarga, restauração e acesso do dono OK, sem rede
+768 px · exportação com e sem identificação, filtro individual, importação por arquivo e texto, revisão, recarga, restauração e acesso do dono OK, sem rede
+960 px · exportação com e sem identificação, filtro individual, importação por arquivo e texto, revisão, recarga, restauração e acesso do dono OK, sem rede
+1366 px · exportação com e sem identificação, filtro individual, importação por arquivo e texto, revisão, recarga, restauração e acesso do dono OK, sem rede
+Dois contextos Chromium · conflito de versão, resposta antiga descartada, rascunho, falha parcial, retorno à aba, consulta periódica e reconexão sem reenvio OK
+375 dark · 4 posições com foco · divisórias 1px solid rgba(0, 0, 0, 0) 10px · espaço antes de Nova reserva 12 px
+375 light · 4 posições com foco · divisórias 1px solid rgba(0, 0, 0, 0) 10px · espaço antes de Nova reserva 12 px
+1366 dark · 4 posições com foco · divisórias 1px solid rgba(0, 0, 0, 0) 12px · espaço antes de Nova reserva 19.109375 px
+1366 light · 4 posições com foco · divisórias 1px solid rgba(0, 0, 0, 0) 12px · espaço antes de Nova reserva 19.109375 px
+320 px · arquivo sem rede, cinco abas, escolha de Lucas e disponível, confirmação e recarga OK
+390 px · arquivo sem rede, cinco abas, escolha de Lucas e disponível, confirmação e recarga OK
+1366 px · arquivo sem rede, cinco abas, escolha de Lucas e disponível, confirmação e recarga OK
+696 verificações de telas e estados, 12 verificações de foco pelo teclado.
