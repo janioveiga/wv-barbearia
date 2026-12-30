@@ -62,3 +62,13 @@ Ao terminar o atendimento, o operador autorizado confere novamente o protocolo, 
 ### Referências para revisão
 
 [Lei Geral de Proteção de Dados, especialmente arts. 6º a 10, 14 a 20, 33, 37, 41 e 46 a 49](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm) · [ANPD](https://www.gov.br/anpd/pt-br) · [Cadastro e correção](../../PILOTO-WV.md) · [Cópias e limites da recuperação](../backup/LEIA-ME.md) · [Autorização de Feedback](feedback.sql) · [Preferência de lembretes](cliente.js)
+
+## Retirada de dados de uma ficha no Piloto 07
+
+O pedido feito no aplicativo continua exigindo análise humana. Não há expiração automática. A confirmação do operador é irreversível após a transação. O banco não verifica a aprovação jurídica.
+
+1. Verificar a identidade e conferir unidade, ficha e protocolo de exclusão. Revisar reservas, pagamentos, outras solicitações, obrigações de guarda e o risco de reidentificação. Separar as informações necessárias para responder ao titular em canal restrito. Obter a aprovação de outro responsável.
+2. Registrar a decisão em ambiente privado independente das cópias da aplicação. Manter uma linha por ficha com os três identificadores internos, na ordem loja, ficha, protocolo. Usar um registro protegido de integridade e um controle independente do total. Não publicar identificadores. Conservar a lista enquanto houver cópia recuperável e compatibilizar as revisões com a retirada das fichas históricas.
+3. Em ambiente isolado, o operador de banco chama a função administrativa `wv_interno.descartar_ficha(unidade, ficha, protocolo)` com os três UUIDs conferidos, dentro de uma transação. Revisar o resultado antes de confirmar. Um impedimento mantém o pedido pendente. Reconciliar a lista externa com as decisões efetivamente aplicadas. Não incluir pedidos negados.
+4. A função substitui o nome por “Cadastro removido”, apaga contatos, vínculo de login e referência ao cadastrante. Bloqueia a reutilização da ficha, preserva as vendas e o histórico e mantém o pedido aberto. A operação é recusada se houver reserva ativa, atendimento concluído sem recebimento ou outra solicitação em aberto. Não lançar pagamentos fictícios para liberar o procedimento.
+5. Tratar separadamente conta de autenticação, sessões, exportações, mensagens, textos livres, registros de auditoria, cópias externas e operadores. Revisar outros vínculos antes de remover uma conta. A ficha continua com um identificador interno, portanto a medida é uma pseudonimização. Comunicar o resultado e as exceções ao titular e encerrar o protocolo conforme a fila privada. Após uma restauração, repetir a conferência antes de reabrir o serviço.

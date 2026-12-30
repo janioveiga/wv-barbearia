@@ -6,7 +6,7 @@ O arquivo index.html do pacote completo abre a demonstração local. Os dados s�
 
 O ponto de entrada é fase5/nuvem/piloto.mjs. Ele reúne o cadastro de clientes, a equipe, a verificação em duas etapas e o Feedback do dono. O servidor escuta apenas em 127.0.0.1. Os avisos do WhatsApp ficam desligados. A demonstração HTML e o pacote antigo de equipe continuam independentes.
 
-O piloto pressupõe uma base de teste separada, já configurada com dados fictícios. Não execute scripts de criação de banco em uma instalação existente. Para uma base de teste vazia, consulte fase5/nuvem/LEIA-ME.md. A ordem de referência é a saída de preparar.sh, seguida de autoatendimento.sql, vinculo.sql, primeiro-cliente.sql, profissionais.sql, historico-feedback.sql, feedback.sql, vagas-publicas.sql, contatos.sql e privacidade.sql. Antes de aplicar qualquer mudança em uma base já usada, confira as versões instaladas e valide a restauração de uma cópia. Nunca carregue os testes SQL no serviço real.
+O piloto pressupõe uma base de teste separada, já configurada com dados fictícios. Não execute scripts de criação de banco em uma instalação existente. Para uma base de teste vazia, consulte fase5/nuvem/LEIA-ME.md. A ordem de referência é a saída de preparar.sh, seguida de autoatendimento.sql, vinculo.sql, primeiro-cliente.sql, profissionais.sql, historico-feedback.sql, feedback.sql, vagas-publicas.sql, contatos.sql, privacidade.sql e descarte.sql. Antes de aplicar qualquer mudança em uma base já usada, confira as versões instaladas e valide a restauração de uma cópia. Nunca carregue os testes SQL no serviço real.
 
 Com Node.js 24, SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY do ambiente de testes configurados fora do código, execute na raiz do projeto
 
@@ -86,3 +86,9 @@ Em uma base de teste que já recebeu todas as alterações do Piloto 05, confira
 No portal do cliente, abra Meus dados e depois Privacidade. O protocolo localiza um pedido para análise humana. Enviar o mesmo pedido em aberto devolve o mesmo protocolo. A fila é restrita ao operador autorizado do banco. Veja a [minuta e o procedimento de atendimento](fase5/nuvem/PRIVACIDADE.md). O arquivo HTML de demonstração não acessa a fila.
 
 Para validar, use os testes locais em fase5/nuvem e o [ensaio de recuperação](fase5/backup/LEIA-ME.md). A publicação do código não habilita cópias externas, recuperação de contas ou tratamento de dados reais.
+
+## Piloto 07 • Retirada de dados da ficha e recuperação
+
+Para atualizar uma cópia de teste do Piloto 06, reaplique a versão atual de fase5/nuvem/cadastros.sql em uma transação e execute fase5/nuvem/descarte.sql uma única vez. A migração não descarta nenhuma ficha. Ela interrompe a instalação se encontrar uma regra de contato diferente da esperada. Valide em uma cópia antes de considerar outra base.
+
+A retirada de dados é individual e administrativa. Consulte o [procedimento de privacidade](fase5/nuvem/PRIVACIDADE.md) e o [procedimento para restaurar](fase5/backup/LEIA-ME.md). A validação de recuperação exige uma lista independente dos descartes e o total de protocolos. A equipe não deve reabrir o serviço se faltar qualquer um deles. O aplicativo não bloqueia o acesso automaticamente durante a recuperação. Mantenha o ambiente isolado.

@@ -65,7 +65,7 @@ begin
    || case when c.usuario_id is null then '{}'::jsonb else '{"linked":true}'::jsonb end order by c.id),'[]'::jsonb)
  into itens from (
    select c.id,c.nome,c.email,c.telefone,c.usuario_id from public.clientes c
-   where c.loja_id=unidade and (depois is null or c.id>depois) and (chave is null or c.id=chave)
+   where c.loja_id=unidade and num_nonnulls(c.email,c.telefone)>0 and (depois is null or c.id>depois) and (chave is null or c.id=chave)
     and ((perfil->>'dono')::boolean or c.cadastrado_por=autor or exists (
      select from public.reservas r where r.loja_id=unidade and r.cliente_id=c.id and r.profissional_id=profissional))
    order by c.id limit 101

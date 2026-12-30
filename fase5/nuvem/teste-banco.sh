@@ -24,6 +24,7 @@ done
  cat profissionais.sql teste-profissionais.sql
  cat contatos.sql teste-contatos.sql
  cat privacidade.sql teste-privacidade.sql
+ cat descarte.sql teste-descarte.sql
  cat teste-historico-turno.sql
  echo "select 'autoatendimento OK' as resultado;"
  cat conferir-turno.sql

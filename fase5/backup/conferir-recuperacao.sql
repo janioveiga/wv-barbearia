@@ -83,6 +83,30 @@ begin
  if not has_function_privilege('anon','public.wv_vagas_publicas(text,jsonb)','EXECUTE')
     or not has_function_privilege('authenticated','public.wv_vagas_publicas(text,jsonb)','EXECUTE')
  then raise exception 'WV_VAGAS | Confira as permissões da consulta de horários.'; end if;
+ if to_regclass('pg_temp.wv_descartes') is null then
+  raise exception 'WV_LISTA_AUSENTE | Carregue o registro externo de descartes nesta sessão.';
+ end if;
+ if current_setting('wv.total_descartes',true) is distinct from (select count(*)::text from pg_temp.wv_descartes)
+ then raise exception 'WV_LISTA_INCOMPLETA | Confira o total independente de protocolos.';end if;
+ if exists(select from pg_temp.wv_descartes d
+   left join public.clientes c on c.loja_id=d.loja_id and c.id=d.cliente_id
+   left join wv_interno.pedidos_privacidade p on p.id=d.protocolo and p.loja_id=d.loja_id
+      and p.cliente_id=d.cliente_id and p.tipo='exclusao'
+   where p.id is null or c.descartado_em is null or c.nome is distinct from 'Cadastro removido'
+     or num_nonnulls(c.email,c.telefone,c.usuario_id,c.cadastrado_por)>0)
+ then raise exception 'WV_DESCARTE_PENDENTE | Reconcilie os descartes antes de liberar o acesso.';end if;
+ if exists(select from public.clientes c where c.descartado_em is not null and not exists(
+   select from pg_temp.wv_descartes d where d.cliente_id=c.id and d.loja_id=c.loja_id))
+ then raise exception 'WV_LISTA_INCOMPLETA | Falta registrar um descarte na lista externa.';end if;
+ foreach objeto in array array['public.clientes','public.reservas']::regclass[] loop
+  if not exists(select from pg_catalog.pg_trigger where tgrelid=objeto and tgname='proteger_descarte'
+     and tgenabled in ('O','A') and tgfoid='wv_interno.proteger_descarte()'::regprocedure)
+  then raise exception 'WV_DESCARTE_PROTECAO | Confira bloqueio de fichas retiradas.';end if;
+ end loop;
+ foreach papel in array array['anon','authenticated'] loop
+  if has_function_privilege(papel,'wv_interno.descartar_ficha(uuid,uuid,uuid)','EXECUTE')
+  then raise exception 'WV_DESCARTE_ACESSO | Descarte administrativo acessível ao aplicativo.';end if;
+ end loop;
  raise notice 'OK | Contas vinculadas, segundo fator da equipe e permissões essenciais conferidos.';
 end $$;
 rollback;

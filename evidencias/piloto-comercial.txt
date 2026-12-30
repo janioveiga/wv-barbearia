@@ -154,3 +154,6 @@ Piloto 06 | Ambiente local com dados fictícios
 teste-banco.sh passou em PostgreSQL 17 isolado. Auditoria de dez tabelas, reversão, permissões e ausência de valores pessoais no registro. Pedidos privados com confirmação de conta, isolamento, repetição, encerramento e novo protocolo.
 teste-meus-dados.mjs passou em 320, 390 e 1366 px com envio simulado. teste-mfa.mjs, teste-piloto.mjs e teste-sessao-cliente.mjs passaram com autenticação simulada.
 fase5/backup/teste.sh passou com cópia cifrada e restauração em outro banco. A validação passou a rejeitar auditoria desativada, privilégios indevidos e ausência de permissões necessárias. Arquivos de retorno simulados foram comparados localmente. Sem agendamento externo ativo ou ensaio remoto.
+
+Piloto 07 | PostgreSQL 17 local sem rede, dados fictícios
+teste-banco.sh e fase5/backup/teste.sh passaram. Ficha com venda paga teve contato e vínculo retirados e histórico preservado. Outra loja, protocolo desconhecido, pagamento pendente, reserva ativa, reativação e reabertura foram recusados. A conferência rejeitou lista ausente, total divergente e retorno de ficha retirada após a cópia. Após a reconciliação individual, a restauração passou. Identidades simuladas. Sem teste externo, ativação de tarefas ou dados reais.

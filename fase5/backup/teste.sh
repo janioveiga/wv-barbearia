@@ -54,7 +54,7 @@ sql(){ docker exec -i "$container_teste" psql -Xq -v ON_ERROR_STOP=1 -U postgres
   echo 'create role anon; create role authenticated; create database restaurado;'
   cat ../../fase4/perfis-teste.sql
   bash preparar.sh
-  cat autoatendimento.sql vinculo.sql primeiro-cliente.sql profissionais.sql historico-feedback.sql feedback.sql vagas-publicas.sql contatos.sql privacidade.sql
+  cat autoatendimento.sql vinculo.sql primeiro-cliente.sql profissionais.sql historico-feedback.sql feedback.sql vagas-publicas.sql contatos.sql privacidade.sql descarte.sql
   sed 's/^rollback;$/commit;/' teste-agenda.sql
   echo "insert into despesas(loja_id,categoria,descricao,valor,data)
     values('10000000-0000-4000-8000-000000000004','Produtos','Teste',1590,current_date);"
@@ -70,6 +70,8 @@ set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
 set local request.jwt.claims='{"aal":"aal2"}';
 select public.wv_feedback('salvar','{"revisao":0,"feedbacks":["Rever o caixa"]}');
 commit;
+insert into public.clientes(id,loja_id,nome,email) values
+ ('71000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000004','Antigo','antigo@example.invalid');
 SQL
 ) | sql postgres
 bash criar.sh "$tmp/saida"
@@ -134,7 +136,29 @@ echo 'grant execute on function public.wv_solicitar_privacidade(text) to authent
 echo 'revoke execute on function public.wv_vagas_publicas(text,jsonb) from anon;' | sql restaurado
 recusar 'WV_VAGAS'
 echo 'grant execute on function public.wv_vagas_publicas(text,jsonb) to anon;' | sql restaurado
-sql restaurado < conferir-recuperacao.sql
+# Sem a lista externa, a conferência final deve falhar mesmo com acessos corretos.
+recusar 'WV_LISTA_AUSENTE'
+cat > "$tmp/pedido" <<'SQL'
+insert into wv_interno.pedidos_privacidade(loja_id,cliente_id,id,tipo)
+ values('10000000-0000-4000-8000-000000000004','71000000-0000-4000-8000-000000000001','71000000-0000-4000-8000-000000000002','exclusao');
+select wv_interno.descartar_ficha('10000000-0000-4000-8000-000000000004','71000000-0000-4000-8000-000000000001','71000000-0000-4000-8000-000000000002');
+SQL
+sql postgres < "$tmp/pedido"
+sql postgres > "$tmp/descartes.csv" <<'SQL'
+copy (select c.loja_id,c.id,p.id from public.clientes c join wv_interno.pedidos_privacidade p
+ on p.cliente_id=c.id and p.loja_id=c.loja_id where c.descartado_em is not null) to stdout with csv;
+SQL
+[[ $(wc -l < "$tmp/descartes.csv") -eq 1 ]]
+conferir_lista(){
+ { cat lista-descarte.sql; echo "set wv.total_descartes='${1:-1}';"; echo 'copy pg_temp.wv_descartes from stdin with csv;'; cat "$tmp/descartes.csv"; echo '\.'; cat conferir-recuperacao.sql; } | sql restaurado
+}
+if conferir_lista 2 > "$tmp/log" 2>&1; then echo 'Lista truncada'; exit 1; fi
+grep -q WV_LISTA_INCOMPLETA "$tmp/log" || { cat "$tmp/log";exit 1; }
+if conferir_lista > "$tmp/log" 2>&1; then echo 'Ficha reativada'; exit 1; fi
+grep -q WV_DESCARTE_PENDENTE "$tmp/log" || { cat "$tmp/log";exit 1; }
+sql restaurado < "$tmp/pedido"
+conferir_lista
+echo 'OK | Lista ausente e retorno de ficha descartada bloquearam o aceite até a reconciliação'
 echo 'OK | Recusados acesso a coluna, falta de isolamento, poderes elevados, função exposta e permissões perdidas'
 sql restaurado <<'SQL'
 begin;

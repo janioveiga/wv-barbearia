@@ -42,7 +42,14 @@ Em 26/12/2026, `bash fase5/backup/teste.sh` passou com PostgreSQL 17 em contêin
 
 A cópia de dados da aplicação não basta para restabelecer o acesso. Em uma instalação isolada do piloto, depois de recuperar as identidades originais por um processo autorizado e separado, execute com acesso administrativo de leitura e conexão já configurada para o destino de recuperação
 
-    psql -X -v ON_ERROR_STOP=1 -f fase5/backup/conferir-recuperacao.sql
+    psql -X -v ON_ERROR_STOP=1 -f fase5/backup/lista-descarte.sql \
+      -c "\copy pg_temp.wv_descartes from 'descartes.csv' with csv" \
+      -c "set wv.total_descartes='TOTAL_CONFERIDO'" \
+      -f fase5/backup/conferir-recuperacao.sql
+
+Na versão 07, substitua TOTAL_CONFERIDO pelo número de fichas retiradas segundo o controle externo independente. Use o caminho privado do CSV, sem cabeçalho, com loja, ficha e protocolo de exclusão, nessa ordem. Não grave o arquivo no projeto. A sessão requer permissão para criar tabela temporária. Lista vazia e total zero só são válidos quando não houve descartes, após conferência independente. O teste não prova a autenticidade da lista nem do total. Se a lista não for confiável, não prossiga.
+
+Se uma ficha voltar em uma cópia antiga, valide a decisão com o responsável e recupere o protocolo aprovado do registro externo, inclusive se a cópia for anterior ao pedido. Reaplique individualmente a retirada na base isolada conforme [Privacidade](../nuvem/PRIVACIDADE.md). Revise divergências de protocolos, reservas pendentes e fichas inexistentes sem fabricar registros para passar na verificação. Repita o teste completo em uma sessão nova antes de liberar o serviço.
 
 O arquivo abre uma transação de leitura, informa problemas sem imprimir contatos e não altera contas. Saída com erro interrompe a conferência. Não reabra o acesso até investigar cada problema. Nunca associe contas automaticamente por nome ou apenas por e-mail. A equipe deve recuperar ou cadastrar o segundo fator por um fluxo seguro.
 
@@ -55,3 +62,7 @@ Para repetir o ensaio local, execute `bash fase5/backup/teste.sh` com Docker, GP
 A conferência de restauração pressupõe também a auditoria, a consulta de vagas, a edição de contatos e os pedidos de privacidade. Uma cópia anterior à versão 06 precisa ser restaurada primeiro em ambiente isolado e atualizada de acordo com a versão de origem. Verifique as dez trilhas de auditoria, os protocolos e o isolamento por perfil antes da liberação. O ensaio automatizado recusa também uma trilha desativada.
 
 No ambiente privado, após gravar a cópia, baixe o resultado da mesma execução e compare o arquivo e a soma com a origem antes de considerar a entrega concluída. Se a comparação falhar, preserve a última cópia verificada, investigue o motivo e repita o envio. Esta comparação não comprova que o banco pode ser restaurado. Repita o ensaio completo em ambiente separado e confirme os acessos com contas de teste. Registre o horário da última cópia válida e o tempo de recuperação sem anotar dados pessoais.
+
+## Estimativa de execução em 30/12/2026
+
+A [tabela do GitHub Free](https://docs.github.com/en/billing/concepts/product-billing/github-actions) informa 500 MB compartilhados entre artefatos e Packages e US$ 12 de execução por ciclo. O [Linux padrão de dois núcleos](https://docs.github.com/en/billing/reference/actions-runner-pricing) custa US$ 0,006 por minuto. Uma execução diária de até dez minutos em 31 dias representa até 310 minutos ou US$ 1,86 de consumo equivalente, antes de outras execuções. Sete arquivos de até 32 MiB ocupam até 224 MiB, fora sobreposição de expiração e auxiliares. Isto não é medição da conta. Conferir tráfego do Supabase separadamente. Sem forma de pagamento válida, ao esgotar a franquia de execução o GitHub bloqueia o uso adicional. Com pagamento cadastrado pode haver cobrança. Não ativar sem conferir orçamento com bloqueio e autorizações. A migração de destino exige transferir apenas as cópias cifradas com seus manifestos e testar a restauração antes de desativar a origem.
