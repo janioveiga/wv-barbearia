@@ -3,9 +3,11 @@ import {readFile} from 'node:fs/promises'
 const arquivos=new Map([['/painel',['../../wv/painel.html','text/html']],['/',['index.html','text/html']],['/app.js',['app.js','text/javascript']],['/estilo.css',['estilo.css','text/css']],['/WV.svg',['../../wv/assets/WV.svg','image/svg+xml']]])
 arquivos.set('/Inter.ttf',['../../wv/assets/Inter.ttf','font/ttf'])
 arquivos.set('/cliente',arquivos.get('/'))
+arquivos.set('/meus-dados.js',['meus-dados.js','text/javascript'])
 arquivos.set('/cliente.js',['cliente.js','text/javascript'])
 arquivos.set('/cliente.css',['cliente.css','text/css'])
-export function iniciar(env,porta=3000,{somenteEquipe=false,cadastro=false,equipe=false,avisos=false,feedback=false}={}){
+export function iniciar(env,porta=3000,{somenteEquipe=false,acesso=false,cadastro=false,equipe=false,avisos=false,feedback=false}={}){
+ const acessoAtivo=acesso===true&&cadastro===true&&!somenteEquipe
  const feedbackAtivo=feedback===true&&equipe===true&&env.WV_MFA==='sim'&&!somenteEquipe
  const {SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:key}=env
  if(!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(url)||!/^sb_publishable_[\w-]+$/.test(key))
@@ -16,7 +18,7 @@ export function iniciar(env,porta=3000,{somenteEquipe=false,cadastro=false,equip
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('Referrer-Policy','no-referrer')
   if(!['localhost','127.0.0.1'].some(h=>req.headers.host===h+':'+app.address().port)||req.method!=='GET')return res.writeHead(403).end()
-  if(req.url==='/config')return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({url,key,feedback:feedbackAtivo,avisos:avisos===true&&!somenteEquipe,mfa:somenteEquipe||env.WV_MFA==='sim',convites:!somenteEquipe,equipe:equipe===true&&!somenteEquipe}))
+  if(req.url==='/config')return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({url,key,acesso:acessoAtivo,feedback:feedbackAtivo,avisos:avisos===true&&!somenteEquipe,mfa:somenteEquipe||env.WV_MFA==='sim',convites:!somenteEquipe,equipe:equipe===true&&!somenteEquipe}))
   if(req.url.split('?')[0]==='/painel')res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; sandbox allow-scripts allow-modals allow-forms"+(feedbackAtivo?' allow-downloads':''))
   if(somenteEquipe&&req.url.startsWith('/cliente'))return res.writeHead(404).end()
   const arquivo=arquivos.get(req.url.split('?')[0])
@@ -26,6 +28,7 @@ export function iniciar(env,porta=3000,{somenteEquipe=false,cadastro=false,equip
    if(cadastro===true&&!somenteEquipe&&req.url==='/cliente'){
     const trecho=await readFile(new URL('cadastro.html',import.meta.url),'utf8')
     body=body.toString().replace('<!-- cadastro-local -->',trecho)
+    if(acessoAtivo)body=body.replace('<form id="login"', '<button type="button" id="consultar-vagas">Ver horários sem entrar</button><form id="login"')
    }
    res.writeHead(200,{'Content-Type':arquivo[1]+'; charset=utf-8'}).end(body)
   }catch{res.writeHead(500).end()}

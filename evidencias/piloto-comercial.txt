@@ -106,3 +106,42 @@ Atendimento, recebimento de R$ 42,50, saldo R$ 29,65, desfazer e falta OK
 320 px · aviso de conexão, consulta da agenda e bloqueio de novas reservas durante a queda OK
 320 px · cinco abas, perfil e saída OK
 PASS
+
+Piloto 04 • acesso e clientes • PostgreSQL descartável e Chromium, serviço de autenticação e e-mails simulados
+NOTICE:  OK | Vagas públicas, privacidade, pausa, preparo, loja fechada, horários distintos, reenvio e conflito após login
+NOTICE:  OK | Dados próprios, senha recente, troca confirmada, balcão, duplicidade, histórico, isolamento, auditoria e convite
+320 px OK · conta e confirmação simuladas, horário preservado ao cadastrar, ficha sem convite, primeira reserva e reentrada no PostgreSQL local.
+390 px OK · conta e confirmação simuladas, horário preservado ao cadastrar, ficha sem convite, primeira reserva e reentrada no PostgreSQL local.
+1366 px OK · conta e confirmação simuladas, horário preservado ao cadastrar, ficha sem convite, primeira reserva e reentrada no PostgreSQL local.
+PASS
+320 px · Meus dados, nome seguro, telefone, senha incorreta, conflito de contato, e-mail confirmado, senha e saída durante edição OK
+390 px · Meus dados, nome seguro, telefone, senha incorreta, conflito de contato, e-mail confirmado, senha e saída durante edição OK
+1366 px · Meus dados, nome seguro, telefone, senha incorreta, conflito de contato, e-mail confirmado, senha e saída durante edição OK
+Piloto local · entrada, telefone, troca de sessão, alteração de senha e saída com autenticação simulada OK
+OK | Consulta pública, entrada e nova conferência · normal
+OK | Consulta pública, entrada e nova conferência · ocupado
+OK | Consulta pública, entrada e nova conferência · preco
+OK | Consulta pública, entrada e nova conferência · concorrencia
+OK | Correção de ficha sem conta pela equipe
+Atendimento, recebimento de R$ 42,50, saldo R$ 29,65, desfazer e falta OK
+390 px · serviço, cliente, reserva, despesa e recarga no PostgreSQL
+390 px · aviso de conexão, consulta da agenda e bloqueio de novas reservas durante a queda OK
+390 px · cinco abas, perfil e saída OK
+1366 px · aviso de conexão, consulta da agenda e bloqueio de novas reservas durante a queda OK
+1366 px · cinco abas, perfil e saída OK
+320 px · aviso de conexão, consulta da agenda e bloqueio de novas reservas durante a queda OK
+320 px · cinco abas, perfil e saída OK
+390 px · interrompe sessão automática no cadastro, retoma conta confirmada, limpa após 15 minutos e impede retomada sem confirmação ou com e-mail divergente OK
+Barbeiro inativo fora de novas reservas, nome e cancelamento mantidos na reserva anterior OK
+320 px · simulação de conta sem vínculo, catálogo vazio, lista vazia, dia lotado, saída com atraso, sessão expirada e revogação OK
+Cadastro só em /cliente com opção explícita, ausente no retorno de senha e no pacote da equipe OK
+Piloto local · equipe, verificação em duas etapas, cadastro e feedback habilitados. Avisos desligados e arquivos privados fora das rotas.
+320 px · simulação local OK · ativação restrita, senhas divergentes, senha fraca, ficha recusada e primeira visita, código recusado e nova tentativa, e-mail divergente, aceite explícito, catálogo, reentrada sem convite, limpeza e largura
+390 px · simulação local OK · ativação restrita, senhas divergentes, senha fraca, ficha recusada e primeira visita, código recusado e nova tentativa, e-mail divergente, aceite explícito, catálogo, reentrada sem convite, limpeza e largura
+1366 px · simulação local OK · ativação restrita, senhas divergentes, senha fraca, ficha recusada e primeira visita, código recusado e nova tentativa, e-mail divergente, aceite explícito, catálogo, reentrada sem convite, limpeza e largura
+Dois contextos Chromium · conflito de versão, resposta antiga descartada, rascunho, falha parcial, retorno à aba, consulta periódica e reconexão sem reenvio OK
+320 px · dono true · convites true OK
+1366 px · dono true · convites true OK
+390 px · dono false · convites true OK
+390 px · dono true · convites false OK
+696 verificações de telas e estados, 12 verificações de foco pelo teclado.

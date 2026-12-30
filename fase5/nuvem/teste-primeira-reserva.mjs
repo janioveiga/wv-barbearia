@@ -11,7 +11,7 @@ import {iniciar} from './servidor.mjs'
 
 const {chromium}=createRequire(import.meta.url)('playwright')
 const url='https://abcdefghijklmnopqrst.supabase.co', key='sb_publishable_teste'
-const servidor=iniciar({SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:key},0,{cadastro:true})
+const servidor=iniciar({SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:key},0,{cadastro:true,acesso:true})
 await once(servidor,'listening')
 const base='http://localhost:'+servidor.address().port
 const db='wv-primeira-reserva-'+randomUUID()
@@ -31,7 +31,7 @@ try{
  }
  sql('create role anon;create role authenticated;\n'+ler('../../fase4/perfis-teste.sql')+
      execFileSync('bash',['preparar.sh'],{cwd:import.meta.dirname,encoding:'utf8'})+
-     ['autoatendimento.sql','vinculo.sql','primeiro-cliente.sql'].map(ler).join('\n'))
+     ['autoatendimento.sql','vagas-publicas.sql','vinculo.sql','primeiro-cliente.sql'].map(ler).join('\n'))
  const loja=randomUUID(),dono=randomUUID(),barbeiro=randomUUID(),servico=randomUUID()
  sql(`insert into auth.users(id,email,email_confirmed_at) values ('${dono}','dono@example.org',now());
      insert into lojas(id,nome,aberta) values ('${loja}','WV Barbearia',true);
@@ -64,6 +64,10 @@ try{
     assert.equal(req.method(),'POST')
     assert.equal(req.headers().apikey,key)
     const dados=req.postDataJSON()
+    if(pathname==='/rest/v1/rpc/wv_vagas_publicas'){
+     assert(!req.headers().authorization)
+     return responder(JSON.parse(sql("begin;set local role anon;select public.wv_vagas_publicas(:'acao',:'dados'::jsonb);commit;",'-v','acao='+dados.acao,'-v','dados='+JSON.stringify(dados.dados))))
+    }
     if(pathname==='/auth/v1/signup'){
      assert.deepEqual(dados,{email,password})
      assert(!req.headers().authorization)
@@ -110,6 +114,10 @@ try{
   }
   try{
    await p.goto(base+'/cliente')
+   await p.click('#consultar-vagas')
+   await tela.locator('#cli-dia').fill(dia)
+   await tela.locator('#cli-vagas').getByText('14:00',{exact:true}).click()
+   await botao('Entrar para confirmar').click()
    await p.click('#criar-conta')
    await p.fill('#cadastro [name=email]',email)
    await p.fill('#cadastro [name=password]',password)
@@ -126,12 +134,10 @@ try{
    assert.equal(vinculo(),'0')
    await conferir()
    await p.locator('#nova-ficha').getByRole('button',{name:'Criar ficha e agendar'}).click()
-   await tela.locator('#cli-servico').waitFor()
+   await botao('Confirmar reserva').waitFor()
    assert.equal(vinculo(),'1')
    assert.equal(sql(`select count(*) from clientes where usuario_id='${uid}' and loja_id='${loja}' and nome='${nome}' and email='${email}'`),'1')
-   await tela.locator('#cli-dia').fill(dia)
-   await tela.locator('#cli-vagas').getByText('14:00',{exact:true}).click()
-   await botao('Confirmar reserva').waitFor()
+   assert.match(await tela.innerText(),/14:00/)
    assert.equal(reserva(),'0')
    await botao('Confirmar reserva').click()
    await botao('Remarcar').waitFor()
@@ -150,7 +156,7 @@ try{
    assert.equal(reserva(),'1')
    assert.deepEqual(acoes.filter(a=>a==='ficha'||a==='criar'),['ficha','criar'])
    await conferir()
-   console.log(width+' px OK · conta e confirmação simuladas, ficha sem convite, primeira reserva e reentrada no PostgreSQL local.')
+   console.log(width+' px OK · conta e confirmação simuladas, horário preservado ao cadastrar, ficha sem convite, primeira reserva e reentrada no PostgreSQL local.')
   }finally{await p.close()}
  }
 }finally{

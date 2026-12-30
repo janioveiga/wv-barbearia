@@ -17,9 +17,11 @@ done
  cat historico-feedback.sql feedback.sql teste-historico-feedback.sql teste-feedback.sql
  if [[ "${WV_TESTE_ESCALA:-}" == sim ]]; then cat teste-escala-feedback.sql; fi
  cat autoatendimento.sql teste-autoatendimento.sql
+ cat vagas-publicas.sql teste-vagas-publicas.sql
  cat vinculo.sql teste-vinculo.sql
  cat primeiro-cliente.sql teste-primeiro-cliente.sql
  cat profissionais.sql teste-profissionais.sql
+ cat contatos.sql teste-contatos.sql
  cat teste-historico-turno.sql
  echo "select 'autoatendimento OK' as resultado;"
  cat conferir-turno.sql

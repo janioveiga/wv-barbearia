@@ -6,7 +6,7 @@ O arquivo index.html do pacote completo abre a demonstração local. Os dados s�
 
 O ponto de entrada é fase5/nuvem/piloto.mjs. Ele reúne o cadastro de clientes, a equipe, a verificação em duas etapas e o Feedback do dono. O servidor escuta apenas em 127.0.0.1. Os avisos do WhatsApp ficam desligados. A demonstração HTML e o pacote antigo de equipe continuam independentes.
 
-O piloto pressupõe uma base de teste separada, já configurada com dados fictícios. Não execute scripts de criação de banco em uma instalação existente. Para uma base de teste vazia, consulte fase5/nuvem/LEIA-ME.md. A ordem de referência é a saída de preparar.sh, seguida de autoatendimento.sql, vinculo.sql, primeiro-cliente.sql, profissionais.sql, historico-feedback.sql e feedback.sql. Antes de aplicar qualquer mudança em uma base já usada, confira as versões instaladas e valide a restauração de uma cópia. Nunca carregue os testes SQL no serviço real.
+O piloto pressupõe uma base de teste separada, já configurada com dados fictícios. Não execute scripts de criação de banco em uma instalação existente. Para uma base de teste vazia, consulte fase5/nuvem/LEIA-ME.md. A ordem de referência é a saída de preparar.sh, seguida de autoatendimento.sql, vinculo.sql, primeiro-cliente.sql, profissionais.sql, historico-feedback.sql, feedback.sql, vagas-publicas.sql e contatos.sql. Antes de aplicar qualquer mudança em uma base já usada, confira as versões instaladas e valide a restauração de uma cópia. Nunca carregue os testes SQL no serviço real.
 
 Com Node.js 24, SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY do ambiente de testes configurados fora do código, execute na raiz do projeto
 
@@ -29,6 +29,9 @@ Use um ambiente com os recursos de desenvolvimento do projeto e a imagem postgre
     node teste-piloto.mjs
     node teste-retomar-cadastro.mjs
     node teste-primeira-reserva.mjs
+    node teste-acesso-publico.mjs
+    node teste-meus-dados.mjs
+    node teste-painel.mjs
     node teste-api-feedback.mjs
     node teste-feedback-painel.mjs
     WV_TESTE_ESCALA=sim bash teste-banco.sh
@@ -48,3 +51,17 @@ A agenda continua carregando os últimos 120 dias. A consulta em fase5/nuvem/age
 A taxa de retorno observa clientes com primeira visita entre 60 e 31 dias atrás e conta uma nova visita em outro dia até o 30º dia, inclusive. Duas visitas no mesmo dia, faltas e cancelamentos não contam como retorno. A unidade de análise é o profissional. A qualidade depende do histórico efetivamente registrado.
 
 Para repetir os testes locais, use `bash fase5/nuvem/teste-banco.sh` e `node wv/test-recorrencia.cjs`. Use apenas banco descartável para o ensaio.
+
+## Piloto 04 • acesso e clientes
+
+Na rota /cliente do piloto integrado, use **Ver horários sem entrar**. Escolha serviço, profissional ou qualquer disponível, data e hora. **Entrar para confirmar** leva à entrada ou à criação de conta. A escolha fica apenas na memória dessa aba. Não recarregue nem feche a página durante a identificação. A consulta não bloqueia o horário. O sistema confere novamente disponibilidade, preço e duração antes da confirmação. Se a vaga for ocupada, escolha outra.
+
+Após entrar, abra **Meus dados**. O nome pode ser editado diretamente. Para trocar telefone, e-mail ou senha, confirme a senha atual. O telefone é só para contato. A alteração de e-mail precisa de confirmação pelo serviço de autenticação. Depois da confirmação, entre com o novo endereço e abra Meus dados para sincronizar a ficha. A troca de senha encerra a sessão atual. As reservas continuam vinculadas à mesma ficha.
+
+Na área da equipe, em **Clientes**, abra uma ficha sem conta e escolha **Corrigir cadastro**. A equipe autorizada só pode corrigir os dados dessa ficha. Fichas vinculadas à conta de um cliente não podem ser alteradas por essa opção.
+
+### Cuidados na instalação de teste
+
+A versão depende das funções de vagas e contato e da atualização de cadastros.sql. Para uma instalação anterior, valide as alterações primeiro em outra base, incluindo as versões anteriores da agenda. Não execute preparar.sh em uma instalação já utilizada. A consulta sem login exige uma única loja e só devolve dados comerciais e vagas. A função de leitura fica disponível ao visitante se a migração for aplicada, mesmo que o botão esteja oculto. Para desativá-la, revogue a execução de public.wv_vagas_publicas(text,jsonb) para anon e authenticated.
+
+As verificações locais não substituem a configuração de confirmação segura de e-mail, limites de consultas públicas, proteção contra abuso e testes com contas e aparelhos reais. Valide a presença do método e do horário de autenticação por senha no token do Supabase. Teste as mensagens de confirmação nos dois endereços e a opção de redefinição antes do uso com clientes reais. O HTML avulso é uma demonstração e não oferece essas integrações.

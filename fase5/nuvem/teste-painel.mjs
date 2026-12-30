@@ -6,7 +6,7 @@ import {once} from 'node:events'
 import {randomUUID} from 'node:crypto'
 const {chromium}=createRequire(import.meta.url)('playwright')
 const url='https://abcdefghijklmnopqrst.supabase.co'
-const server=iniciar({SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_teste'},0)
+const server=iniciar({SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_teste'},0,{cadastro:true,acesso:true})
 await once(server,'listening')
 const base='http://localhost:'+server.address().port
 const db='wv-integracao-'+randomUUID()
@@ -26,6 +26,7 @@ try{
  insert into auth.users(id,email_confirmed_at) values ('${dono}',now()),('${barbeiro}',now());
  insert into lojas(id,nome) values ('${loja}','WV teste');
  insert into profissionais(loja_id,usuario_id,nome,dono) values ('${loja}','${dono}','João',true),('${loja}','${barbeiro}','Barbeiro',false);`)
+ for(const a of ['autoatendimento.sql','vinculo.sql','primeiro-cliente.sql','profissionais.sql','contatos.sql'])sql(execFileSync('cat',[a],{cwd:import.meta.dirname,encoding:'utf8'}))
  for(const [width,uid] of [[390,dono],[1366,dono],[320,barbeiro]]){
   const p=await browser.newPage({viewport:{width,height:850}})
   const errors=[]
@@ -75,6 +76,13 @@ try{
    await f.locator('#eqContact').fill('cliente@example.org')
    await f.locator('#sheet form button.primary').click()
    await f.locator('#sheet').waitFor({state:'hidden'})
+   await f.locator('#eqList button').first().click()
+   await click('Corrigir cadastro')
+   await f.locator('#eqContact').fill('corrigido@example.org')
+   await click('Salvar cadastro')
+   await f.locator('#sheet').waitFor({state:'hidden'})
+   assert.equal(sql('select email from clientes'),'corrigido@example.org')
+   console.log('OK | Correção de ficha sem conta pela equipe')
    await click('Agenda')
    await click('Novo horário')
    await f.locator('#eqName').fill("João D'Ávila")

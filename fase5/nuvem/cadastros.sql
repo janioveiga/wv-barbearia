@@ -61,9 +61,10 @@ begin
 
  -- O cursor delimita a página. A autorização é reaplicada em cada consulta.
  select coalesce(jsonb_agg(jsonb_build_object(
-   'id',c.id,'name',c.nome,'contact',coalesce(c.email,c.telefone)) order by c.id),'[]'::jsonb)
+   'id',c.id,'name',c.nome,'contact',coalesce(c.email,c.telefone))
+   || case when c.usuario_id is null then '{}'::jsonb else '{"linked":true}'::jsonb end order by c.id),'[]'::jsonb)
  into itens from (
-   select c.id,c.nome,c.email,c.telefone from public.clientes c
+   select c.id,c.nome,c.email,c.telefone,c.usuario_id from public.clientes c
    where c.loja_id=unidade and (depois is null or c.id>depois) and (chave is null or c.id=chave)
     and ((perfil->>'dono')::boolean or c.cadastrado_por=autor or exists (
      select from public.reservas r where r.loja_id=unidade and r.cliente_id=c.id and r.profissional_id=profissional))

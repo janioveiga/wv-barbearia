@@ -182,7 +182,7 @@ function eqRows(q){
 }
 function eqHistory(i){
  const rows=bookings.filter(b=>b.clientId===i).sort((a,b)=>b.day-a.day||clock(b.time)-clock(a.time))
- modal(people[i],`<p class="muted">${esc(eqContactLabel(i))}</p>`+ (nuvem?botaoConvite(i):'')+ (rows.map(b=>`<p style="border-top:1px solid var(--line);padding-top:12px">${dateLabel(b.day)} · ${b.time} · ${esc(b.status)}<br><span class="muted">${esc(services[b.service].name)} · ${money(b.price)}</span></p>`).join('')||'<p>Ainda sem horários.</p>'))
+ modal(people[i],`<p class="muted">${esc(eqContactLabel(i))}</p>`+ (nuvem&&!fichasVinculadas.has(i)?botaoConvite(i)+(acessoAtivo&&!offline?`<button onclick="corrigirFicha(${i})">Corrigir cadastro</button>`:''):'')+ (rows.map(b=>`<p style="border-top:1px solid var(--line);padding-top:12px">${dateLabel(b.day)} · ${b.time} · ${esc(b.status)}<br><span class="muted">${esc(services[b.service].name)} · ${money(b.price)}</span></p>`).join('')||'<p>Ainda sem horários.</p>'))
 }
 function eqNew(){
  if(offline||role==='Cliente')return
@@ -194,4 +194,40 @@ async function eqAdd(){
  closeModal()
  render()
  toast('Cliente cadastrado.')
+}
+
+function corrigirFicha(i){
+ if(!acessoAtivo||offline||localBusy||fichasVinculadas.has(i))return
+ const id=[...localIndices].find(([,n])=>n===i)?.[0]
+ if(!id)return
+ modal('Corrigir cadastro',`<form id="corrigir-ficha" class="stack">
+ <label>Nome<input id="eqName" maxlength="50" autocomplete="off" required></label>${eqContactField}
+ <p class="muted">Confira com o cliente antes de substituir o contato. As reservas serão mantidas.</p>
+ <output role="alert" class="accent"></output><button class="primary">Salvar cadastro</button></form>`)
+ $('eqName').value=people[i]
+ $('eqContact').value=eqContactLabel(i)
+ const form=$('corrigir-ficha'),erro=form.querySelector('output'),botao=form.querySelector('button')
+ form.onsubmit=async evento=>{
+  evento.preventDefault()
+  if(localBusy||offline)return
+  const nome=eqClean($('eqName').value),contato=eqContactKey($('eqContact').value)
+  if(!nome||!contato){erro.textContent='Confira o nome e o contato informado.';return}
+  localBusy=botao.disabled=true
+  try{
+   const {status,resultado}=await consultarEquipe('clientes','corrigir',{id,nome,contato})
+   if(status!==200||!resultado?.ok){
+    erro.textContent=status===403?'Esta ficha já tem uma conta ou não está disponível para edição.':
+      status===409?'O contato já está cadastrado.':'Confira o nome e o contato.'
+    return
+   }
+   people[i]=nome
+   eqContacts.set(i,contato)
+   for(const b of bookings)if(b.clientId===i)b.name=nome
+   if(form.isConnected)closeModal()
+   renderPreservandoBusca()
+   toast('Cadastro atualizado.')
+   agendarLeitura()
+  }catch{erro.textContent='Não foi possível confirmar a alteração. Atualize a lista antes de tentar novamente.'}
+  finally{localBusy=botao.disabled=false}
+ }
 }

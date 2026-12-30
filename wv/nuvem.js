@@ -1,5 +1,5 @@
 // Adaptador do painel isolado. Não armazena credenciais.
-let avisosAtivos=!nuvem,gestaoAtiva=false,convitesAtivos=false,portaEquipe,profissional='',pedido=0
+let acessoAtivo=false,avisosAtivos=!nuvem,gestaoAtiva=false,convitesAtivos=false,portaEquipe,profissional='',pedido=0
 const respostas=new Map()
 function consultarEquipe(recurso,acao='ler',dados={}){
  if(offline)return Promise.resolve({status:503})
@@ -78,7 +78,7 @@ async function atualizarPainel(){
   if(!estado||!clientes||!agenda)throw Error()
   if(document.hidden||offline||revisao!==revisaoPainel)return
   if(localBusy||emEdicao()){adiado=true;return}
-  const antes=JSON.stringify([services,people,[...eqContacts],bookings,settings,blocks,metExpenses])
+  const antes=JSON.stringify([services,people,[...eqContacts],[...fichasVinculadas],bookings,settings,blocks,metExpenses])
   services.splice(0,services.length,...catalogo)
   applyClients(clientes)
   applyAgenda(agenda.agenda,role)
@@ -88,7 +88,7 @@ async function atualizarPainel(){
   metExpenses.length=0
   for(const d of estado.expenses)metExpenses.push(d)
   const coletivo=$('dados-equipe')||$('ver-agendas')?.getAttribute('aria-pressed')==='true'
-  if(coletivo||antes!==JSON.stringify([services,people,[...eqContacts],bookings,settings,blocks,metExpenses]))renderPreservandoBusca()
+  if(coletivo||antes!==JSON.stringify([services,people,[...eqContacts],[...fichasVinculadas],bookings,settings,blocks,metExpenses]))renderPreservandoBusca()
  }catch{
   if(!offline&&!document.hidden&&!emEdicao()&&revisao===revisaoPainel)
    toast('Não foi possível atualizar os dados. Confira a conexão antes de continuar.')
@@ -119,6 +119,7 @@ function iniciarEquipe(){
   historyEnabled=e.data.historico===true
   role=e.data.dono?'Dono':'Barbeiro'
   fbAtivo=e.data.feedback===true&&e.data.dono===true
+  acessoAtivo=e.data.acesso===true
   avisosAtivos=e.data.avisos===true
   gestaoAtiva=e.data.dono===true&&e.data.equipe===true
   convitesAtivos=e.data.dono===true&&e.data.convites===true

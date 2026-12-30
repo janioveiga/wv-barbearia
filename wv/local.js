@@ -82,7 +82,7 @@ async function startWV(){
 }
 
 // A posição na lista é local. O UUID nunca depende da ordem dos resultados.
-const localIndices=new Map()
+const localIndices=new Map(),fichasVinculadas=new Set()
 async function localClients(profileName,customer,stage=false,background=false){
  if(!wvLocal)return true
  if(localBusy||offline)return false
@@ -162,13 +162,15 @@ async function localRegister(name,contact){
 }
 
 function applyClients(rows){
+  fichasVinculadas.clear()
   for(const i of localIndices.values()){
    delete people[i]
    eqContacts.delete(i)
   }
-  for(const {id,name,contact} of rows){
+  for(const {id,name,contact,linked} of rows){
    if(!localIndices.has(id))localIndices.set(id,people.length)
    const i=localIndices.get(id)
+   if(linked)fichasVinculadas.add(i)
    people[i]=name
    eqContacts.set(i,contact)
   }

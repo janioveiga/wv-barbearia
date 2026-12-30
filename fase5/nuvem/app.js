@@ -82,7 +82,35 @@ if(cliente){
  css.href='/cliente.css'
  document.head.append(css)
 }
+const consultarVagas=el('consultar-vagas')
+let escolhaPendente=null,limparDados
+if(consultarVagas)consultarVagas.onclick=async()=>{
+ if(token||principal.hidden||login.hidden)return
+ consultarVagas.disabled=true
+ try{
+  const {abrirCliente}=await import('./cliente.js')
+  if(token||principal.hidden||login.hidden||sair.disabled)return
+  login.elements.password.value=''
+  const area=document.createElement('section')
+  area.id='cliente'
+  document.body.append(area)
+  principal.hidden=true
+  const entrar=dados=>{
+   if(!area.isConnected)return
+   escolhaPendente=dados
+   fecharCliente()
+   aviso.textContent=dados?'Entre ou crie sua conta. Vamos conferir o horário novamente antes de confirmar.':''
+   login.elements.email.focus()
+  }
+  desmontar=abrirCliente((acao,dados)=>enviar('/rest/v1/rpc/wv_vagas_publicas',{acao,dados}),
+   ()=>{entrar(null);aviso.textContent='A consulta de horários está indisponível.'},{visitante:entrar})
+ }catch{fecharCliente();aviso.textContent='Não foi possível abrir a agenda.'}
+ finally{consultarVagas.disabled=false}
+}
 function fecharCliente(){
+ limparDados?.()
+ limparDados=null
+ el('area-dados')?.remove()
  desmontar?.()
  desmontar=null
  el('cliente')?.remove()
@@ -180,7 +208,7 @@ async function abrirReservas(){
  area.id='cliente'
  area.setAttribute('aria-label','Reservas')
  document.body.append(area)
- const sessao=token
+ let sessao=token
  const ativa=()=>area.isConnected&&token===sessao
  const expirarSessao=()=>{
   if(!ativa())return
@@ -206,7 +234,37 @@ async function abrirReservas(){
    throw e
   }
  }
- desmontar=abrirCliente(rpc,expirarSessao,{avisosAtivos:config.avisos===true})
+ if(config.acesso){
+  const {meusDados}=await import('./meus-dados.js')
+  if(!ativa())return
+  const bloco=document.createElement('div')
+  bloco.id='area-dados'
+  area.before(bloco)
+  const vigente=async(...args)=>{
+   if(!ativa())throw Error()
+   const resultado=await enviar(...args)
+   if(!ativa())throw Error()
+   return resultado
+  }
+  async function reautenticar(senha){
+   const usuario=await vigente('/auth/v1/user',undefined,'GET')
+   if(!usuario?.email||!usuario.id)throw Error()
+   const nova=await vigente('/auth/v1/token?grant_type=password',{email:usuario.email,password:senha})
+   if(!nova?.access_token||nova.user?.id!==usuario.id||!ativa())throw Object.assign(Error(),{status:400})
+   // A saída local captura o token anterior antes da troca de sessão.
+   const anterior=enviar('/auth/v1/logout?scope=local',{}).catch(()=>{})
+   token=sessao=nova.access_token
+   await anterior
+   if(!ativa())throw Error()
+  }
+  limparDados=meusDados({area:bloco,enviar:vigente,reautenticar,sair:async mensagem=>{
+   if(!ativa())return
+   await encerrar()
+   aviso.textContent=mensagem
+  }})
+ }
+ desmontar=abrirCliente(rpc,expirarSessao,{avisosAtivos:config.avisos===true,retomar:escolhaPendente})
+ escolhaPendente=null
  principal.hidden=true
  sair.hidden=false
 }
@@ -217,7 +275,7 @@ function turno(dados){
 // A sessão fica na página de acesso. O painel recebe apenas dados da equipe.
 let canal
 const operacoes={
- profissionais:['ler','criar','renomear','resumo','revogar'],convite:['criar'],estado:['ler','loja','despesas','meta'],clientes:['ler','criar'],
+ profissionais:['ler','criar','renomear','resumo','revogar'],convite:['criar'],estado:['ler','loja','despesas','meta'],clientes:['ler','criar','corrigir'],
  servicos:['ler','criar','editar'],agenda:['ler','criar','alterar'],
  feedback:['ler','salvar','restaurar','exportar'],avisos:['ler','salvar'],historico:['ler'],pausas:['ler','bloquear','desbloquear'],turno:['ler','salvar']
 }
@@ -282,7 +340,7 @@ addEventListener('message',evento=>{
  try{tema=localStorage.getItem('wv.theme')}catch{}
  const convites=config.convites===true&&perfil.dono===true
  const equipe=config.equipe===true&&perfil.dono===true
- porta.postMessage({equipe,convites,feedback:feedbackAtivo(),avisos:config.avisos===true,historico:config.equipe===true,dono:perfil.dono,nome:perfil.nome,tema})
+ porta.postMessage({equipe,convites,acesso:config.acesso===true,feedback:feedbackAtivo(),avisos:config.avisos===true,historico:config.equipe===true,dono:perfil.dono,nome:perfil.nome,tema})
  canal.onmessage=async({data})=>{
   if(token!==sessao||!token||!painel.isConnected)return
   const {id,recurso,acao,dados}=data
@@ -294,6 +352,10 @@ addEventListener('message',evento=>{
   if(typeof recurso!=='string'||!Object.hasOwn(operacoes,recurso)||!operacoes[recurso].includes(acao))return
   const responder=(status,resultado)=>porta.postMessage({id,status,resultado})
   try{
+   if(recurso==='clientes'&&acao==='corrigir'){
+    if(!config.acesso)return responder(403)
+    return responder(200,await enviar('/rest/v1/rpc/wv_corrigir_ficha',{dados}))
+   }
    if(recurso==='feedback'){
     if(!feedbackAtivo())return responder(403)
     if(!feedbackValido(acao,dados))return responder(422)

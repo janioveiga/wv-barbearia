@@ -31,11 +31,15 @@ function fim(hora,min){
  return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
 }
 
-export function abrirCliente(rpc,encerrar,{avisosAtivos=false}={}){
+export function abrirCliente(rpc,encerrar,{avisosAtivos=false,visitante=null,retomar=null}={}){
  const raiz=document.getElementById('cliente')
  const loja=criar('div','cli-loja')
  const agendar=botao('Agendar',()=>agenda())
  const minhas=botao('Minhas reservas',()=>carregar(true))
+ if(visitante){
+  minhas.textContent='Entrar ou criar conta'
+  minhas.onclick=()=>visitante(null)
+ }
  const abas=criar('nav','',agendar,minhas)
  abas.setAttribute('aria-label','Reservas')
  const aviso=criar('p','','Carregando agenda…')
@@ -83,6 +87,25 @@ export function abrirCliente(rpc,encerrar,{avisosAtivos=false}={}){
    if(!profissional(barbeiro)||profissional(barbeiro).active===false)barbeiro=''
    const estado=criar('span',dados.open?'aberta':'fechada',dados.open?'Aberta':'Fechada')
    loja.replaceChildren(criar('strong','',dados.name),estado)
+   if(retomar&&!naLista){
+    const escolha=retomar
+    retomar=null
+    const s=corte(escolha.service)
+    if(s)servico=s.id
+    const p=profissional(escolha.professional)
+    if(p&&p.active!==false)barbeiro=p.id
+    if(escolha.date>=dados.today)dia=escolha.date
+    if(!s||dia!==escolha.date||barbeiro!==(escolha.professional||'')||
+       s.min!==escolha.expectedMinutes||Math.round(s.price*100)!==escolha.expectedCents){
+     return agenda(null,'O serviço, o profissional ou a data mudou. Confira as opções novamente.')
+    }
+    const pedido={service:servico,date:dia}
+    if(barbeiro)pedido.professional=barbeiro
+    const vagas=await rpc('vagas',pedido)
+    if(n!==leitura)return
+    if(!vagas.times.includes(escolha.time))return agenda(null,'Esse horário não está mais disponível. Escolha outro horário.')
+    return revisao('criar',null,dia,escolha.time)
+   }
    if(naLista)reservas(lista.bookings,mensagem)
    else agenda(null,mensagem)
   }catch(e){
@@ -262,7 +285,8 @@ export function abrirCliente(rpc,encerrar,{avisosAtivos=false}={}){
   if(!original&&barbeiro)dados.professional=barbeiro
   const rotulo={criar:'Confirmar reserva',remarcar:'Confirmar remarcação',cancelar:'Confirmar cancelamento'}
   painel.append(criar('div','cli-acoes',
-   botao(rotulo[acao],()=>salvar(acao,dados),'cli-principal'),
+   visitante?botao('Entrar para confirmar',()=>visitante(dados),'cli-principal'):
+    botao(rotulo[acao],()=>salvar(acao,dados),'cli-principal'),
    botao('Voltar',()=>cancelar?carregar(true):agenda(original))))
   exibir(painel)
  }
