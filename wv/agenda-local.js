@@ -11,7 +11,7 @@ function applyAgenda(data,profileName){
    if(!localIds.has(row.id))localIds.set(row.id,++seq)
    return {id:localIds.get(row.id),uuid:row.id,version:row.version,client:row.client,
     clientId:localIndices.get(row.client)??row.client,day:metFromDate(row.date),time:row.time,
-    name:row.name,service:row.service,price:row.price,min:row.min,prep:row.prep,
+    priorVisit:row.priorVisit,name:row.name,service:row.service,price:row.price,min:row.min,prep:row.prep,
     status:localStatuses[row.status],paid:row.paid,receivedDay:row.receivedDate?metFromDate(row.receivedDate):null}
   })
  bookings.splice(0,bookings.length,...records,...drafts)

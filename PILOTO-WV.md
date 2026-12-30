@@ -40,3 +40,11 @@ O teste de escala usa uma reserva de 40 minutos a cada 45 minutos em 26 dias men
 ## Reversão
 
 Pare o piloto para retirar o acesso às rotas locais. Desabilitar a tela não revoga a função no banco. Se a função tiver sido publicada em um ambiente de teste, o administrador deve revogar a execução de public.wv_feedback(text,jsonb) e wv_interno.gerir_feedback(text,jsonb) de authenticated na mesma transação e conferir a negação. Preserve o histórico até a revisão da retenção. O primeiro piloto publicado está no commit dc07110 da branch main.
+
+## Piloto 03 • clientes novos e recorrentes
+
+A agenda continua carregando os últimos 120 dias. A consulta em fase5/nuvem/agenda.sql informa se aquele cliente já tinha concluído algum atendimento com o mesmo profissional antes da janela. A tela usa essa informação para evitar a classificação incorreta de visitas antigas. Enquanto a base conectada ainda usar a consulta anterior, a tela avisa da limitação.
+
+A taxa de retorno observa clientes com primeira visita entre 60 e 31 dias atrás e conta uma nova visita em outro dia até o 30º dia, inclusive. Duas visitas no mesmo dia, faltas e cancelamentos não contam como retorno. A unidade de análise é o profissional. A qualidade depende do histórico efetivamente registrado.
+
+Para repetir os testes locais, use `bash fase5/nuvem/teste-banco.sh` e `node wv/test-recorrencia.cjs`. Use apenas banco descartável para o ensaio.

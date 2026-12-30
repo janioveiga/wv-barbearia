@@ -1,4 +1,8 @@
 -- Após piloto.sql e desempenho.sql. As chamadas não aceitam identificação da equipe.
+-- Evita trazer reservas antigas para o aparelho apenas para classificar o cliente.
+create index if not exists reservas_visitas_anteriores_idx
+ on public.reservas(loja_id,profissional_id,cliente_id,inicio) where status='concluido';
+
 create or replace function wv_interno.validar_agenda(dados jsonb,campos text[])
 returns void language plpgsql set search_path='' as $$
 declare
@@ -70,6 +74,10 @@ begin
  select jsonb_build_object('bookings',coalesce(jsonb_agg(jsonb_build_object(
    'date',to_char(r.inicio,'YYYY-MM-DD'),'time',to_char(r.inicio,'HH24:MI'),
    'min',r.duracao,'prep',r.preparo,'id',r.id,'client',r.cliente_id,'name',c.nome,
+   'priorVisit',exists(select from public.reservas anterior
+     where anterior.loja_id=r.loja_id and anterior.profissional_id=r.profissional_id
+       and anterior.cliente_id=r.cliente_id and anterior.status='concluido'
+       and anterior.inicio<hoje-120),
    'service',r.servico_id,'status',r.status,'paid',p.reserva_id is not null,'version',r.versao,
    'receivedDate',to_char(p.recebido_em,'YYYY-MM-DD'),'price',r.preco/100.0
  ) order by r.inicio,r.id),'[]'::jsonb))

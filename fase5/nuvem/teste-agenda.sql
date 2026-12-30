@@ -104,7 +104,7 @@ begin
  perform public.wv_agenda('alterar',edicao||'{"time":"11:00"}');
  begin perform public.wv_agenda('alterar',edicao); raise exception 'Versão desatualizada';
  exception when serialization_failure then null; end;
- historica:=(a#>'{bookings,0}')-array['name','price','min','prep','receivedDate'];
+ historica:=(a#>'{bookings,0}')-array['name','price','min','prep','receivedDate','priorVisit'];
  a:=public.wv_agenda('alterar',historica||'{"status":"concluido","paid":true}');
  if a#>>'{bookings,0,receivedDate}' is distinct from hoje::text or a#>>'{bookings,0,paid}' is distinct from 'true'
  then raise exception 'Recebimento'; end if;

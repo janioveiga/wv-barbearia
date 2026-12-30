@@ -83,3 +83,26 @@ OK | Cópia GPG por chave pública, restauração do piloto e comparação de da
 NOTICE:  OK | Contas vinculadas, segundo fator da equipe e permissões essenciais conferidos.
 OK | Restauração bloqueada no ensaio sem contas, segundo fator ou confirmação e com acesso direto indevido
 OK | Perfis simulados após recuperar identidades em separado. Caixa, feedback, agenda, catálogo e isolamento verificados
+
+Piloto 03 • PostgreSQL temporário e Chromium. Identidade simulada.
+NOTICE:  OK | Visita de 200 dias, falta antiga, escopo profissional e janela preservada
+NOTICE:  OK | Agenda, pausas, isolamento, horário, preparo, versão, pagamento e estorno
+NOTICE:  OK | 205 reservas em três páginas sem repetição e cursor isolado por perfil
+320 OK | cliente antigo, visitas repetidas, retorno em 30 e 31 dias, falta e histórico vazio
+390 OK | cliente antigo, visitas repetidas, retorno em 30 e 31 dias, falta e histórico vazio
+1366 OK | cliente antigo, visitas repetidas, retorno em 30 e 31 dias, falta e histórico vazio
+320 OK • caixa, margem, lucro, prejuízo, categorias, clientes, data brasileira, turno alterado, seleção pelo teclado e perfis
+390 OK • caixa, margem, lucro, prejuízo, categorias, clientes, data brasileira, turno alterado, seleção pelo teclado e perfis
+768 OK • caixa, margem, lucro, prejuízo, categorias, clientes, data brasileira, turno alterado, seleção pelo teclado e perfis
+1366 OK • caixa, margem, lucro, prejuízo, categorias, clientes, data brasileira, turno alterado, seleção pelo teclado e perfis
+Dois contextos Chromium · conflito de versão, resposta antiga descartada, rascunho, falha parcial, retorno à aba, consulta periódica e reconexão sem reenvio OK
+696 verificações de telas e estados, 12 verificações de foco pelo teclado.
+Atendimento, recebimento de R$ 42,50, saldo R$ 29,65, desfazer e falta OK
+390 px · serviço, cliente, reserva, despesa e recarga no PostgreSQL
+390 px · aviso de conexão, consulta da agenda e bloqueio de novas reservas durante a queda OK
+390 px · cinco abas, perfil e saída OK
+1366 px · aviso de conexão, consulta da agenda e bloqueio de novas reservas durante a queda OK
+1366 px · cinco abas, perfil e saída OK
+320 px · aviso de conexão, consulta da agenda e bloqueio de novas reservas durante a queda OK
+320 px · cinco abas, perfil e saída OK
+PASS

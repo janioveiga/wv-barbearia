@@ -1538,14 +1538,20 @@ function metricas() {
   const prior=start-(end-start+1)
   const previous=total(all.filter(b=>b.day>=prior&&b.day<start))
   const count=status=>bookings.filter(b=>inRange(b)&&b.status===status).length
-  const unique=list=>new Set(list.map(b=>b.clientId))
-  const visitors=unique(done), past=unique(all.filter(b=>b.day<start))
-  const repeat=[...visitors].filter(name=>past.has(name)).length
-  const base=all.filter(b=>b.day>=-60&&b.day<=-31&&!all.some(x=>x.clientId===b.clientId&&x.day<b.day)).sort((a,b)=>a.day-b.day)
-  const returned=[...unique(base)].filter(name=>{
-    const first=base.find(b=>b.clientId===name).day
-    return all.some(b=>b.clientId===name&&b.day>first&&b.day<=first+30)
-  }).length
+  // A agenda do piloto só traz 120 dias. O banco indica se houve visita antes disso.
+  const visitors=new Set(done.map(b=>b.clientId))
+  const firstVisit=new Map()
+  for(const b of all){
+    const first=b.priorVisit ? -Infinity : b.day
+    firstVisit.set(b.clientId,Math.min(firstVisit.get(b.clientId)??Infinity,first))
+  }
+  const repeat=[...visitors].filter(id=>firstVisit.get(id)<start).length
+  const base=[...firstVisit.values()].filter(day=>day>=-60&&day<=-31).length
+  const returned=new Set(all.filter(b=>{
+    const first=firstVisit.get(b.clientId)
+    return first>=-60&&first<=-31&&b.day>first&&b.day<=first+30
+  }).map(b=>b.clientId)).size
+  const historicoLimitado=nuvem&&all.some(b=>typeof b.priorVisit!=='boolean')
   const duration=b=>(b.min??services[b.service].min)+(b.prep??settings.prep)
   const shifts=Array.from({length:1+end-start},(_,i)=>metricShift(start+i)).filter(Boolean)
   const opening=shifts.length?Math.min(...shifts.map(s=>s.start)):settings.start
@@ -1607,10 +1613,10 @@ ${equipe?'<p class="muted">Veja o saldo, o lucro e as despesas em Ver equipe.</p
 ${financeiro?metBalance(income,cost,done.length):metVisitSummary(done.length,income)}
 <section class="panel metPeople"><h2>Clientes e retorno</h2>
 ${metVisitors(visitors.size,repeat)}
-${nuvem?'<p class="muted">Clientes novos e retornos consideram os últimos 120 dias da sua agenda.</p>':''}
-<p class="muted">Clientes recorrentes já tinham vindo antes do período escolhido.</p>
-<details><summary>Retorno em 30 dias · ${metRatio(returned,unique(base).size)}</summary>
-<p class="muted">${returned} de ${unique(base).size} clientes que vieram pela primeira vez entre ${metDateLabel(-60)} e ${metDateLabel(-31)} voltaram em até 30 dias. Essa janela é calculada a partir de hoje.</p></details></section>
+${historicoLimitado?'<p class="muted">Esta versão do banco só informa os últimos 120 dias. Clientes antigos podem aparecer como novos.</p>':''}
+<p class="muted">Clientes recorrentes já tinham concluído um atendimento com você antes do período escolhido.</p>
+<details><summary>Retorno em 30 dias · ${metRatio(returned,base)}</summary>
+<p class="muted">${returned} de ${base} clientes que vieram pela primeira vez entre ${metDateLabel(-60)} e ${metDateLabel(-31)} voltaram em até 30 dias. Essa janela é calculada a partir de hoje.</p></details></section>
 ${financeiro?metBreakdown(expenses,cost):''}</div>
 ${metForecastReport()}
 <details class="report"><summary>Ocupação, faltas e cancelamentos</summary>
@@ -2321,7 +2327,7 @@ function applyAgenda(data,profileName){
    if(!localIds.has(row.id))localIds.set(row.id,++seq)
    return {id:localIds.get(row.id),uuid:row.id,version:row.version,client:row.client,
     clientId:localIndices.get(row.client)??row.client,day:metFromDate(row.date),time:row.time,
-    name:row.name,service:row.service,price:row.price,min:row.min,prep:row.prep,
+    priorVisit:row.priorVisit,name:row.name,service:row.service,price:row.price,min:row.min,prep:row.prep,
     status:localStatuses[row.status],paid:row.paid,receivedDay:row.receivedDate?metFromDate(row.receivedDate):null}
   })
  bookings.splice(0,bookings.length,...records,...drafts)
