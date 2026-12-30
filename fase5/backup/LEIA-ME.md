@@ -78,3 +78,9 @@ O ensaio local empacota o arquivo cifrado e o manifesto em ZIP e restaura o que 
 O repositório privado de recuperação está preparado. A rotina de cópia continua fora do diretório de execução. A consulta manual de disponibilidade fica apenas no repositório privado. Ela utiliza informações do GitHub sobre a execução e o arquivo, sem baixar o banco. A ausência de uma execução agendada válida não pode ser compensada por um ensaio manual.
 
 Confira a última tentativa, o horário da última cópia que ainda consta como disponível e o resultado do último ensaio de recuperação. São três informações diferentes. A consulta considera uma cópia atrasada após 26 horas da criação do arquivo. Esse limite dá duas horas de tolerância ao horário diário previsto. Não há garantia de disponibilidade durante esse intervalo. Se a última tentativa falhar, preserve a última cópia válida e investigue antes da expiração. Se a consulta for inconclusiva, confira as permissões e a conexão.
+
+## Piloto 10 • Conferência financeira
+
+O ensaio local agora mantém um serviço pago e outro ainda a receber, além de falta, cancelamento e despesa. Rode `bash fase5/backup/teste.sh` na raiz. O teste falha se houver divergência entre os estados ou valores esperados e o banco restaurado. O valor faturado considera os dois serviços concluídos. O caixa considera o único recebimento e a despesa.
+
+O ensaio externo pontual de 30/12/2026 usou apenas dados fictícios. A passagem por tabelas temporárias comprovou a integridade do transporte e permitiu comparar a amostra financeira no Supabase. O arquivo não foi guardado para recuperação futura. O banco completo foi restaurado em PostgreSQL local. Não use o editor SQL para transportar dados reais, pois consultas podem constar de registros operacionais. Uma validação de produção ainda exige destino privado durável, restauração integral em ambiente isolado e verificação de autenticação.

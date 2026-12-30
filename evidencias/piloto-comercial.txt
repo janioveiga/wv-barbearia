@@ -164,3 +164,7 @@ fase5/backup/teste.sh passou com PostgreSQL 17 em contêiner sem rede. A cópia 
 
 Piloto 09 | Infraestrutura de recuperação
 Destino privado confirmado antes e depois da publicação do código de recuperação. Nove testes locais da consulta de disponibilidade passaram, incluindo permissões, arquivo de outra tentativa, vencimento e falha recente. A consulta ao GitHub encontrou o agendamento desligado e nenhum arquivo de backup. Não houve envio de banco, ensaio externo de restauração nem execução automática.
+
+Piloto 10 | Ensaio externo pontual com dados fictícios
+Um ZIP cifrado de 228658 bytes passou por 13 blocos em tabelas temporárias do Supabase. Comparação byte por byte aprovada. A cópia devolvida foi restaurada em outro banco PostgreSQL 17 local. O teste comparou dados, estrutura e permissões. Uma projeção numérica dos registros recuperados foi conferida separadamente em tabelas temporárias no Supabase. Foram 206 reservas, dois atendimentos concluídos, uma falta, um cancelamento, R$ 91,80 faturados, R$ 45,90 recebidos e R$ 15,90 de despesas. Após a reversão, nenhuma tabela de ensaio permaneceu. O teste local independente também passou.
+O envio de anexo a um rascunho privado do GitHub falhou. O rascunho foi removido. Nenhuma execução do GitHub Actions. Sem cópia externa persistente, recuperação integral no Supabase ou login real. A versão publicada de teste.sh continua inteiramente local.

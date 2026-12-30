@@ -64,6 +64,15 @@ sql(){ docker exec -i "$container_teste" psql -Xq -v ON_ERROR_STOP=1 -U postgres
   echo "insert into despesas(loja_id,categoria,descricao,valor,data)
     values('10000000-0000-4000-8000-000000000004','Produtos','Teste',1590,current_date);"
   cat <<'SQL'
+-- Manter um atendimento pago e outro em aberto, uma falta e um cancelamento.
+with amostra as (
+ select id, row_number() over(order by inicio,id) as n
+ from public.reservas where inicio<now() order by inicio,id limit 4
+)
+update public.reservas r set status=case a.n when 3 then 'falta' when 4 then 'cancelado' else 'concluido' end
+ from amostra a where r.id=a.id;
+insert into public.recebimentos(reserva_id)
+ select id from public.reservas where status='concluido' order by inicio,id limit 1;
 -- Somente a massa de teste. O terceiro profissional ainda não tinha e-mail confirmado.
 update auth.users set email_confirmed_at=now() where email_confirmed_at is null;
 insert into auth.users(id,email,email_confirmed_at) values ('10000000-0000-4000-8000-000000000010','teste@example.org',now());
@@ -108,6 +117,18 @@ for db in postgres restaurado; do
   docker exec "$container_teste" pg_dump --restrict-key=TesteWV -n public -n wv_interno -U postgres "$db" > "$tmp/$db.sql"
 done
 diff -u "$tmp/postgres.sql" "$tmp/restaurado.sql"
+sql restaurado <<'SQL'
+do $$
+begin
+ if (select count(*) from public.reservas where status='concluido')<>2
+ or (select count(*) from public.reservas where status='falta')<>1
+ or (select count(*) from public.reservas where status='cancelado')<>1
+ or (select sum(preco) from public.reservas where status='concluido') is distinct from 9180
+ or (select sum(preco) from public.reservas r join public.recebimentos p on p.reserva_id=r.id) is distinct from 4590
+ or (select sum(valor) from public.despesas) is distinct from 1590
+ then raise exception 'Divergência nos estados, no faturamento ou no caixa restaurado';end if;
+end $$;
+SQL
 echo 'OK | Cópia GPG por chave pública, restauração do piloto e comparação de dados, estrutura e permissões em outro banco local'
 
 # A cópia da aplicação por si só não pode ser tratada como uma recuperação completa.
