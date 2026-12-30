@@ -1,6 +1,6 @@
 # Cópia diária externa da WV
 
-O fluxo `.github/workflows/copia-wv.yml` começa desligado. Exige um repositório privado, a versão do código da ramificação principal e os controles abaixo. A cópia sai do Supabase por conexão protegida com certificado verificado. O executor temporário do GitHub lê os dados em memória e envia o resultado do PostgreSQL diretamente ao GPG. O GitHub guarda o arquivo cifrado e uma soma de verificação por sete dias. A chave privada de recuperação permanece com o responsável.
+A automação diária fica fora deste repositório público. Não publique cópias, chaves nem configurações de acesso. O fluxo descrito a seguir é uma opção para um ambiente privado separado e permanece desligado. Exige um repositório privado, a versão do código da ramificação principal e os controles abaixo. A cópia sai do Supabase por conexão protegida com certificado verificado. O executor temporário do GitHub lê os dados em memória e envia o resultado do PostgreSQL diretamente ao GPG. O GitHub guarda o arquivo cifrado e uma soma de verificação por sete dias. A chave privada de recuperação permanece com o responsável.
 
 ## O que é recuperável
 
@@ -37,3 +37,15 @@ O GitHub vê os dados durante a execução. Antes de usar dados reais, aprovar o
 ## Evidência local
 
 Em 26/12/2026, `bash fase5/backup/teste.sh` passou com PostgreSQL 17 em contêiner sem rede e chave descartável RSA de 3072 bits. O teste rejeitou endereço e impressão digital inválidos, simulou falha de exportação, cifrou a cópia, decifrou e restaurou em outro banco local e comparou a exportação dos dois esquemas, inclusive permissões. A conexão externa foi substituída pelo transporte local. O YAML foi analisado localmente. A execução no GitHub, o certificado real, a publicação do arquivo e a restauração no Supabase continuam pendentes.
+
+## Conferência de recuperação do piloto
+
+A cópia de dados da aplicação não basta para restabelecer o acesso. Em uma instalação isolada do piloto, depois de recuperar as identidades originais por um processo autorizado e separado, execute com acesso administrativo de leitura e conexão já configurada para o destino de recuperação
+
+    psql -X -v ON_ERROR_STOP=1 -f fase5/backup/conferir-recuperacao.sql
+
+O arquivo abre uma transação de leitura, informa problemas sem imprimir contatos e não altera contas. Saída com erro interrompe a conferência. Não reabra o acesso até investigar cada problema. Nunca associe contas automaticamente por nome ou apenas por e-mail. A equipe deve recuperar ou cadastrar o segundo fator por um fluxo seguro.
+
+A conferência procura unidades sem dono único, mais de três profissionais, vínculos ambíguos, identidades ausentes, confirmações pendentes, ausência de segundo fator verificado e permissões indevidas nas tabelas essenciais. Clientes ainda sem conta e profissionais já desvinculados são permitidos. Uma conferência bem-sucedida não substitui a validação dos titulares e testes reais de login.
+
+Para repetir o ensaio local, execute `bash fase5/backup/teste.sh` com Docker, GPG e a imagem postgres:17-alpine disponíveis. As chaves são temporárias. O teste cria uma cópia cifrada, restaura em outro banco, compara as estruturas, reproduz falhas de acesso e verifica perfis com identidades fictícias. Não se conecta ao Supabase ou ao GitHub.

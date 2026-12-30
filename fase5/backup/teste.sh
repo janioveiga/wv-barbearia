@@ -54,10 +54,23 @@ sql(){ docker exec -i "$container_teste" psql -Xq -v ON_ERROR_STOP=1 -U postgres
   echo 'create role anon; create role authenticated; create database restaurado;'
   cat ../../fase4/perfis-teste.sql
   bash preparar.sh
-  cat autoatendimento.sql vinculo.sql primeiro-cliente.sql profissionais.sql
+  cat autoatendimento.sql vinculo.sql primeiro-cliente.sql profissionais.sql historico-feedback.sql feedback.sql
   sed 's/^rollback;$/commit;/' teste-agenda.sql
   echo "insert into despesas(loja_id,categoria,descricao,valor,data)
     values('10000000-0000-4000-8000-000000000004','Produtos','Teste',1590,current_date);"
+  cat <<'SQL'
+-- Somente a massa de teste. O terceiro profissional ainda não tinha e-mail confirmado.
+update auth.users set email_confirmed_at=now() where email_confirmed_at is null;
+insert into auth.users(id,email,email_confirmed_at) values ('10000000-0000-4000-8000-000000000010','teste@example.org',now());
+update public.clientes set usuario_id='10000000-0000-4000-8000-000000000010'
+ where id='10000000-0000-4000-8000-000000000005';
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000001';
+set local request.jwt.claims='{"aal":"aal2"}';
+select public.wv_feedback('salvar','{"revisao":0,"feedbacks":["Rever o caixa"]}');
+commit;
+SQL
 ) | sql postgres
 bash criar.sh "$tmp/saida"
 [[ $(find "$tmp/saida" -type f | wc -l) == 2 ]]
@@ -75,3 +88,51 @@ for db in postgres restaurado; do
 done
 diff -u "$tmp/postgres.sql" "$tmp/restaurado.sql"
 echo 'OK | Cópia GPG por chave pública, restauração do piloto e comparação de dados, estrutura e permissões em outro banco local'
+
+# A cópia da aplicação por si só não pode ser tratada como uma recuperação completa.
+recusar(){
+ if sql restaurado < conferir-recuperacao.sql >"$tmp/log" 2>&1; then
+  echo 'Validação aceitou uma restauração incompleta.' >&2; exit 1
+ fi
+ grep -Fq "$1" "$tmp/log" || { cat "$tmp/log";exit 1; }
+}
+recusar 'WV_CONTAS_AUSENTES'
+# Simula um processo separado e autorizado de recuperação das identidades originais.
+# Não há cópia de credenciais, sessões nem fatores do serviço de autenticação.
+docker exec "$container_teste" pg_dump -U postgres --data-only -t auth.users postgres | sql restaurado
+recusar 'WV_FATOR_AUSENTE'
+sql restaurado <<'SQL'
+insert into auth.mfa_factors(user_id,status) select usuario_id,'verified' from public.profissionais where usuario_id is not null;
+update auth.users set email_confirmed_at=null where id='10000000-0000-4000-8000-000000000010';
+SQL
+recusar 'WV_EMAIL_PENDENTE'
+sql restaurado <<'SQL'
+update auth.users set email_confirmed_at=now() where email_confirmed_at is null;
+grant select on wv_interno.feedback to authenticated;
+SQL
+recusar 'WV_ACESSO_DIRETO'
+echo 'revoke select on wv_interno.feedback from authenticated;' | sql restaurado
+sql restaurado < conferir-recuperacao.sql
+sql restaurado <<'SQL'
+begin;
+set local role authenticated;
+set local request.jwt.claims='{"aal":"aal2"}';
+do $$
+begin
+ perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+ if public.wv_feedback('ler','{}')#>>'{feedbacks,0}' is distinct from 'Rever o caixa'
+    or public.wv_estado('ler','{}')#>>'{expenses,0,item}' is distinct from 'Teste'
+ then raise exception 'Dono não recuperou orientações ou despesas';end if;
+ perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+ if jsonb_array_length(public.wv_agenda('ler','{}')->'bookings') is distinct from 100
+ then raise exception 'Agenda inacessível';end if;
+ perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000010',true);
+ if public.wv_autoatendimento('catalogo')->>'name' is distinct from 'Teste'
+ then raise exception 'Ficha sem acesso ao catálogo';end if;
+ begin perform public.wv_feedback('ler','{}');raise exception 'Cliente acessou o painel do dono';
+ exception when insufficient_privilege then null;end;
+end $$;
+rollback;
+SQL
+echo 'OK | Restauração bloqueada no ensaio sem contas, segundo fator ou confirmação e com acesso direto indevido'
+echo 'OK | Perfis simulados após recuperar identidades em separado. Caixa, feedback, agenda, catálogo e isolamento verificados'

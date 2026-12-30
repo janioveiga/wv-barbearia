@@ -74,3 +74,12 @@ Dois contextos Chromium · conflito de versão, resposta antiga descartada, rasc
 390 px · arquivo sem rede, cinco abas, escolha de Lucas e disponível, confirmação e recarga OK
 1366 px · arquivo sem rede, cinco abas, escolha de Lucas e disponível, confirmação e recarga OK
 696 verificações de telas e estados, 12 verificações de foco pelo teclado.
+
+Recuperação local do arquivo por chave pública • bash fase5/backup/teste.sh
+OK | Endereço e chave inválidos rejeitados, falha do pg_dump não publica arquivo
+NOTICE:  OK | Agenda, pausas, isolamento, horário, preparo, versão, pagamento e estorno
+NOTICE:  OK | 205 reservas em três páginas sem repetição e cursor isolado por perfil
+OK | Cópia GPG por chave pública, restauração do piloto e comparação de dados, estrutura e permissões em outro banco local
+NOTICE:  OK | Contas vinculadas, segundo fator da equipe e permissões essenciais conferidos.
+OK | Restauração bloqueada no ensaio sem contas, segundo fator ou confirmação e com acesso direto indevido
+OK | Perfis simulados após recuperar identidades em separado. Caixa, feedback, agenda, catálogo e isolamento verificados

@@ -1,6 +1,6 @@
 # WV · Painel da equipe no Supabase
 
-**Banco remoto ativo em São Paulo.** Em 25/12/2026, o projeto WV Barbearia recebeu as três migrações em evidencias/integracao-supabase.json. As 12 tabelas têm proteção por linha. O ensaio com identidade simulada foi desfeito e não deixou registros. Primeira conta de proprietário vinculada e e-mail confirmado. Definição de senha pendente. O piloto é separado da demonstração com seletor de perfis. Após o login, o painel exibe Hoje, Agenda, Clientes, Métricas e Ajustes. Dados fictícios apenas.
+O piloto conectado usa uma sessão autenticada. A demonstração independente tem um seletor de perfis e dados fictícios. Confira a configuração de cada ambiente antes de conectar o painel.
 
 ## Fluxo
 

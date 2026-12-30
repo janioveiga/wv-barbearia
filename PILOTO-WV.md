@@ -33,9 +33,10 @@ Use um ambiente com os recursos de desenvolvimento do projeto e a imagem postgre
     node teste-feedback-painel.mjs
     WV_TESTE_ESCALA=sim bash teste-banco.sh
     bash teste-restauracao.sh
+    bash ../backup/teste.sh
 
 O teste de escala usa uma reserva de 40 minutos a cada 45 minutos em 26 dias mensais por 12 meses. As leituras de exportação são sequenciais e usam o PostgreSQL local, sem rede externa. Consulte evidencias/piloto-comercial.txt para os resultados. A medição não determina quantas lojas cabem em um plano gratuito.
 
 ## Reversão
 
-Pare o piloto para retirar o acesso às rotas locais. Desabilitar a tela não revoga a função no banco. Se a função tiver sido publicada em um ambiente de teste, o administrador deve revogar a execução de public.wv_feedback(text,jsonb) e wv_interno.gerir_feedback(text,jsonb) de authenticated na mesma transação e conferir a negação. Preserve o histórico até a revisão da retenção. O código anterior é eb0b3d9.
+Pare o piloto para retirar o acesso às rotas locais. Desabilitar a tela não revoga a função no banco. Se a função tiver sido publicada em um ambiente de teste, o administrador deve revogar a execução de public.wv_feedback(text,jsonb) e wv_interno.gerir_feedback(text,jsonb) de authenticated na mesma transação e conferir a negação. Preserve o histórico até a revisão da retenção. O primeiro piloto publicado está no commit dc07110 da branch main.
