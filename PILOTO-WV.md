@@ -6,7 +6,7 @@ O arquivo index.html do pacote completo abre a demonstração local. Os dados s�
 
 O ponto de entrada é fase5/nuvem/piloto.mjs. Ele reúne o cadastro de clientes, a equipe, a verificação em duas etapas e o Feedback do dono. O servidor escuta apenas em 127.0.0.1. Os avisos do WhatsApp ficam desligados. A demonstração HTML e o pacote antigo de equipe continuam independentes.
 
-O piloto pressupõe uma base de teste separada, já configurada com dados fictícios. Não execute scripts de criação de banco em uma instalação existente. Para uma base de teste vazia, consulte fase5/nuvem/LEIA-ME.md. A ordem de referência é a saída de preparar.sh, seguida de autoatendimento.sql, vinculo.sql, primeiro-cliente.sql, profissionais.sql, historico-feedback.sql, feedback.sql, vagas-publicas.sql e contatos.sql. Antes de aplicar qualquer mudança em uma base já usada, confira as versões instaladas e valide a restauração de uma cópia. Nunca carregue os testes SQL no serviço real.
+O piloto pressupõe uma base de teste separada, já configurada com dados fictícios. Não execute scripts de criação de banco em uma instalação existente. Para uma base de teste vazia, consulte fase5/nuvem/LEIA-ME.md. A ordem de referência é a saída de preparar.sh, seguida de autoatendimento.sql, vinculo.sql, primeiro-cliente.sql, profissionais.sql, historico-feedback.sql, feedback.sql, vagas-publicas.sql, contatos.sql e privacidade.sql. Antes de aplicar qualquer mudança em uma base já usada, confira as versões instaladas e valide a restauração de uma cópia. Nunca carregue os testes SQL no serviço real.
 
 Com Node.js 24, SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY do ambiente de testes configurados fora do código, execute na raiz do projeto
 
@@ -76,3 +76,13 @@ Para repetir a verificação com Chromium e Playwright disponíveis, execute em 
 
     python3 build.py
     node test-ocupacao.cjs
+
+## Piloto 06 • Segurança e recuperação
+
+O piloto conectado inclui auditoria de dez tabelas a partir da instalação. A trilha interna registra horário, unidade, autor quando há sessão, operação, identificador e nomes dos campos alterados. Não guarda os valores anteriores ou novos. Um administrador do banco ainda pode alterar os registros. Restrinja e revise esse acesso.
+
+Em uma base de teste que já recebeu todas as alterações do Piloto 05, confira a cópia restaurada e aplique apenas fase5/nuvem/auditoria.sql em uma transação e depois fase5/nuvem/privacidade.sql, que já contém sua própria transação. Não reaplique preparar.sh em bases existentes. Não há implantação automática.
+
+No portal do cliente, abra Meus dados e depois Privacidade. O protocolo localiza um pedido para análise humana. Enviar o mesmo pedido em aberto devolve o mesmo protocolo. A fila é restrita ao operador autorizado do banco. Veja a [minuta e o procedimento de atendimento](fase5/nuvem/PRIVACIDADE.md). O arquivo HTML de demonstração não acessa a fila.
+
+Para validar, use os testes locais em fase5/nuvem e o [ensaio de recuperação](fase5/backup/LEIA-ME.md). A publicação do código não habilita cópias externas, recuperação de contas ou tratamento de dados reais.

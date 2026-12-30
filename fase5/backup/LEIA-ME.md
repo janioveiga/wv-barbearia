@@ -49,3 +49,9 @@ O arquivo abre uma transação de leitura, informa problemas sem imprimir contat
 A conferência procura unidades sem dono único, mais de três profissionais, vínculos ambíguos, identidades ausentes, confirmações pendentes, ausência de segundo fator verificado e permissões indevidas nas tabelas essenciais. Clientes ainda sem conta e profissionais já desvinculados são permitidos. Uma conferência bem-sucedida não substitui a validação dos titulares e testes reais de login.
 
 Para repetir o ensaio local, execute `bash fase5/backup/teste.sh` com Docker, GPG e a imagem postgres:17-alpine disponíveis. As chaves são temporárias. O teste cria uma cópia cifrada, restaura em outro banco, compara as estruturas, reproduz falhas de acesso e verifica perfis com identidades fictícias. Não se conecta ao Supabase ou ao GitHub.
+
+## Conferência adicional do Piloto 06
+
+A conferência de restauração pressupõe também a auditoria, a consulta de vagas, a edição de contatos e os pedidos de privacidade. Uma cópia anterior à versão 06 precisa ser restaurada primeiro em ambiente isolado e atualizada de acordo com a versão de origem. Verifique as dez trilhas de auditoria, os protocolos e o isolamento por perfil antes da liberação. O ensaio automatizado recusa também uma trilha desativada.
+
+No ambiente privado, após gravar a cópia, baixe o resultado da mesma execução e compare o arquivo e a soma com a origem antes de considerar a entrega concluída. Se a comparação falhar, preserve a última cópia verificada, investigue o motivo e repita o envio. Esta comparação não comprova que o banco pode ser restaurado. Repita o ensaio completo em ambiente separado e confirme os acessos com contas de teste. Registre o horário da última cópia válida e o tempo de recuperação sem anotar dados pessoais.

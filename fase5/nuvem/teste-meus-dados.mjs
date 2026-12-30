@@ -40,6 +40,7 @@ try{
       else negar(422)
       return {id:'simulado',email:window.email}
      }
+     if(rota==='/rest/v1/rpc/wv_solicitar_privacidade'&&JSON.stringify(body)==='{"tipo":"acesso"}')return '12345678-1234-1234-1234-123456789012'
      if(rota!=='/rest/v1/rpc/wv_meus_dados')negar(404)
      const {acao,dados}=body
      acoes.push(acao)
@@ -59,6 +60,11 @@ try{
   const senha=texto=>p.fill('dialog [name=atual]',texto)
   const semCorte=()=>p.locator('dialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1&&d.getBoundingClientRect().right<=innerWidth)
   await clicar('Meus dados')
+  await clicar('Privacidade')
+  await clicar('Enviar solicitação')
+  assert.match(await status.innerText(),/12345678-1234/)
+  assert(await semCorte())
+  await clicar('Voltar')
   await editar('nome')
   await p.fill('dialog [name=nome]','<b>Ana</b>')
   await clicar('Salvar nome')

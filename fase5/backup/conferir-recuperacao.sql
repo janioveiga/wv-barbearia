@@ -8,6 +8,11 @@ declare
  pendentes bigint;
  objeto regclass;
  papel text;
+ rotina regprocedure;
+ tabelas regclass[]:=array['public.lojas','public.profissionais','public.clientes','public.servicos',
+  'public.reservas','public.historico','public.recebimentos','public.despesas','public.metas',
+  'wv_interno.feedback','wv_interno.eventos_feedback','wv_interno.eventos_contato',
+  'wv_interno.historico_turnos','wv_interno.auditoria','wv_interno.pedidos_privacidade']::regclass[];
 begin
  if not exists(select from public.lojas) or exists(
     select l.id from public.lojas l left join public.profissionais p
@@ -33,9 +38,27 @@ begin
     select from auth.mfa_factors f where f.user_id=p.usuario_id and f.status='verified'))
  then raise exception 'WV_FATOR_AUSENTE | Há integrantes da equipe sem segundo fator verificado.'; end if;
 
+ if exists(select from pg_catalog.pg_class where oid=any(tabelas) and not relrowsecurity)
+ then raise exception 'WV_ISOLAMENTO | Há tabelas sem proteção por linha.'; end if;
+
+ foreach objeto in array array[
+  'public.lojas','public.profissionais','public.clientes','public.servicos','public.reservas',
+  'public.recebimentos','public.despesas','public.metas','wv_interno.turnos','wv_interno.ocupacoes'
+ ]::regclass[] loop
+  if not exists(select from pg_catalog.pg_trigger where tgrelid=objeto and tgname='auditar_mudanca'
+     and tgenabled in ('O','A') and tgtype=29 and tgqual is null
+     and tgfoid='wv_interno.auditar_mudanca()'::regprocedure)
+  then raise exception 'WV_AUDITORIA | Confira a auditoria de %.',objeto; end if;
+ end loop;
  foreach papel in array array['anon','authenticated'] loop
-  foreach objeto in array array['public.clientes','public.reservas','public.recebimentos','public.despesas',
-     'public.profissionais','wv_interno.feedback','wv_interno.eventos_feedback']::regclass[] loop
+  if exists(select from pg_catalog.pg_roles where rolname=papel and
+     (rolsuper or rolbypassrls or rolcreaterole or rolcreatedb or rolreplication))
+  then raise exception 'WV_PAPEL | O perfil % tem poderes administrativos.',papel; end if;
+  -- Inclui tabelas e visões internas de auditoria e convites adicionadas em novas versões.
+  for objeto in select oid::regclass from pg_catalog.pg_class
+   where oid=any(tabelas) or oid='public.relatorio_diario'::regclass
+      or (relnamespace='wv_interno'::regnamespace and relkind in ('r','p','v','m','f'))
+  loop
    if has_any_column_privilege(papel,objeto,'SELECT,INSERT,UPDATE,REFERENCES')
      or has_table_privilege(papel,objeto,'DELETE,TRUNCATE,TRIGGER')
    then raise exception 'WV_ACESSO_DIRETO | Revise as permissões de % em %.',papel,objeto; end if;
@@ -43,9 +66,23 @@ begin
   if has_function_privilege(papel,'wv_interno.historico_feedback(uuid,uuid,boolean)','EXECUTE')
   then raise exception 'WV_EXPORTACAO_DIRETA | Exportação acessível sem autorização do painel.'; end if;
  end loop;
- if has_function_privilege('anon','public.wv_feedback(text,jsonb)','EXECUTE')
-    or not has_function_privilege('authenticated','public.wv_feedback(text,jsonb)','EXECUTE')
- then raise exception 'WV_FEEDBACK | Confira as permissões da função de feedback.'; end if;
+ -- A consulta pública de horários é a única exceção entre as funções do piloto.
+ foreach rotina in array array[
+  'public.wv_agenda(text,jsonb)','public.wv_pausas(text,jsonb)','public.wv_estado(text,jsonb)',
+  'public.wv_autoatendimento(text,jsonb)','public.wv_clientes(text,jsonb)','public.wv_servicos(text,jsonb)',
+  'public.wv_meus_dados(text,jsonb)','public.wv_corrigir_ficha(jsonb)','public.wv_feedback(text,jsonb)',
+  'public.wv_historico_turno(uuid,uuid)','public.wv_meu_perfil()','public.wv_turno(uuid,uuid)',
+  'public.wv_salvar_turno(uuid,uuid,jsonb)','public.wv_primeiro_cliente(text)',
+  'public.wv_profissionais(text,jsonb)','public.wv_convite_equipe(text,uuid)',
+  'public.wv_convite(uuid)','public.wv_aceitar_convite(uuid)','public.wv_solicitar_privacidade(text)'
+ ]::regprocedure[] loop
+  if has_function_privilege('anon',rotina,'EXECUTE')
+    or not has_function_privilege('authenticated',rotina,'EXECUTE')
+  then raise exception 'WV_FUNCAO | Confira as permissões de %.',rotina; end if;
+ end loop;
+ if not has_function_privilege('anon','public.wv_vagas_publicas(text,jsonb)','EXECUTE')
+    or not has_function_privilege('authenticated','public.wv_vagas_publicas(text,jsonb)','EXECUTE')
+ then raise exception 'WV_VAGAS | Confira as permissões da consulta de horários.'; end if;
  raise notice 'OK | Contas vinculadas, segundo fator da equipe e permissões essenciais conferidos.';
 end $$;
 rollback;

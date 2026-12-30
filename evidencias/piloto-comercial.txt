@@ -149,3 +149,8 @@ Dois contextos Chromium · conflito de versão, resposta antiga descartada, rasc
 Piloto 05 | Chromium local e dados fictícios
 test-ocupacao.cjs reproduziu antes da correção 146% em vez de 73%. Após a correção, 30 de 41 minutos tanto no total como na faixa, com a venda preservada. Verificados 320, 390, 768 e 1366 px, sobreposições, pausas, folgas, preparo, faixas parciais e falta de histórico. A lógica do painel conectado foi executada com rede bloqueada.
 Também passaram test-graficos, test-historico, test-turno-dia, test-paineis, test-aparelhos, test-foco, test-recorrencia e test-revisao. O teste entre navegadores simula o banco. Sem teste em aparelho físico ou Supabase remoto nesta versão.
+
+Piloto 06 | Ambiente local com dados fictícios
+teste-banco.sh passou em PostgreSQL 17 isolado. Auditoria de dez tabelas, reversão, permissões e ausência de valores pessoais no registro. Pedidos privados com confirmação de conta, isolamento, repetição, encerramento e novo protocolo.
+teste-meus-dados.mjs passou em 320, 390 e 1366 px com envio simulado. teste-mfa.mjs, teste-piloto.mjs e teste-sessao-cliente.mjs passaram com autenticação simulada.
+fase5/backup/teste.sh passou com cópia cifrada e restauração em outro banco. A validação passou a rejeitar auditoria desativada, privilégios indevidos e ausência de permissões necessárias. Arquivos de retorno simulados foram comparados localmente. Sem agendamento externo ativo ou ensaio remoto.

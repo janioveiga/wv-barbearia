@@ -54,7 +54,7 @@ sql(){ docker exec -i "$container_teste" psql -Xq -v ON_ERROR_STOP=1 -U postgres
   echo 'create role anon; create role authenticated; create database restaurado;'
   cat ../../fase4/perfis-teste.sql
   bash preparar.sh
-  cat autoatendimento.sql vinculo.sql primeiro-cliente.sql profissionais.sql historico-feedback.sql feedback.sql
+  cat autoatendimento.sql vinculo.sql primeiro-cliente.sql profissionais.sql historico-feedback.sql feedback.sql vagas-publicas.sql contatos.sql privacidade.sql
   sed 's/^rollback;$/commit;/' teste-agenda.sql
   echo "insert into despesas(loja_id,categoria,descricao,valor,data)
     values('10000000-0000-4000-8000-000000000004','Produtos','Teste',1590,current_date);"
@@ -112,7 +112,30 @@ grant select on wv_interno.feedback to authenticated;
 SQL
 recusar 'WV_ACESSO_DIRETO'
 echo 'revoke select on wv_interno.feedback from authenticated;' | sql restaurado
+# Uma restauração não pode liberar colunas, ignorar o isolamento ou perder as permissões do piloto.
+echo 'grant select(autor) on wv_interno.eventos_contato to anon;' | sql restaurado
+recusar 'WV_ACESSO_DIRETO'
+echo 'revoke select(autor) on wv_interno.eventos_contato from anon;' | sql restaurado
+echo 'alter table public.reservas disable row level security;' | sql restaurado
+recusar 'WV_ISOLAMENTO'
+echo 'alter table public.reservas enable row level security;' | sql restaurado
+echo 'alter table public.clientes disable trigger auditar_mudanca;' | sql restaurado
+recusar 'WV_AUDITORIA'
+echo 'alter table public.clientes enable trigger auditar_mudanca;' | sql restaurado
+echo 'alter role authenticated bypassrls;' | sql restaurado
+recusar 'WV_PAPEL'
+echo 'alter role authenticated nobypassrls;' | sql restaurado
+echo 'grant execute on function public.wv_agenda(text,jsonb) to anon;' | sql restaurado
+recusar 'WV_FUNCAO'
+echo 'revoke execute on function public.wv_agenda(text,jsonb) from anon;' | sql restaurado
+echo 'revoke execute on function public.wv_solicitar_privacidade(text) from authenticated;' | sql restaurado
+recusar 'WV_FUNCAO'
+echo 'grant execute on function public.wv_solicitar_privacidade(text) to authenticated;' | sql restaurado
+echo 'revoke execute on function public.wv_vagas_publicas(text,jsonb) from anon;' | sql restaurado
+recusar 'WV_VAGAS'
+echo 'grant execute on function public.wv_vagas_publicas(text,jsonb) to anon;' | sql restaurado
 sql restaurado < conferir-recuperacao.sql
+echo 'OK | Recusados acesso a coluna, falta de isolamento, poderes elevados, função exposta e permissões perdidas'
 sql restaurado <<'SQL'
 begin;
 set local role authenticated;

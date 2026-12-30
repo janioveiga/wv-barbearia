@@ -60,7 +60,41 @@ export function meusDados({area,enviar,reautenticar,sair}){
    conteudo.append(linha(criar('span',criar('small',texto),criar('span',valor)),editar))
    if(chave===voltar)editar.focus()
   }
+  conteudo.append(linha(botao('Privacidade',privacidade)))
   aviso.textContent=mensagem
+ }
+ function privacidade(){
+  const id=++ciclo
+  titulo.textContent='Privacidade'
+  aviso.textContent=''
+  const tipo=criar('select')
+  for(const [valor,texto] of Object.entries({acesso:'Acessar meus dados',correcao:'Corrigir informações',exclusao:'Solicitar exclusão',portabilidade:'Pedir portabilidade',revogacao:'Retirar consentimento',oposicao:'Apresentar oposição',informacoes:'Saber como usam meus dados',bloqueio:'Solicitar bloqueio'})){
+   tipo.add(new Option(texto,valor))
+  }
+  const voltar=botao('Voltar',()=>{
+   ciclo++
+   listar()
+   conteudo.lastElementChild.firstElementChild.focus()
+  })
+  const enviarPedido=botao('Enviar solicitação',async()=>{
+   tipo.disabled=enviarPedido.disabled=true
+   aviso.textContent='Registrando…'
+   try{
+    const protocolo=await enviar('/rest/v1/rpc/wv_solicitar_privacidade',{tipo:tipo.value})
+    if(!ativo(id))return
+    if(typeof protocolo!=='string'||!/^[a-f0-9-]{36}$/i.test(protocolo))throw Error()
+    aviso.textContent='Pedido registrado. Guarde o protocolo para consultar a barbearia. '+protocolo
+    voltar.focus()
+   }catch(e){
+    if(!ativo(id))return
+    if(e.status===401)return sair('Sua sessão expirou. Entre novamente.')
+    aviso.textContent='Não foi possível confirmar o pedido. Tente novamente ou fale com a barbearia.'
+    tipo.disabled=enviarPedido.disabled=false
+   }
+  })
+  conteudo.replaceChildren(criar('p','Usamos seus contatos e o histórico de atendimento para cuidar da agenda e dos pagamentos. A barbearia analisa cada pedido antes de alterar ou excluir dados.'),
+   criar('label','O que você precisa?',tipo),enviarPedido,linha(voltar))
+  tipo.focus()
  }
  async function carregar(){
   const id=++ciclo
