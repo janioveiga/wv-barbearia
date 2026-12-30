@@ -72,3 +72,9 @@ A [tabela do GitHub Free](https://docs.github.com/en/billing/concepts/product-bi
 A exportação usa Python 3 para conferir se o início do arquivo é compatível com o formato personalizado do PostgreSQL e se há pelo menos 512 bytes antes de aceitar a gravação. O fluxo segue direto para a criptografia. Um banco incompleto ainda pode passar nessa verificação inicial. Para validar o conteúdo é preciso restaurar a cópia.
 
 O ensaio local empacota o arquivo cifrado e o manifesto em ZIP e restaura o que foi extraído em outra pasta. O teste não acessa o GitHub. No destino privado, use uma pasta nova para a devolução. A conferência deve rejeitar a própria origem, links, arquivos inesperados, ausência de qualquer um dos dois arquivos ou diferenças em relação à origem. Não use uma pasta compartilhada com outros dados.
+
+## Conferir disponibilidade antes de depender da cópia
+
+O repositório privado de recuperação está preparado. A rotina de cópia continua fora do diretório de execução. A consulta manual de disponibilidade fica apenas no repositório privado. Ela utiliza informações do GitHub sobre a execução e o arquivo, sem baixar o banco. A ausência de uma execução agendada válida não pode ser compensada por um ensaio manual.
+
+Confira a última tentativa, o horário da última cópia que ainda consta como disponível e o resultado do último ensaio de recuperação. São três informações diferentes. A consulta considera uma cópia atrasada após 26 horas da criação do arquivo. Esse limite dá duas horas de tolerância ao horário diário previsto. Não há garantia de disponibilidade durante esse intervalo. Se a última tentativa falhar, preserve a última cópia válida e investigue antes da expiração. Se a consulta for inconclusiva, confira as permissões e a conexão.
