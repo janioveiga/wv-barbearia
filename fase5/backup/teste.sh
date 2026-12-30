@@ -25,23 +25,28 @@ cat >"$tmp/bin/pg_dump" <<'DUMP'
 #!/usr/bin/env bash
 set -eu
 [[ "$PGSSLMODE" == verify-full && -s "$PGSSLROOTCERT" && "$PGPORT" == 5432 ]]
+case "${SIMULAR_FALHA:-}" in
+  vazio) exit 0 ;;
+  truncado) printf 'PGDMP'; exit 0 ;;
+  invalido) printf '%1024s' 'formato desconhecido'; exit 0 ;;
+esac
 if [[ -n "${SIMULAR_FALHA:-}" ]]; then printf 'incompleto'; exit 1; fi
 docker exec "$container_teste" pg_dump -U postgres -d postgres "$@"
 DUMP
 chmod 700 "$tmp/bin/pg_dump"
 export PATH="$tmp/bin:$PATH"
-for falha in host chave parcial; do
+for falha in host chave parcial vazio truncado invalido; do
   if (
     case "$falha" in
       host) export PGHOST='alheio.example.invalid' ;;
       chave) export WV_IMPRESSAO='0000000000000000000000000000000000000000' ;;
-      parcial) export SIMULAR_FALHA=1 ;;
+      parcial|vazio|truncado|invalido) export SIMULAR_FALHA=$falha ;;
     esac
     bash criar.sh "$tmp/$falha"
   ) 2>"$tmp/erro"; then echo "Falha aceita indevidamente ($falha)"; exit 1; fi
   [[ ! -e "$tmp/$falha/wv.dump.gpg" ]]
 done
-echo "OK | Endereço e chave inválidos rejeitados, falha do pg_dump não publica arquivo"
+echo "OK | Endereço e chave inválidos rejeitados, falha, saída vazia, curta ou com formato incorreto não publicam arquivo"
 export container_teste
 container_teste=$(docker run --pull=never --network none -d -e POSTGRES_PASSWORD="$(openssl rand -hex 24)" postgres:17-alpine)
 for i in {1..100}; do
@@ -77,9 +82,23 @@ SQL
 bash criar.sh "$tmp/saida"
 [[ $(find "$tmp/saida" -type f | wc -l) == 2 ]]
 (cd "$tmp/saida"; sha256sum -c SHA256SUMS)
+# Reproduzir o empacotamento do artefato sem rede, restaurando apenas a cópia extraída.
+python3 - "$tmp" <<'PYZIP'
+from pathlib import Path
+from zipfile import ZipFile
+import sys
+base=Path(sys.argv[1])
+with ZipFile(base/'artefato.zip','w') as z:
+ for nome in ('wv.dump.gpg','SHA256SUMS'):
+  z.write(base/'saida'/nome,nome)
+with ZipFile(base/'artefato.zip') as z:
+ z.extractall(base/'retorno')
+PYZIP
+(cd "$tmp/retorno"; sha256sum -c SHA256SUMS)
+cmp "$tmp/saida/SHA256SUMS" "$tmp/retorno/SHA256SUMS"
 # A autenticação do Supabase é uma dependência externa ao arquivo da aplicação.
 { cat ../../fase4/perfis-teste.sql; echo 'create extension btree_gist; alter default privileges in schema public revoke all on tables from anon, authenticated;'; } | sql restaurado
-gpg --batch --decrypt "$tmp/saida/wv.dump.gpg" > "$tmp/base.dump"
+gpg --batch --decrypt "$tmp/retorno/wv.dump.gpg" > "$tmp/base.dump"
 docker exec -i "$container_teste" pg_restore --list < "$tmp/base.dump" > "$tmp/itens"
 if grep -E ' TABLE DATA (auth|storage) ' "$tmp/itens"; then exit 1; fi
 # A instalação limpa já possui public com btree_gist. Preservar os objetos e os grants.

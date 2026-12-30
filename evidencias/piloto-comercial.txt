@@ -157,3 +157,7 @@ fase5/backup/teste.sh passou com cópia cifrada e restauração em outro banco. 
 
 Piloto 07 | PostgreSQL 17 local sem rede, dados fictícios
 teste-banco.sh e fase5/backup/teste.sh passaram. Ficha com venda paga teve contato e vínculo retirados e histórico preservado. Outra loja, protocolo desconhecido, pagamento pendente, reserva ativa, reativação e reabertura foram recusados. A conferência rejeitou lista ausente, total divergente e retorno de ficha retirada após a cópia. Após a reconciliação individual, a restauração passou. Identidades simuladas. Sem teste externo, ativação de tarefas ou dados reais.
+
+Piloto 08 | Cópia e devolução com dados fictícios
+Antes da correção, o teste aceitou uma exportação vazia e a verificação de devolução aceitou a própria pasta. Agora as duas situações são recusadas. Também foram rejeitados formato inválido, cabeçalho isolado, links, arquivo inesperado e substituição do manifesto.
+fase5/backup/teste.sh passou com PostgreSQL 17 em contêiner sem rede. A cópia cifrada foi empacotada em ZIP, extraída em outra pasta e restaurada em outro banco. Dados e permissões comparados. Sem envio externo ou ativação de cópia diária.

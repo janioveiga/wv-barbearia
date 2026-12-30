@@ -55,7 +55,7 @@ O arquivo abre uma transação de leitura, informa problemas sem imprimir contat
 
 A conferência procura unidades sem dono único, mais de três profissionais, vínculos ambíguos, identidades ausentes, confirmações pendentes, ausência de segundo fator verificado e permissões indevidas nas tabelas essenciais. Clientes ainda sem conta e profissionais já desvinculados são permitidos. Uma conferência bem-sucedida não substitui a validação dos titulares e testes reais de login.
 
-Para repetir o ensaio local, execute `bash fase5/backup/teste.sh` com Docker, GPG e a imagem postgres:17-alpine disponíveis. As chaves são temporárias. O teste cria uma cópia cifrada, restaura em outro banco, compara as estruturas, reproduz falhas de acesso e verifica perfis com identidades fictícias. Não se conecta ao Supabase ou ao GitHub.
+Para repetir o ensaio local, execute `bash fase5/backup/teste.sh` com Python 3, Docker, GPG e a imagem postgres:17-alpine disponíveis. As chaves são temporárias. O teste cria uma cópia cifrada, restaura em outro banco, compara as estruturas, reproduz falhas de acesso e verifica perfis com identidades fictícias. Não se conecta ao Supabase ou ao GitHub.
 
 ## Conferência adicional do Piloto 06
 
@@ -66,3 +66,9 @@ No ambiente privado, após gravar a cópia, baixe o resultado da mesma execuçã
 ## Estimativa de execução em 30/12/2026
 
 A [tabela do GitHub Free](https://docs.github.com/en/billing/concepts/product-billing/github-actions) informa 500 MB compartilhados entre artefatos e Packages e US$ 12 de execução por ciclo. O [Linux padrão de dois núcleos](https://docs.github.com/en/billing/reference/actions-runner-pricing) custa US$ 0,006 por minuto. Uma execução diária de até dez minutos em 31 dias representa até 310 minutos ou US$ 1,86 de consumo equivalente, antes de outras execuções. Sete arquivos de até 32 MiB ocupam até 224 MiB, fora sobreposição de expiração e auxiliares. Isto não é medição da conta. Conferir tráfego do Supabase separadamente. Sem forma de pagamento válida, ao esgotar a franquia de execução o GitHub bloqueia o uso adicional. Com pagamento cadastrado pode haver cobrança. Não ativar sem conferir orçamento com bloqueio e autorizações. A migração de destino exige transferir apenas as cópias cifradas com seus manifestos e testar a restauração antes de desativar a origem.
+
+## Piloto 08 • Conferência do arquivo
+
+A exportação usa Python 3 para conferir se o início do arquivo é compatível com o formato personalizado do PostgreSQL e se há pelo menos 512 bytes antes de aceitar a gravação. O fluxo segue direto para a criptografia. Um banco incompleto ainda pode passar nessa verificação inicial. Para validar o conteúdo é preciso restaurar a cópia.
+
+O ensaio local empacota o arquivo cifrado e o manifesto em ZIP e restaura o que foi extraído em outra pasta. O teste não acessa o GitHub. No destino privado, use uma pasta nova para a devolução. A conferência deve rejeitar a própria origem, links, arquivos inesperados, ausência de qualquer um dos dois arquivos ou diferenças em relação à origem. Não use uma pasta compartilhada com outros dados.

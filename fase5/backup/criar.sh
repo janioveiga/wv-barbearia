@@ -40,9 +40,21 @@ id=$(awk -F: '$1=="pub" {principal=1} $1=="fpr" && principal {print $10;principa
 gpg --quiet --batch --import "$tmp/publica.asc"
 mkdir -m 700 -- "$saida"
 parcial="$saida/.copia-incompleta"
+# Verificar os primeiros bytes antes de aceitar o fluxo. Não gravar o banco em claro.
+validar_formato(){
+  env -u PGPASSWORD python3 -I -c '
+import shutil, sys
+entrada = sys.stdin.buffer
+inicio = entrada.read(512)
+if len(inicio) != 512 or not inicio.startswith(b"PGDMP"):
+    sys.exit(1)
+sys.stdout.buffer.write(inicio)
+shutil.copyfileobj(entrada, sys.stdout.buffer)
+'
+}
 if ! pg_dump --no-password --format=custom --compress=6 --lock-wait-timeout=30s \
-    --schema=public --schema=wv_interno --strict-names 2>"$tmp/pg.log" |
-    gpg --batch --quiet --trust-model always --compress-algo none --cipher-algo AES256 \
+    --schema=public --schema=wv_interno --strict-names 2>"$tmp/pg.log" | validar_formato |
+    env -u PGPASSWORD gpg --batch --quiet --trust-model always --compress-algo none --cipher-algo AES256 \
       --encrypt --recipient "$id" --output "$parcial"; then
   falhar 'A exportação ou a criptografia falhou. Confira acesso, certificado, versão do PostgreSQL, permissões e chave.'
 fi
