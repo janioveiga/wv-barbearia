@@ -45,7 +45,8 @@ export function criarProcessador({modelos,enviar,proximo=proximoAviso,registrar=
     if(!aviso)break
     if(!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(aviso.id))throw Error('Identificador inválido.')
     try{
-     await enviar(aviso.phone,montarModelo(aviso,modelos))
+     if(!Number.isSafeInteger(aviso.custoCentavos)||aviso.custoCentavos<1||aviso.custoCentavos>5000)throw Error("Reserva de custo ausente.")
+     await enviar(aviso.phone,{...montarModelo(aviso,modelos),biz_opaque_callback_data:'wv:'+aviso.id})
     }catch{
      await registrar(aviso.id,false)
      throw Error('Envio sem confirmação.')

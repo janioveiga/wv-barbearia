@@ -5,7 +5,7 @@ import {criarProcessador,modelosDoAmbiente,montarModelo} from './avisos.mjs'
 import {criarEnvio} from './webhook.mjs'
 import {proximoAviso,registrarResultado} from './banco.mjs'
 const modelos={cliente:'wv_cliente',barbeiro:'wv_barbeiro',resumo:'wv_resumo',alteracao:'wv_alteracao'}
-const aviso=(type='cliente')=>({type,id:randomUUID(),phone:'5538999990123',date:'2026-12-26',time:'14:30',count:3,change:'remarcada'})
+const aviso=(type='cliente')=>({type,custoCentavos:7,id:randomUUID(),phone:'5538999990123',date:'2026-12-26',time:'14:30',count:3,change:'remarcada'})
 test('exige autorizações independentes e modelos configurados antes de reservar um envio',()=>{
  const env={WV_WHATSAPP_ATIVO:'sim',WV_AVISOS_ATIVOS:'sim'}
  for(const [tipo,nome] of Object.entries(modelos))env['WV_MODELO_'+tipo.toUpperCase()]=nome
@@ -15,6 +15,7 @@ test('exige autorizações independentes e modelos configurados antes de reserva
 })
 test('envia modelos em português sem nome, telefone no corpo ou dados financeiros',async()=>{
  const fila=Object.keys(modelos).map(t=>aviso(t)),respostas=[],chamadas=[]
+ const codigos=fila.map(a=>"wv:"+a.id)
  const enviar=criarEnvio({modelosPermitidos:Object.values(modelos),phoneId:'123',token:'teste',version:'v22.0',fetcher:async(url,op)=>{
   assert.equal(url,'https://graph.facebook.com/v22.0/123/messages')
   chamadas.push(JSON.parse(op.body))
@@ -23,6 +24,7 @@ test('envia modelos em português sem nome, telefone no corpo ou dados financeir
  const processar=criarProcessador({modelos,enviar,proximo:async()=>fila.shift(),registrar:async(id,ok)=>{respostas.push(ok);return true}})
  assert.equal(await processar(),4)
  assert.deepEqual(respostas,[true,true,true,true])
+ assert.deepEqual(chamadas.map(m=>m.biz_opaque_callback_data),codigos)
  assert.deepEqual(chamadas.map(m=>m.template.name),Object.values(modelos))
  for(const m of chamadas){
   assert.equal(m.template.language.code,'pt_BR')
@@ -74,4 +76,14 @@ test('adaptador só envia identificador e resultado para o banco',async t=>{
 test('processo de respostas não envia modelos proativos sem autorização',async()=>{
  const enviar=criarEnvio({phoneId:'123',token:'teste',version:'v22.0',fetcher:async()=>assert.fail('Não pode enviar')})
  await assert.rejects(enviar(aviso().phone,montarModelo(aviso(),modelos)),/inválida/)
+})
+test('banco antigo ou custo inválido impede o envio à Meta',async()=>{
+ for(const custoCentavos of [undefined,0,-1,1.5,'7',5001]){
+  let chamadas=0
+  const fila=[{...aviso(),custoCentavos}]
+  const processar=criarProcessador({modelos,proximo:async()=>fila.shift(),
+   enviar:async()=>{chamadas++},registrar:async()=>true})
+  await assert.rejects(processar(),/sem confirmação/)
+  assert.equal(chamadas,0)
+ }
 })

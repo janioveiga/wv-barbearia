@@ -1,6 +1,6 @@
 // Exclusivo do processo servidor, nunca importar no painel do navegador.
 export async function consultar(telefone,acao,dados={}){
- if(!/^55[1-9]{2}[0-9]{8,9}$/.test(telefone)||!['agenda','alterar','cadastrar'].includes(acao))return null
+ if(!/^55[1-9]{2}[0-9]{8,9}$/.test(telefone)||!['agenda','alterar','cadastrar','metricas'].includes(acao))return null
  return rpc('wv_whatsapp',{telefone,acao,dados})
 }
 export async function confirmarVinculo(telefone,codigo){
@@ -8,6 +8,7 @@ export async function confirmarVinculo(telefone,codigo){
  return await rpc('wv_confirmar_whatsapp',{telefone,codigo})===true
 }
 export const proximoAviso=()=>rpc('wv_proximo_aviso',{})
+export const registrarEntrega=(id,estado)=>rpc('wv_entrega_aviso',{id,estado})
 export const registrarResultado=(id,ok)=>rpc('wv_resultado_aviso',{id,ok})
 async function rpc(nome,corpo){
  const {SUPABASE_URL:url,WV_SUPABASE_SECRET_KEY:key}=process.env

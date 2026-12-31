@@ -4,6 +4,10 @@ create table if not exists wv_interno.limites_avisos(
  loja_id uuid primary key references public.lojas(id),
  mensal integer not null default 0 check (mensal>=0)
 );
+-- O teto do dono só restringe a cota administrativa. Zero mantém os envios bloqueados.
+alter table wv_interno.limites_avisos
+ add column if not exists teto_centavos integer not null default 0 check(teto_centavos between 0 and 5000),
+ add column if not exists tarifa_centavos integer not null default 0 check(tarifa_centavos between 0 and 5000);
 create table if not exists wv_interno.preferencias_avisos(
  profissional_id uuid primary key references public.profissionais(id),
  opcoes jsonb not null,
@@ -26,6 +30,10 @@ create table if not exists wv_interno.envios_avisos(
  chave text not null, reservado_em timestamptz not null,
  aceito boolean, unique(loja_id,chave)
 );
+-- Não presumir custo zero para reservas antigas sem tarifa conhecida.
+alter table wv_interno.envios_avisos
+ add column if not exists entrega text check(entrega in ('sent','failed','delivered','read')),
+ add column if not exists custo_centavos integer check(custo_centavos between 1 and 5000);
 create index if not exists envios_avisos_mes on wv_interno.envios_avisos(loja_id,reservado_em);
 create index if not exists mudancas_dia_hora on wv_interno.mudancas_dia(alterado_em);
 alter table wv_interno.limites_avisos enable row level security;
@@ -40,14 +48,51 @@ create or replace function wv_interno.agora_aviso() returns timestamptz
 language sql stable set search_path='' as $$ select now() $$;
 revoke all on function wv_interno.agora_aviso() from public,anon,authenticated;
 
+-- O orçamento é uma reserva conservadora por tentativa, não a fatura da Meta.
+-- A consulta do dono e a fila usam o mesmo mês civil e a mesma regra de bloqueio.
+create or replace function wv_interno.orcamento_avisos(unidade uuid,agora timestamptz)
+returns jsonb language sql stable set search_path='' set timezone='America/Sao_Paulo' as $$
+ with consumo as (
+  select count(*) filter(where entrega in ('delivered','read')) as entregues,
+   count(*) filter(where entrega='failed') as falhas,
+   count(*) as quantidade,coalesce(sum(custo_centavos),0) as usado,
+   count(custo_centavos)<>count(*) as incompleto
+  from wv_interno.envios_avisos where loja_id=unidade and reservado_em>=date_trunc('month',agora)
+   and reservado_em<date_trunc('month',agora)+interval '1 month'
+ )
+ select jsonb_build_object('tetoCentavos',coalesce(teto_centavos,0),'tarifaCentavos',coalesce(tarifa_centavos,0),
+   'entregues',entregues,'falhas',falhas,'usadoCentavos',usado,'quantidade',quantidade,'limiteMensal',coalesce(mensal,0),'incompleto',incompleto,
+   'restantes',case when not incompleto and tarifa_centavos>0
+      then greatest(0,least(mensal-quantidade,(teto_centavos-usado)/tarifa_centavos)) else 0 end)
+ from consumo left join wv_interno.limites_avisos on loja_id=unidade
+$$;
+revoke all on function wv_interno.orcamento_avisos(uuid,timestamptz) from public,anon,authenticated,service_role;
+
 create or replace function wv_interno.avisos(acao text,dados jsonb) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare
  pessoa uuid:=(wv_interno.meu_perfil()->>'profissional')::uuid;
+ unidade uuid;
+ custos constant text[]:=array['tetoCentavos','tarifaCentavos'];
  campos constant text[]:=array['reminder','summary','alerts','minutes','morning'];
 begin
  if pessoa is null then raise insufficient_privilege; end if;
  if jsonb_typeof(dados) is distinct from 'object' then raise check_violation; end if;
+ if acao in ('orcamento','definir_orcamento') then
+  if auth.jwt()->>'aal' is distinct from 'aal2' then raise insufficient_privilege;end if;
+  select loja_id into unidade from public.profissionais where id=pessoa and usuario_id=auth.uid() and dono for share;
+  if not found then raise insufficient_privilege;end if;
+  if acao='definir_orcamento' then
+   if not (dados ?& custos) or dados-custos<>'{}'::jsonb or exists(
+     select from jsonb_each(dados) where value::text !~ '^[0-9]{1,4}$' or jsonb_typeof(value)<>'number')
+   then raise check_violation;end if;
+   insert into wv_interno.limites_avisos(loja_id,teto_centavos,tarifa_centavos)
+    values(unidade,(dados->>'tetoCentavos')::int,(dados->>'tarifaCentavos')::int)
+    on conflict(loja_id) do update set teto_centavos=excluded.teto_centavos,tarifa_centavos=excluded.tarifa_centavos;
+  elsif dados<>'{}'::jsonb then raise check_violation;
+  end if;
+  return wv_interno.orcamento_avisos(unidade,wv_interno.agora_aviso());
+ end if;
  if acao='salvar' then
   if not (dados ?& campos) or dados-campos<>'{}'::jsonb
     or exists(select from jsonb_each(dados) where case when key in ('minutes','morning')
@@ -161,9 +206,7 @@ declare
 begin
  for limite in select * from wv_interno.limites_avisos where mensal>0
     order by loja_id for update skip locked loop
-  if (select count(*) from wv_interno.envios_avisos where loja_id=limite.loja_id and
-   reservado_em>=date_trunc('month',agora) and reservado_em<date_trunc('month',agora)+interval '1 month')>=limite.mensal
-  then continue; end if;
+  if (wv_interno.orcamento_avisos(limite.loja_id,agora)->>'restantes')::bigint=0 then continue; end if;
   with equipe as materialized (
     select n.profissional_id,n.telefone,p.opcoes,p.alterado_em
     from wv_interno.numeros_equipe n join wv_interno.preferencias_avisos p using(profissional_id)
@@ -207,10 +250,11 @@ begin
     and not exists (select from wv_interno.envios_avisos a where a.loja_id=limite.loja_id and a.chave=o.chave)
    order by previsto,chave limit 1;
   if not found then continue; end if;
-  insert into wv_interno.envios_avisos(loja_id,chave,reservado_em) values(limite.loja_id,aviso.chave,agora)
+  insert into wv_interno.envios_avisos(loja_id,chave,reservado_em,custo_centavos)
+   values(limite.loja_id,aviso.chave,agora,limite.tarifa_centavos)
    on conflict do nothing returning id into codigo;
   if found then
-   return jsonb_build_object('id',codigo,'phone',aviso.telefone,'type',aviso.tipo,'date',aviso.horario::date,
+   return jsonb_build_object('id',codigo,'custoCentavos',limite.tarifa_centavos,'phone',aviso.telefone,'type',aviso.tipo,'date',aviso.horario::date,
     'time',to_char(aviso.horario,'HH24:MI'),'count',aviso.total,'change',aviso.mudanca);
   end if;
  end loop;
@@ -232,3 +276,19 @@ revoke all on function public.wv_proximo_aviso(),public.wv_resultado_aviso(uuid,
  wv_interno.proximo_aviso(),wv_interno.resultado_aviso(uuid,boolean) from public,anon,authenticated;
 grant execute on function public.wv_proximo_aviso(),public.wv_resultado_aviso(uuid,boolean),
  wv_interno.proximo_aviso(),wv_interno.resultado_aviso(uuid,boolean) to service_role;
+
+-- As confirmações podem chegar repetidas e fora de ordem. Não alteram o custo reservado.
+create or replace function wv_interno.entrega_aviso(id uuid,estado text) returns boolean
+language plpgsql security definer set search_path='' as $$
+declare
+ ordem constant text[]:=array['sent','failed','delivered','read'];
+begin
+ update wv_interno.envios_avisos e set entrega=$2 where e.id=$1
+   and array_position(ordem,$2)>coalesce(array_position(ordem,e.entrega),0);
+ return found;
+end $$;
+create or replace function public.wv_entrega_aviso(id uuid,estado text) returns boolean
+language sql security invoker set search_path='' as $$ select wv_interno.entrega_aviso(id,estado) $$;
+revoke all on function public.wv_entrega_aviso(uuid,text),wv_interno.entrega_aviso(uuid,text) from public,anon,authenticated;
+grant execute on function public.wv_entrega_aviso(uuid,text),wv_interno.entrega_aviso(uuid,text) to service_role;
+notify pgrst,'reload schema';

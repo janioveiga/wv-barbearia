@@ -1,7 +1,7 @@
 // Ativação explícita do piloto no computador de testes. Não aplica SQL nem inicia o WhatsApp.
 import {iniciar} from './servidor.mjs'
 export function piloto(env,porta=3000){
- return iniciar({...env,WV_MFA:'sim'},porta,{acesso:true,cadastro:true,equipe:true,feedback:true})
+ return iniciar({...env,WV_MFA:'sim'},porta,{acesso:true,cadastro:true,equipe:true,feedback:true,avisos:env.WV_PREFERENCIAS_WHATSAPP==='sim'})
 }
 if(import.meta.main){
  try{

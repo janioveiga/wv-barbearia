@@ -16,3 +16,20 @@ try{
  for(const path of ['/feedback.sql','/publico.json','/.env','/servidor.mjs'])assert.equal((await fetch(base+path)).status,404)
  console.log('Piloto local · equipe, verificação em duas etapas, cadastro e feedback habilitados. Avisos desligados e arquivos privados fora das rotas.')
 }finally{app.close()}
+
+for(const [opcoes,esperado] of [
+ [{},false],
+ [{WV_AVISOS_ATIVOS:'sim',WV_WHATSAPP_ATIVO:'sim'},false],
+ [{WV_PREFERENCIAS_WHATSAPP:'sim'},true]
+]){
+ const servidor=piloto({...env,...opcoes},0)
+ try{
+  await once(servidor,'listening')
+  const cfg=await (await fetch('http://127.0.0.1:'+servidor.address().port+'/config')).json()
+  assert.equal(cfg.avisos,esperado)
+  assert.equal(cfg.orcamentoWhatsApp,esperado)
+  assert.equal(cfg.vinculoWhatsApp,false)
+  assert(!Object.keys(cfg).some(k=>k.startsWith('WV_')))
+ }finally{servidor.close()}
+}
+console.log('Preferências e orçamento do piloto independentes da autorização de envio OK')

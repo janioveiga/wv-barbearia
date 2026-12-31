@@ -56,14 +56,20 @@ done
 sql(){ docker exec -i "$container_teste" psql -Xq -v ON_ERROR_STOP=1 -U postgres -d "$1"; }
 (
   cd ../nuvem
-  echo 'create role anon; create role authenticated; create database restaurado;'
+  echo 'create role anon; create role authenticated; create role service_role; create database restaurado;'
   cat ../../fase4/perfis-teste.sql
   bash preparar.sh
   cat autoatendimento.sql vinculo.sql primeiro-cliente.sql profissionais.sql historico-feedback.sql feedback.sql vagas-publicas.sql contatos.sql privacidade.sql descarte.sql
+  cat ../whatsapp/banco.sql ../whatsapp/vinculo.sql ../whatsapp/avisos.sql
   sed 's/^rollback;$/commit;/' teste-agenda.sql
   echo "insert into despesas(loja_id,categoria,descricao,valor,data)
     values('10000000-0000-4000-8000-000000000004','Produtos','Teste',1590,current_date);"
   cat <<'SQL'
+-- Vínculo antigo restaurado não deve readquirir acesso a uma agenda.
+insert into wv_interno.numeros_equipe(telefone,loja_id,profissional_id)
+ select '5538999990111',loja_id,id from public.profissionais where id='10000000-0000-4000-8000-000000000001';
+insert into wv_interno.limites_avisos(loja_id,mensal,teto_centavos,tarifa_centavos)
+ values('10000000-0000-4000-8000-000000000004',20,100,5);
 -- Manter um atendimento pago e outro em aberto, uma falta e um cancelamento.
 with amostra as (
  select id, row_number() over(order by inicio,id) as n
@@ -177,7 +183,22 @@ echo 'revoke execute on function public.wv_vagas_publicas(text,jsonb) from anon;
 recusar 'WV_VAGAS'
 echo 'grant execute on function public.wv_vagas_publicas(text,jsonb) to anon;' | sql restaurado
 # Sem a lista externa, a conferência final deve falhar mesmo com acessos corretos.
+recusar 'WV_WHATSAPP_VINCULO'
+echo 'delete from wv_interno.numeros_equipe;' | sql restaurado
+echo "insert into wv_interno.desafios_whatsapp(profissional_id,destino,resumo,sal)
+ select id,'x','y',gen_random_uuid() from public.profissionais limit 1;" | sql restaurado
+recusar 'WV_WHATSAPP_DESAFIO'
+echo 'delete from wv_interno.desafios_whatsapp;' | sql restaurado
+echo 'insert into wv_interno.aceites_lembretes select id,gen_random_uuid(),now(),now() from public.clientes limit 1;' | sql restaurado
+recusar 'WV_WHATSAPP_ACEITE'
+echo 'delete from wv_interno.aceites_lembretes;' | sql restaurado
+recusar 'WV_WHATSAPP_COTA'
+echo 'update wv_interno.limites_avisos set mensal=0;' | sql restaurado
+echo 'grant execute on function public.wv_entrega_aviso(uuid,text) to authenticated;' | sql restaurado
+recusar 'WV_WHATSAPP_PERMISSAO'
+echo 'revoke execute on function public.wv_entrega_aviso(uuid,text) from authenticated;' | sql restaurado
 recusar 'WV_LISTA_AUSENTE'
+echo 'OK | Vínculo antigo, cota ativa e recibos com acesso indevido bloquearam a liberação do banco restaurado'
 cat > "$tmp/pedido" <<'SQL'
 insert into wv_interno.pedidos_privacidade(loja_id,cliente_id,id,tipo)
  values('10000000-0000-4000-8000-000000000004','71000000-0000-4000-8000-000000000001','71000000-0000-4000-8000-000000000002','exclusao');

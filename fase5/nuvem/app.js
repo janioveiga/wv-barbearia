@@ -278,7 +278,7 @@ const operacoes={
  meuWhatsApp:['ler','iniciar','cancelar','revogar'],
  profissionais:['ler','criar','renomear','resumo','revogar'],convite:['criar'],estado:['ler','loja','despesas','meta'],clientes:['ler','criar','corrigir'],
  servicos:['ler','criar','editar'],agenda:['ler','criar','alterar'],
- feedback:['ler','salvar','restaurar','exportar'],avisos:['ler','salvar'],historico:['ler'],pausas:['ler','bloquear','desbloquear'],turno:['ler','salvar']
+ feedback:['ler','salvar','restaurar','exportar'],avisos:['ler','salvar','orcamento','definir_orcamento'],historico:['ler'],pausas:['ler','bloquear','desbloquear'],turno:['ler','salvar']
 }
 // O banco verifica toda operação. A releitura retira da tela dados que já tinham sido carregados.
 let verificandoAcesso=false
@@ -342,7 +342,8 @@ addEventListener('message',evento=>{
  const convites=config.convites===true&&perfil.dono===true
  const equipe=config.equipe===true&&perfil.dono===true
  const vinculoWhatsApp=config.vinculoWhatsApp===true&&config.mfa===true&&config.equipe===true
- porta.postMessage({equipe,convites,vinculoWhatsApp,acesso:config.acesso===true,feedback:feedbackAtivo(),avisos:config.avisos===true,historico:config.equipe===true,dono:perfil.dono,nome:perfil.nome,tema})
+ const orcamentoWhatsApp=equipe&&config.mfa===true&&config.avisos===true&&config.orcamentoWhatsApp===true
+ porta.postMessage({equipe,convites,vinculoWhatsApp,orcamentoWhatsApp,acesso:config.acesso===true,feedback:feedbackAtivo(),avisos:config.avisos===true,historico:config.equipe===true,dono:perfil.dono,nome:perfil.nome,tema})
  canal.onmessage=async({data})=>{
   if(token!==sessao||!token||!painel.isConnected)return
   const {id,recurso,acao,dados}=data
@@ -367,7 +368,10 @@ addEventListener('message',evento=>{
     if(!vinculoWhatsApp)return responder(403)
     return responder(200,await enviar('/rest/v1/rpc/wv_meu_whatsapp',{acao,dados}))
    }
-   if(recurso==='avisos'&&config.avisos!==true)return responder(403)
+   if(recurso==='avisos'){
+    if(config.avisos!==true)return responder(403)
+    if(['orcamento','definir_orcamento'].includes(acao)&&!orcamentoWhatsApp)return responder(403)
+   }
    if(recurso==='historico'){
     if(!config.equipe)return responder(403)
     const {unidade,profissional}=perfil

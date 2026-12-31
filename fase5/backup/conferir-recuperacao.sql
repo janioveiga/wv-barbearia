@@ -83,6 +83,38 @@ begin
  if not has_function_privilege('anon','public.wv_vagas_publicas(text,jsonb)','EXECUTE')
     or not has_function_privilege('authenticated','public.wv_vagas_publicas(text,jsonb)','EXECUTE')
  then raise exception 'WV_VAGAS | Confira as permissões da consulta de horários.'; end if;
+ -- A cópia pode ser anterior à retirada de uma autorização.
+ if to_regclass('wv_interno.numeros_equipe') is not null then
+  if exists(select from wv_interno.numeros_equipe) then
+   raise exception 'WV_WHATSAPP_VINCULO | Exija novo vínculo dos números da equipe.';
+  end if;
+ end if;
+ if to_regclass('wv_interno.desafios_whatsapp') is not null then
+  if exists(select from wv_interno.desafios_whatsapp where destino is not null) then
+   raise exception 'WV_WHATSAPP_DESAFIO | Invalide os códigos de vínculo restaurados.';
+  end if;
+ end if;
+ if to_regclass('wv_interno.aceites_lembretes') is not null then
+  if exists(select from wv_interno.aceites_lembretes) then
+   raise exception 'WV_WHATSAPP_ACEITE | Solicite novo consentimento para lembretes.';
+  end if;
+ end if;
+ if to_regclass('wv_interno.limites_avisos') is not null then
+  if exists(select from wv_interno.limites_avisos where mensal>0) then
+   raise exception 'WV_WHATSAPP_COTA | Pause a cota de avisos antes de liberar a base.';
+  end if;
+ end if;
+ for rotina in select oid::regprocedure from pg_catalog.pg_proc
+ where (pronamespace='public'::regnamespace and proname in
+ ('wv_whatsapp','wv_confirmar_whatsapp','wv_entrega_aviso','wv_proximo_aviso','wv_resultado_aviso'))
+ or (pronamespace='wv_interno'::regnamespace and proname in
+ ('assistente','confirmar_whatsapp','entrega_aviso','proximo_aviso','resultado_aviso'))
+ loop
+  if has_function_privilege('anon',rotina,'EXECUTE')
+   or has_function_privilege('authenticated',rotina,'EXECUTE')
+   or not has_function_privilege('service_role',rotina,'EXECUTE')
+  then raise exception 'WV_WHATSAPP_PERMISSAO | Confira as permissões de %.',rotina; end if;
+ end loop;
  if to_regclass('pg_temp.wv_descartes') is null then
   raise exception 'WV_LISTA_AUSENTE | Carregue o registro externo de descartes nesta sessão.';
  end if;

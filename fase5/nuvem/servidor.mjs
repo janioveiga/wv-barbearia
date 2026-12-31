@@ -9,6 +9,7 @@ arquivos.set('/cliente.css',['cliente.css','text/css'])
 export function iniciar(env,porta=3000,{somenteEquipe=false,acesso=false,cadastro=false,equipe=false,avisos=false,feedback=false}={}){
  const acessoAtivo=acesso===true&&cadastro===true&&!somenteEquipe
  const feedbackAtivo=feedback===true&&equipe===true&&env.WV_MFA==='sim'&&!somenteEquipe
+ const orcamentoWhatsApp=avisos===true&&env.WV_MFA==='sim'&&equipe===true&&!somenteEquipe
  const vinculoWhatsApp=env.WV_VINCULO_WHATSAPP==='sim'&&env.WV_MFA==='sim'&&equipe===true&&!somenteEquipe
  const {SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:key}=env
  if(!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(url)||!/^sb_publishable_[\w-]+$/.test(key))
@@ -19,7 +20,7 @@ export function iniciar(env,porta=3000,{somenteEquipe=false,acesso=false,cadastr
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('Referrer-Policy','no-referrer')
   if(!['localhost','127.0.0.1'].some(h=>req.headers.host===h+':'+app.address().port)||req.method!=='GET')return res.writeHead(403).end()
-  if(req.url==='/config')return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({url,key,vinculoWhatsApp,acesso:acessoAtivo,feedback:feedbackAtivo,avisos:avisos===true&&!somenteEquipe,mfa:somenteEquipe||env.WV_MFA==='sim',convites:!somenteEquipe,equipe:equipe===true&&!somenteEquipe}))
+  if(req.url==='/config')return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({url,key,vinculoWhatsApp,orcamentoWhatsApp,acesso:acessoAtivo,feedback:feedbackAtivo,avisos:avisos===true&&!somenteEquipe,mfa:somenteEquipe||env.WV_MFA==='sim',convites:!somenteEquipe,equipe:equipe===true&&!somenteEquipe}))
   if(req.url.split('?')[0]==='/painel')res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; sandbox allow-scripts allow-modals allow-forms"+(feedbackAtivo?' allow-downloads':''))
   if(somenteEquipe&&req.url.startsWith('/cliente'))return res.writeHead(404).end()
   const arquivo=arquivos.get(req.url.split('?')[0])

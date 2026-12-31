@@ -84,3 +84,9 @@ Confira a última tentativa, o horário da última cópia que ainda consta como 
 O ensaio local agora mantém um serviço pago e outro ainda a receber, além de falta, cancelamento e despesa. Rode `bash fase5/backup/teste.sh` na raiz. O teste falha se houver divergência entre os estados ou valores esperados e o banco restaurado. O valor faturado considera os dois serviços concluídos. O caixa considera o único recebimento e a despesa.
 
 O ensaio externo pontual de 30/12/2026 usou apenas dados fictícios. A passagem por tabelas temporárias comprovou a integridade do transporte e permitiu comparar a amostra financeira no Supabase. O arquivo não foi guardado para recuperação futura. O banco completo foi restaurado em PostgreSQL local. Não use o editor SQL para transportar dados reais, pois consultas podem constar de registros operacionais. Uma validação de produção ainda exige destino privado durável, restauração integral em ambiente isolado e verificação de autenticação.
+
+## WhatsApp após uma restauração
+
+Mantenha o receptor, o remetente e o painel desconectados da base restaurada. Uma cópia pode anteceder a revogação de um acesso ou consentimento. A conferência bloqueia a liberação se encontrar números da equipe, desafios pendentes, aceites antigos, cota administrativa positiva ou funções de servidor acessíveis ao público. A conferência apenas verifica, sem apagar dados.
+
+Na cópia isolada, após autorização, invalide os vínculos e códigos restaurados, retire os aceites antigos e zere a quantidade mensal administrativa. Preserve o histórico de tentativas e reconcilie o consumo posterior à cópia com o provedor. Corrija permissões, repita a conferência completa e só depois reabra o painel para novos vínculos e consentimentos. Mantenha envios pausados até validar o saldo e obter autorização.

@@ -27,17 +27,24 @@ function* recebidas(evento,wabaId,phoneId,agora){
   if(entrada?.id!==wabaId||!Array.isArray(entrada.changes))continue
   for(const c of entrada.changes){
    const v=c?.value
-   if(c?.field!=='messages'||v?.messaging_product!=='whatsapp'||v.metadata?.phone_number_id!==phoneId||!Array.isArray(v.messages))continue
+   if(c?.field!=='messages'||v?.messaging_product!=='whatsapp'||v.metadata?.phone_number_id!==phoneId)continue
+   // O recibo assinado carrega somente o identificador aleatório da tentativa.
+   if(Array.isArray(v.statuses))for(const item of v.statuses){
+    const chave=item?.biz_opaque_callback_data
+    if(typeof chave!=='string'||!/^wv:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(chave))continue
+    if(['sent','delivered','read','failed'].includes(item.status))yield {recibo:[chave.slice(3),item.status]}
+   }
+   if(!Array.isArray(v.messages))continue
    for(const m of v.messages){
     if(!numero(m?.from)||typeof m.id!=='string'||!/^wamid\.[\w=+/.-]{1,240}$/.test(m.id))continue
     if(!/^\d{10}$/.test(m.timestamp)||Math.abs(agora()-Number(m.timestamp)*1000)>300000)continue
-    if(m.type==='text'&&typeof m.text?.body==='string'&&m.text.body.length<=256)yield m
-    if(m.type==='interactive'&&m.interactive?.type==='button_reply'&&typeof m.interactive.button_reply?.id==='string')yield m
+    if(m.type==='text'&&typeof m.text?.body==='string'&&m.text.body.length<=256)yield {mensagem:m}
+    if(m.type==='interactive'&&m.interactive?.type==='button_reply'&&typeof m.interactive.button_reply?.id==='string')yield {mensagem:m}
    }
   }
  }
 }
-export function criarServidor({appSecret,verifyToken,wabaId,phoneId,agora=Date.now,responder,enviar}){
+export function criarServidor({appSecret,verifyToken,wabaId,phoneId,agora=Date.now,responder,enviar,entrega}){
  if(!appSecret||!verifyToken||!idMeta(wabaId)||!idMeta(phoneId)||typeof responder!=='function'||typeof enviar!=='function')throw Error('Configuração incompleta.')
  const recentes=new Map()
  // Limite em memória para o piloto com uma instância. O banco verifica a versão novamente.
@@ -83,7 +90,10 @@ export function criarServidor({appSecret,verifyToken,wabaId,phoneId,agora=Date.n
    if(!iguais(esperado,Buffer.from(assinatura.slice(7),'hex')))return fim(403)
    let evento
    try{evento=JSON.parse(raw.toString('utf8'))}catch{return fim(400)}
-   for(const m of recebidas(evento,wabaId,phoneId,agora))await tratar(m)
+   for(const {mensagem,recibo} of recebidas(evento,wabaId,phoneId,agora)){
+    if(mensagem)await tratar(mensagem)
+    else if(entrega)await entrega(...recibo)
+   }
    fim(200)
   }catch{fim(503)}
  })

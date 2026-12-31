@@ -7,7 +7,7 @@ import {once} from 'node:events'
 import {randomUUID} from 'node:crypto'
 const {chromium}=createRequire(import.meta.url)('playwright')
 const url='https://abcdefghijklmnopqrst.supabase.co'
-const server=piloto({WV_VINCULO_WHATSAPP:"sim",SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_teste'},0)
+const server=piloto({WV_VINCULO_WHATSAPP:"sim",WV_PREFERENCIAS_WHATSAPP:"sim",SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_teste'},0)
 await once(server,'listening')
 const base='http://localhost:'+server.address().port
 const db='wv-integracao-'+randomUUID()
@@ -27,7 +27,7 @@ try{
  insert into auth.users(id,email_confirmed_at) values ('${dono}',now()),('${barbeiro}',now());
  insert into lojas(id,nome) values ('${loja}','WV teste');
  insert into profissionais(loja_id,usuario_id,nome,dono) values ('${loja}','${dono}','João',true),('${loja}','${barbeiro}','Barbeiro',false);`)
- for(const file of ['profissionais.sql','historico-feedback.sql','feedback.sql','../whatsapp/banco.sql','../whatsapp/vinculo.sql'])sql(readFileSync(import.meta.dirname+'/'+file,'utf8'))
+ for(const file of ['profissionais.sql','historico-feedback.sql','feedback.sql','../whatsapp/banco.sql','../whatsapp/vinculo.sql','autoatendimento.sql','../whatsapp/avisos.sql'])sql(readFileSync(import.meta.dirname+'/'+file,'utf8'))
  sql(`insert into public.clientes(loja_id,nome,email) values ('${loja}','Maria','m@example.org');`)
  const abrir=async(width,uid=dono)=>{
 
@@ -72,6 +72,7 @@ try{
   if(uid===barbeiro){
    assert.equal(await f.getByRole('button',{name:'Feedback'}).count(),0)
    await click('Ajustes')
+   assert.equal(await f.locator('#cfgOrcamento').count(),0)
    await click('Vincular número')
    await f.locator('#cfgVinculo input').fill('38999990123')
    await click('Gerar código')
@@ -80,10 +81,25 @@ try{
    assert.equal(sql(`begin;set local role service_role;select public.wv_confirmar_whatsapp('5538999990123','${comando.slice(-8)}');commit;`),'t')
    await click('Verificar vínculo')
    await f.locator('#cfgVinculo').getByText(/final 0123/).waitFor()
+   const avisos=f.locator('#cfgAvisos')
+   await avisos.locator('[name=summary]').check()
+   await avisos.locator('[name=morning]').fill('07:30')
+   await avisos.locator('[name=alerts]').check()
+   await avisos.locator('[name=reminder]').check()
+   await avisos.locator('[name=minutes]').fill('19')
+   await click('Salvar preferências')
+   await avisos.getByText('Preferências salvas.').waitFor()
+   assert.deepEqual(JSON.parse(sql('select opcoes from wv_interno.preferencias_avisos')),{summary:true,alerts:true,reminder:true,minutes:19,morning:450})
+   await click('Hoje')
+   await click('Ajustes')
+   await f.locator('#cfgAvisos [name=minutes]').waitFor()
+   assert.equal(await avisos.locator('[name=minutes]').inputValue(),'19')
+   assert.equal(await avisos.locator('[name=morning]').inputValue(),'07:30')
    await click('Desvincular')
    await click('Confirmar desvínculo')
    await f.getByRole('button',{name:'Vincular número'}).waitFor()
    assert.equal(sql('select count(*) from wv_interno.numeros_equipe'),'0')
+   assert.equal(sql('select count(*) from wv_interno.preferencias_avisos'),'0')
    assert.deepEqual(errors,[])
    await p.close()
    return
@@ -127,7 +143,22 @@ try{
  await b.f.locator('#fbAtual').getByText('Fixas').waitFor()
  assert.equal(sql('select count(*) from wv_interno.eventos_feedback'),'4')
  assert.deepEqual([...a.errors,...b.errors],[])
+ await a.click('Ajustes')
+ const limite=a.f.locator('#cfgOrcamento')
+ await limite.locator('[name=tetoCentavos]').fill('12,50')
+ await limite.locator('[name=tarifaCentavos]').fill('0,25')
+ await a.click('Salvar limite')
+ await limite.getByText('Limite salvo.').waitFor()
+ assert.match(await limite.innerText(),/bloqueados/i)
+ assert.equal(sql('select teto_centavos,tarifa_centavos,mensal from wv_interno.limites_avisos'),'1250|25|0')
+ await b.click('Ajustes')
+ const outro=b.f.locator('#cfgOrcamento')
+ await outro.locator('[name=tetoCentavos]').waitFor()
+ assert.equal(await outro.locator('[name=tetoCentavos]').inputValue(),'12,50')
+ assert.equal(await outro.locator('[name=tarifaCentavos]').inputValue(),'0,25')
+ assert.deepEqual([...a.errors,...b.errors],[])
  await abrir(320,barbeiro)
+ console.log('OK · limite do dono entre aparelhos, preferências persistidas, revogação e orçamento oculto do barbeiro')
  console.log('OK · painel, PostgreSQL, autenticação simulada, 2 aparelhos, conflito, exportações, restauração, auditoria e barbeiro')
 }finally{
  try{docker(['rm','-fv',db])}catch{}

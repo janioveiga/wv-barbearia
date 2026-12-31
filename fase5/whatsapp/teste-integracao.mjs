@@ -84,6 +84,15 @@ try{
  const total=()=>sql(`begin; set local request.jwt.claim.sub='${p}'; select faturamento from relatorio_diario;commit;`)
  assert.equal(total(),'4500')
  assert.match((await msg('Métricas de hoje')).text.body,/45,00/)
+ for(const frase of ['Métricas da semana','Métricas do mês','Métricas de '+hoje.split('-').reverse().join('/')]){
+  assert.match((await msg(frase)).text.body,/Atendimentos: 1[\s\S]*Recebido desses serviços: R.\s45,00/)
+ }
+ const intervalo={inicio:hoje,fim:hoje}
+ assert.deepEqual(await consultar(de,'metricas',intervalo),{atendimentos:1,faturamento:4500,recebido:4500,faltas:0,cancelamentos:0})
+ assert.equal(await consultar('5538999990102','metricas',intervalo),null)
+ for(const dados of [{},{...intervalo,profissional:p},{...intervalo,inicio:'2025-02-29'},{...intervalo,inicio:'2000-01-01'},{...intervalo,fim:'9999-12-31'}]){
+  assert.deepEqual(await consultar(de,'metricas',dados),{invalido:true})
+ }
  await escolher(recebido)
  assert.equal(sql('select count(*) from recebimentos'),'0')
  assert.equal(total(),'0')
@@ -100,7 +109,24 @@ try{
  assert.match((await escolher(repetido)).text.body,/Confira/)
  await escolher(await msg('Novo cliente Davi, davi@example.org'))
  assert.equal(sql('select count(*) from clientes'),'3')
+ // Entre 21h e 24h a data UTC é a seguinte. O relatório usa a data da barbearia.
+ const colega=randomUUID()
+ sql(`insert into auth.users(id,email_confirmed_at) values ('${colega}',now());
+ insert into profissionais(loja_id,id,usuario_id,nome) values ('${loja}','${colega}','${colega}','Colega');
+ alter table reservas disable trigger reservar;
+ insert into reservas(loja_id,profissional_id,cliente_id,servico_id,inicio,preco,duracao,preparo,periodo,status)
+ select loja_id,prof,cliente_id,servico_id,t,valor,30,0,tstzrange(t,t+interval '30 minutes'),estado
+ from reservas cross join (values
+  ('${p}'::uuid,'${hoje} 00:00-03'::timestamptz-interval '1 hour',2570,'concluido'),
+  ('${p}'::uuid,'${hoje} 00:00-03'::timestamptz-interval '3 hours',2500,'cancelado'),
+  ('${colega}'::uuid,'${hoje} 00:00-03'::timestamptz-interval '1 hour',5590,'concluido')
+ ) amostra(prof,t,valor,estado) where id='${id}';
+ alter table reservas enable trigger reservar;`)
+ const ontem=new Date(Date.parse(hoje)-86400000).toISOString().slice(0,10)
+ assert.deepEqual(await consultar(de,'metricas',{inicio:ontem,fim:ontem}),{atendimentos:1,faturamento:2570,recebido:0,faltas:0,cancelamentos:1})
+ assert.match((await msg('Métricas de ontem')).text.body,/Cancelamentos: 1[\s\S]*Faturamento: R.\s25,70/)
+ assert.deepEqual(await consultar(de,'metricas',intervalo),{atendimentos:0,faturamento:0,recebido:0,faltas:0,cancelamentos:0})
  sql('update profissionais set usuario_id=null')
  assert.equal(await msg('Métricas de hoje'),null)
- console.log('PostgreSQL local + adaptador + assistente OK · acesso, confirmação, falta, duplicata, pagamento, faturamento, desfazer, clientes por e-mail e telefone e revogação')
+ console.log('PostgreSQL local + adaptador + assistente OK · acesso, confirmação, falta, duplicata, pagamento, faturamento, métricas por período e isolamento, desfazer, clientes por e-mail e telefone e revogação')
 }finally{docker(['rm','-fv',db])}

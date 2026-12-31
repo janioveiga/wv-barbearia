@@ -18,7 +18,7 @@ Para trocar ou perder acesso ao aparelho, selecione **Desvincular** e confirme n
 | Concluir às 15h30 | Oferece Recebi tudo, Ainda não recebi e Cancelar. |
 | Novo cliente Ana, (38) 99999-0123 | Pede confirmação pelo nome e final do telefone antes de cadastrar. Aceita e-mail no lugar do número. |
 | Cancelar | Descarta o botão pendente, sem cancelar o agendamento. |
-| Métricas de hoje ou Métricas de ontem | Mostra atendimentos, faltas, cancelamentos, faturamento, recebimentos referentes aos serviços do dia e ticket médio daquele profissional. |
+| Métricas de hoje, de ontem, da semana, do mês ou de 15/03/2026 | Mostra atendimentos, faltas, cancelamentos, faturamento, recebimentos referentes aos serviços do dia e ticket médio daquele profissional. |
 
 Faturamento soma serviços concluídos. Recebimentos são os valores pagos desses serviços, independentemente do dia do pagamento. Marcar uma falta em uma reserva aberta retira sua previsão de receita. Para corrigir serviços previamente concluídos, use o painel. Não há devolução de dinheiro pelo WhatsApp.
 
@@ -32,7 +32,7 @@ Na raiz do projeto execute `node --test fase5/whatsapp/teste.mjs`. O teste utili
 
 1. Confirmar a propriedade e o vínculo de cada número pessoal de profissional. O cadastro no banco precisa ser validado por responsável autorizado. O canal é exclusivo da equipe. O servidor aceita apenas remetentes com DDI 55 e não usa texto da mensagem para determinar a identidade.
 2. Configurar o adaptador de banco em ambiente seguro com os dados de acesso restritos ao servidor. Nunca compartilhar tokens, códigos de verificação ou chaves no chat, navegador ou repositório.
-3. Usar um número de testes da Meta e configurar os segredos e identificadores da tabela abaixo. Confirmar tarifa comercial e limite de gasto antes de qualquer ativação. O piloto ainda não calcula consumo mensal nem bloqueia cobranças.
+3. Usar um número de testes da Meta e configurar os segredos e identificadores da tabela abaixo. Confirmar tarifa comercial e limite de gasto antes de qualquer ativação. O teto estimado só controla os avisos iniciados pelo sistema.
 4. Em servidor protegido, encaminhar por HTTPS somente `GET /webhook` e `POST /webhook` ao processo local. Não registrar parâmetros da URL de verificação, corpo das solicitações ou cabeçalhos de autorização. Preservar o corpo original para verificar a assinatura. Definir limite de requisições e tempo no servidor de entrada.
 5. Somente após autorização, ativar o processo e assinar o evento `messages` da conta empresarial. Testar confirmação, revogação, novo envio, falha da rede e perda de acesso com dados fictícios. Para desativar, parar o processo e remover a variável de ativação.
 
@@ -54,7 +54,7 @@ O receptor confere a assinatura HMAC-SHA256 sobre os bytes originais, a conta, o
 
 ## Limites da versão
 
-Uma única instância mantém as confirmações em memória. Se a resposta ao barbeiro falhar depois da alteração, é preciso consultar o aplicativo para conferir o resultado. O protocolo ainda precisa de uma fila durável com processamento assíncrono para produção, rastreio de falhas de entrega e limites de custo e consumo. A resposta da API de envio representa aceite pela plataforma, sem comprovar entrega ao telefone.
+Uma única instância mantém as confirmações em memória. Se a resposta ao barbeiro falhar depois da alteração, é preciso consultar o aplicativo para conferir o resultado. O protocolo ainda precisa de uma fila durável com processamento assíncrono para produção e conciliação com a fatura real. A resposta da API de envio representa aceite pela plataforma, sem comprovar entrega ao telefone.
 
 Ainda faltam validação com a Meta e testes reais dos lembretes consentidos, dos avisos de mudança e dos resumos automáticos. O módulo não contrata intermediário ou inteligência artificial paga.
 
@@ -65,3 +65,17 @@ No banco de testes isolado atualizado conforme PILOTO-WV.md, confira as migraç�
 A configuração opcional do painel não remove permissões do banco. Antes de habilitar, revise números antigos cadastrados manualmente e os acessos da equipe. Após restaurar uma cópia, mantenha o receptor desligado até reconciliar revogações e conferir novamente a posse dos números. O cadastro de cliente por mensagem não cria conta nem autoriza lembretes.
 
 O identificador do evento de mudança de reserva é resumido no banco. O desfazer exige a mesma versão, o mesmo profissional e a última alteração feita pelo assistente nos cinco minutos anteriores. Para repetir o teste local, execute `node fase5/whatsapp/teste-integracao.mjs` na raiz. O PostgreSQL é real e temporário, o transporte HTTP é simulado. O teste usa apenas dados fictícios. A chave administrativa do Supabase tem acesso amplo. Antes da produção, isolar o processo e avaliar uma credencial restrita à função.
+
+## Piloto 12 • Preferências e controle do dono
+
+Em base isolada, depois de autoatendimento.sql e profissionais.sql da nuvem, aplique os arquivos desta pasta na ordem banco.sql, vinculo.sql e avisos.sql. Para atualizar o Piloto 11 com vínculo já instalado, teste primeiro em cópia e reaplique banco.sql e avisos.sql em transação. Pare o envio durante a atualização. O novo remetente recusa avisos sem custo reservado.
+
+No painel conectado, defina apenas `WV_PREFERENCIAS_WHATSAPP=sim` para testar as preferências. Isso permite salvar horários, resumo e avisos de alterações. O cliente precisa de telefone confirmado e pode retirar o aceite de lembretes. A equipe precisa vincular o número para receber mensagens. Consultas de métricas usam o horário de São Paulo, semana a partir de segunda e mês até hoje. Datas sem ano usam o ano corrente. Só são retornados os totais do profissional.
+
+O dono com segundo fator pode configurar até R$ 50 mensais e um valor máximo por tentativa, em reais. Antes de ativar, confira a [tarifa oficial](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/) para o destino e a categoria aprovados. Arredonde para cima considerando câmbio e encargos. Sem preço seguro, deixe em zero. A quantidade mensal administrativa em `wv_interno.limites_avisos.mensal` também começa em zero e o painel não pode aumentá-la. Vale o menor limite.
+
+Para estimar 26 dias, multiplique 26 pela média diária de lembretes consentidos, avisos à equipe, resumos e alterações somados. Multiplique o resultado pelo valor máximo por aviso. A cada tentativa o banco reserva esse valor, inclusive se houver falha. Trocar a tarifa afeta só novas reservas. Um registro do mês sem valor pausa o envio. A reserva não inclui respostas aos comandos e não garante o total da fatura da Meta.
+
+Após autorização separada, o remetente exige `WV_WHATSAPP_ATIVO=sim`, `WV_AVISOS_ATIVOS=sim` e quatro modelos aprovados em pt_BR. Use WV_MODELO_CLIENTE e WV_MODELO_BARBEIRO com data e hora, WV_MODELO_RESUMO com data, quantidade e hora e WV_MODELO_ALTERACAO com tipo de mudança, data e hora.
+
+No receptor, `WV_RECIBOS_WHATSAPP=sim` permite processar [confirmações da Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/status/). Cada aviso leva um identificador aleatório em biz_opaque_callback_data. O recibo associa estado e identificador sem gravar o corpo da notificação. Leitura conta como entrega. Um recibo repetido ou atrasado não desfaz uma entrega nem altera a reserva. A ausência de recibo não confirma falha. Ainda é necessário validar com a Meta em ambiente autorizado.

@@ -104,3 +104,11 @@ Para repetir os testes locais na raiz, com os recursos do ambiente de desenvolvi
     node fase5/whatsapp/teste-avisos-banco.mjs
     node fase5/nuvem/teste-feedback-painel.mjs
     node wv/test-vinculo-whatsapp.cjs
+
+## Piloto 12 • Preferências e limite de avisos
+
+Na base de testes preparada conforme o [guia do WhatsApp](fase5/whatsapp/LEIA-ME.md), use WV_PREFERENCIAS_WHATSAPP=sim no servidor do painel para testar preferências sem ativar o envio. O dono pode acompanhar o valor estimado e ajustar o teto. A cota administrativa e o envio continuam desligados por padrão. Há consultas pessoais por semana, mês e data. As entregas da Meta foram simuladas. Consulte também os novos bloqueios de [recuperação](fase5/backup/LEIA-ME.md).
+
+    node --test fase5/whatsapp/teste-entrega.mjs
+    node wv/test-orcamento.cjs
+    bash fase5/backup/teste.sh

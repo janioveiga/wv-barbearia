@@ -10,21 +10,38 @@ const opcoes=(body,itens)=>({type:'interactive',interactive:{
  type:'button',body:{text:body},action:{buttons:itens.map(([id,title])=>({type:'reply',reply:{id,title}}))}
 }})
 const normalizar=s=>s.normalize('NFD').replace(/\p{M}/gu,'').trim().replace(/\s+/g,' ').toLowerCase()
-const ajuda='Use “João das 15h faltou”, “Concluir às 15h” ou “Métricas de hoje”. Para outro dia, peça “Métricas de ontem” ou abra o aplicativo. Para cadastrar, use “Novo cliente Nome, telefone ou e-mail”.'
+const ajuda='Use “João das 15h faltou”, “Concluir às 15h” ou “Métricas de hoje”. Também aceito “Métricas da semana”, “Métricas do mês” e “Métricas de 15/03/2025”. Para cadastrar, use “Novo cliente Nome, telefone ou e-mail”.'
 const expirou='Esse botão venceu ou a reserva mudou. Confira a agenda e peça de novo.'
-function resumo(bookings,dia){
- const feitos=bookings.filter(b=>b.status==='concluido')
- const total=lista=>lista.reduce((n,b)=>n+Math.round(100*b.price),0)
- const faturamento=total(feitos)
- const quantidade=status=>bookings.filter(b=>b.status===status).length
+// O dia já está no calendário da loja. UTC serve apenas para a aritmética de datas.
+function periodo(frase,hoje){
+ const deslocar=dias=>new Date(Date.parse(hoje)+dias*86400000).toISOString().slice(0,10)
+ if(/^metricas(?: (?:de )?hoje)?$/.test(frase))return {inicio:hoje,fim:hoje}
+ if(/^metricas (?:de )?ontem$/.test(frase))return {inicio:deslocar(-1),fim:deslocar(-1)}
+ if(/^metricas (?:(?:da|desta|dessa) )?semana$/.test(frase)){
+  const diasDesdeSegunda=(new Date(hoje).getUTCDay()+6)%7
+  return {inicio:deslocar(-diasDesdeSegunda),fim:hoje}
+ }
+ if(/^metricas (?:(?:do|deste|desse) )?mes$/.test(frase))return {inicio:hoje.slice(0,8)+'01',fim:hoje}
+ const data=/^metricas (?:(?:de|do dia|dia) )?(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/.exec(frase)
+ if(!data)return {}
+ const [,dia,mes,ano=hoje.slice(0,4)]=data
+ const alvo=ano+'-'+mes.padStart(2,'0')+'-'+dia.padStart(2,'0')
+ if(ano==='0000'||alvo>hoje||!Number.isFinite(Date.parse(alvo))||new Date(alvo).toISOString().slice(0,10)!==alvo)return {}
+ return {inicio:alvo,fim:alvo}
+}
+function resumo(totais,{inicio,fim}){
+ if(!inicio||totais.invalido)return texto('Informe uma data válida até hoje, como “Métricas de 15/03/2025”, ou peça “Métricas da semana” ou “Métricas do mês”.')
+ const {atendimentos,faltas,cancelamentos,faturamento,recebido}=totais
+ if(![atendimentos,faltas,cancelamentos,faturamento,recebido].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error('Métricas indisponíveis')
+ const data=dia=>dia.split('-').reverse().join('/')
  return texto([
-   'Sua agenda · '+dia.split('-').reverse().join('/'),
-   'Atendimentos: '+feitos.length,
-   'Faltas: '+quantidade('falta'),
-   'Cancelamentos: '+quantidade('cancelado'),
+   'Sua agenda · '+(inicio===fim?data(inicio):data(inicio)+' a '+data(fim)),
+   'Atendimentos: '+atendimentos,
+   'Faltas: '+faltas,
+   'Cancelamentos: '+cancelamentos,
    'Faturamento: '+moeda(faturamento),
-   'Recebido desses serviços: '+moeda(total(feitos.filter(b=>b.paid))),
-   'Ticket médio: '+(feitos.length?moeda(faturamento/feitos.length):'—')
+   'Recebido desses serviços: '+moeda(recebido),
+   'Ticket médio: '+(atendimentos?moeda(faturamento/atendimentos):'—')
  ].join('\n'))
 }
 function interpretar(frase){
@@ -64,13 +81,17 @@ export function criarAssistente({consultar,confirmarVinculo,agora=Date.now}){
    pendencias.delete(de)
    return texto('WhatsApp vinculado. Envie “Métricas de hoje” para consultar sua agenda. Você pode remover o acesso no aplicativo.')
   }
-  const metricas=/^metricas(?: (?:de )?(hoje|ontem))?$/.exec(frase)
-  const date=metricas?.[1]==='ontem'?new Date(Date.parse(hoje)-86400000).toISOString().slice(0,10):hoje
+  if(/^metricas\b/.test(frase)){
+   const intervalo=periodo(frase,hoje)
+   const totais=await consultar(de,'metricas',intervalo)
+   if(!totais){pendencias.delete(de);return null}
+   return resumo(totais,intervalo)
+  }
+  const date=hoje
   const agenda=await consultar(de,'agenda',{date})
   if(!agenda){pendencias.delete(de);return null}
   const {profissional,bookings,vinculo}=agenda
   if(!profissional||!Array.isArray(bookings))throw Error('Agenda indisponível')
-  if(metricas)return resumo(bookings,date)
   if(frase==='cancelar'){
    const havia=pendencias.delete(de)
    return texto(havia?'Pedido cancelado. A agenda continua igual.':'Não há confirmação pendente.')

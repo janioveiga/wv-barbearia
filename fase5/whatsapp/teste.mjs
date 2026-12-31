@@ -17,6 +17,14 @@ function cenario(){
  async function consultar(de,acao,dados){
   consultas.push({de,acao,dados})
   if(de!==numero||!permitido)return null
+  if(acao==='metricas'){
+   if(!dados.inicio||!dados.fim)return {invalido:true}
+   const linhas=agenda.filter(b=>b.date>=dados.inicio&&b.date<=dados.fim)
+   const feitos=linhas.filter(b=>b.status==='concluido')
+   const total=ls=>ls.reduce((n,b)=>n+Math.round(b.price*100),0)
+   return {atendimentos:feitos.length,faturamento:total(feitos),recebido:total(feitos.filter(b=>b.paid)),
+    faltas:linhas.filter(b=>b.status==='falta').length,cancelamentos:linhas.filter(b=>b.status==='cancelado').length}
+  }
   if(acao==='agenda')return {profissional:'lucas',bookings:agenda.filter(b=>b.date===dados.date)}
   assert.equal(acao,'alterar')
   assert.equal(dados.profissional,'lucas')
@@ -213,4 +221,47 @@ test('Botão de vínculo revogado não vale após autorizar novamente o mesmo n�
  const resposta=await bot(c.msg(botoes(pedido)[0]))
  assert.equal(resposta.type,'text')
  assert.equal(c.agenda[0].status,'agendado')
+})
+
+test('Métricas pessoais por semana, mês e dia consultam apenas totais, sem nomes',async()=>{
+ const c=cenario()
+ c.agenda.push({...cliente,date:'2026-01-05',status:'concluido',price:30.60,paid:true},
+  {...cliente,date:'2026-01-09',status:'concluido',price:50.80,paid:false},
+  {...cliente,date:'2026-01-04',status:'falta'},{...cliente,date:'2026-01-01',status:'cancelado'},
+  {...cliente,date:'2026-01-11',status:'cancelado'},{...cliente,date:'2025-12-31',status:'falta'})
+ const semana=texto(await c.enviar('Métricas da semana'))
+ assert.match(semana,/05\/01\/2026 a 10\/01\/2026/)
+ assert.match(semana,/Atendimentos: 2\nFaltas: 0\nCancelamentos: 0/)
+ assert.match(semana,/Faturamento: R.\s81,40\nRecebido.*30,60\nTicket médio: R.\s40,70/)
+ const mes=texto(await c.enviar('metricas do mes'))
+ assert.match(mes,/01\/01\/2026 a 10\/01\/2026/)
+ assert.match(mes,/Faltas: 1\nCancelamentos: 1/)
+ const dia=texto(await c.enviar('Métricas de 9/1/2026'))
+ assert.match(dia,/09\/01\/2026\nAtendimentos: 1/)
+ assert.match(dia,/Recebido.*0,00/)
+ assert.equal(dia,texto(await c.enviar('Métricas do dia 09/01')))
+ assert.doesNotMatch(semana+mes+dia,/João|Silva/)
+ assert(c.consultas.every(a=>a.acao==='metricas'))
+ assert.equal(await c.enviar('Métricas da semana',outro),null)
+ c.revogar()
+ assert.equal(await c.enviar('Métricas do mês'),null)
+})
+
+test('Métricas na virada do ano e datas inválidas não afetam confirmação pendente',async()=>{
+ const c=cenario()
+ c.avancar(Date.parse('2026-01-01T03:30:00Z')-c.agora())
+ assert.match(texto(await c.enviar('Métricas desta semana')),/29\/12\/2025 a 01\/01\/2026/)
+ assert.match(texto(await c.enviar('Métricas deste mês')),/01\/01\/2026\nAtendimentos: 0/)
+ assert.match(texto(await c.enviar('Métricas de 29/02/2024')),/29\/02\/2024/)
+ c.avancar(inicio-c.agora())
+ const [sim]=botoes(await c.enviar('João das 15h faltou'))
+ for(const comando of ['Métricas 29/02/2025','Métricas de 11/01','Métricas de amanhã','Métricas 31/04','Métricas 01/01/0000']){
+  assert.match(texto(await c.enviar(comando)),/data válida/)
+  assert.equal(c.consultas.at(-1).acao,'metricas')
+  assert.equal(await c.enviar(comando,outro),null)
+ }
+ await c.enviar('Métricas do mês')
+ assert.equal(c.mudancas.length,0)
+ await c.enviar(sim)
+ assert.equal(c.mudancas.length,1)
 })

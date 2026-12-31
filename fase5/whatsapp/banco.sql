@@ -28,6 +28,8 @@ declare
  zona constant text:='America/Sao_Paulo';
  hoje date:=(now() at time zone zona)::date;
  dia date;
+ desde date;
+ ate date;
  novo text:=dados->>'status';
  retorno uuid;
  evento_id bytea;
@@ -38,6 +40,28 @@ begin
  where n.telefone=$1 for share of p,n;
  if not found then return null; end if;
  select n.vinculo_id into strict vinculo from wv_interno.numeros_equipe n where n.telefone=$1;
+ -- O resumo pessoal nunca devolve nomes, identificadores ou a agenda ao processo de mensagens.
+ if acao='metricas' then
+  if jsonb_typeof(dados) is distinct from 'object' or dados-array['inicio','fim']<>'{}'::jsonb
+   or coalesce(dados->>'inicio','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+   or coalesce(dados->>'fim','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+  then return '{"invalido":true}'; end if;
+  begin
+   desde:=(dados->>'inicio')::date;
+   ate:=(dados->>'fim')::date;
+  exception when datetime_field_overflow or invalid_datetime_format then return '{"invalido":true}';
+  end;
+  if ate>hoje or ate-desde not between 0 and 30 then return '{"invalido":true}'; end if;
+  return (select jsonb_build_object(
+    'atendimentos',count(*) filter(where b.status='concluido'),
+    'faltas',count(*) filter(where b.status='falta'),
+    'cancelamentos',count(*) filter(where b.status='cancelado'),
+    'faturamento',coalesce(sum(b.preco) filter(where b.status='concluido'),0),
+    'recebido',coalesce(sum(b.preco) filter(where b.status='concluido' and pg.reserva_id is not null),0))
+   from public.reservas b left join public.recebimentos pg on pg.reserva_id=b.id
+   where b.loja_id=pessoa.loja_id and b.profissional_id=pessoa.id
+    and b.inicio>=desde::timestamp at time zone zona and b.inicio<(ate+1)::timestamp at time zone zona);
+ end if;
  if acao='agenda' then
   dia:=(dados->>'date')::date;
   if dia is null or dia not between hoje-1 and hoje then return null; end if;

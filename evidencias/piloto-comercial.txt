@@ -172,3 +172,7 @@ O envio de anexo a um rascunho privado do GitHub falhou. O rascunho foi removido
 Piloto 11 | WhatsApp da equipe com mensagens fictícias
 11 testes do assistente e receptor e 6 do envio simulado passaram. Assinatura inválida, número errado, cinco erros, expiração, uso único, botão anterior ao novo vínculo e revogação foram verificados. PostgreSQL local confirmou o fluxo de falta, métricas, recebimento, desfazer, cadastro e auditoria do vínculo. Testes de avisos passaram.
 Chromium em 320, 390, 768 e 1366 px com confirmação simulada. O teste do painel conectado integrou o formulário ao PostgreSQL local com autenticação simulada. Testes de segundo fator, modo de avisos, piloto, dois navegadores e painéis passaram. Não houve envio à Meta, alteração do banco remoto ou uso de dados reais.
+
+Piloto 12 | Preferências, orçamento, entregas e recuperação
+Passaram 21 testes locais do assistente, recibos e envio simulado. PostgreSQL temporário confirmou consultas pessoais por período, bloqueio de tentativas simultâneas acima do limite, preservação do preço e tratamento de recibos repetidos e fora de ordem. O painel conectado foi testado em dois navegadores com autenticação simulada. Orçamento verificado em 320, 390, 768, 960 e 1366 px. Passaram os testes de avisos, vínculo, lembrete do cliente, piloto e modo de avisos, 696 verificações de telas e estados e 12 de foco.
+A restauração local recusou número antigo, código pendente, aceite antigo, cota ativa e permissão indevida de recibos. Sem envio à Meta, alteração no Supabase remoto ou comprovação de tarifa real.

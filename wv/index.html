@@ -2005,6 +2005,118 @@ function cfgVinculo(area){
  }
  consultar('ler')
 }
+// O limite cobre as tentativas de aviso da loja, inclusive se o envio falhar.
+let rascunhoOrcamento
+const cfgPodeOrcar=()=>nuvem&&role==='Dono'&&avisosAtivos&&orcamentoWhatsApp
+function cfgPainelOrcamento(){
+ queueMicrotask(()=>{
+  const area=$('cfgOrcamento')
+  if(!area||!cfgPodeOrcar())return
+  if(rascunhoOrcamento)area.replaceWith(rascunhoOrcamento)
+  else cfgLerOrcamento(area)
+ })
+ return `<section id="cfgOrcamento" aria-labelledby="titulo-orcamento">
+  <div class="cfgLine cfgHeading"><h2 id="titulo-orcamento">Limite de avisos</h2></div>
+  <div class="orcCorpo"></div></section>`
+}
+function cfgCentavos(valor){
+ const partes=/^(\d{1,2})(?:[,.](\d{1,2}))?$/.exec(valor.trim())
+ if(!partes)return null
+ const centavos=Number(partes[1])*100+Number((partes[2]||'').padEnd(2,'0'))
+ return centavos<=5000?centavos:null
+}
+function cfgOrcamentoValido(d){
+ return d&&typeof d.incompleto==='boolean'&&['tetoCentavos','tarifaCentavos','usadoCentavos','quantidade','limiteMensal','restantes']
+  .every(k=>Number.isSafeInteger(d[k])&&d[k]>=0)&&d.tetoCentavos<=5000&&d.tarifaCentavos<=5000
+}
+async function cfgLerOrcamento(section){
+ const area=section.querySelector('.orcCorpo')
+ area.innerHTML='<p role="status">Consultando limite…</p>'
+ try{
+  const {status,resultado:d}=await consultarEquipe('avisos','orcamento',{})
+  if(!section.isConnected||!cfgPodeOrcar())return
+  if(status!==200||!cfgOrcamentoValido(d))throw Error()
+  area.innerHTML=`<div class="cfgLine cfgRule"><span>Reservado neste mês</span><b></b></div>
+   <p class="cfgNote orcEstado"></p><p class="cfgNote orcEntrega" hidden></p>
+   <p class="cfgNote">A estimativa inclui tentativas que falharam e exclui respostas a comandos. Consulte a fatura da Meta para saber o valor cobrado.</p>
+   <form><fieldset class="cfgPair">
+    <label>Limite mensal (R$)<input name="tetoCentavos" inputmode="decimal" aria-describedby="orcAjuda" required></label>
+    <label>Máximo por aviso (R$)<input name="tarifaCentavos" inputmode="decimal" aria-describedby="orcAjuda" required></label>
+   </fieldset>
+   <p class="cfgNote" id="orcAjuda">Informe até R$ 50,00. Use a maior tarifa prevista por aviso. Zero em qualquer campo pausa os avisos.</p>
+   <div class="orcAcoes"><output role="status"></output><button class="cfgEdit" type="button" hidden>Descartar</button>
+    <button class="primary" disabled>Salvar limite</button></div></form>`
+  const form=area.querySelector('form'),grupo=form.querySelector('fieldset'),aviso=form.querySelector('output')
+  form.noValidate=true
+  const salvar=form.querySelector('.primary'),descartar=form.querySelector('.cfgEdit')
+  const campos=[form.elements.tetoCentavos,form.elements.tarifaCentavos]
+  const reais=v=>(v/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})
+  function mostrar(o){
+   area.querySelector('b').textContent=o.incompleto?'—':'R$ '+reais(o.usadoCentavos)
+   area.querySelector('.orcEstado').textContent=o.incompleto?'Avisos pausados. Há tentativas sem tarifa registrada neste mês.':
+    !o.limiteMensal?'Envios bloqueados. A loja ainda não tem uma cota de avisos.':
+    !o.tetoCentavos||!o.tarifaCentavos?'Avisos pausados.':
+    !o.restantes?'O limite deste mês foi atingido.':
+    o.restantes===1?'O limite permite mais um aviso neste mês.':'O limite permite mais '+o.restantes+' avisos neste mês.'
+   const entrega=area.querySelector('.orcEntrega')
+   entrega.hidden=!(o.quantidade>0&&[o.entregues,o.falhas].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=o.quantidade))
+   entrega.textContent=entrega.hidden?'':[
+    o.quantidade===1?'1 tentativa':o.quantidade+' tentativas',
+    o.entregues===1?'1 entregue':o.entregues+' entregues',
+    (o.falhas===1?'1 falha confirmada':o.falhas+' falhas confirmadas')+' pela Meta'
+   ].join(' · ')
+   for(const input of campos)input.value=reais(o[input.name])
+  }
+  mostrar(d)
+  function editar(ativo){
+   if(ativo)rascunhoOrcamento=section
+   else if(rascunhoOrcamento===section)rascunhoOrcamento=null
+   section.dataset.editando=ativo?'sim':'nao'
+   salvar.disabled=descartar.hidden=!ativo
+  }
+  form.oninput=()=>{
+   editar(true)
+   aviso.textContent=''
+   for(const input of campos)input.removeAttribute('aria-invalid')
+  }
+  descartar.onclick=()=>{
+   editar(false)
+   cfgLerOrcamento(section)
+  }
+  form.onsubmit=async e=>{
+   e.preventDefault()
+   if(salvar.disabled||!cfgPodeOrcar())return
+   const dados={}
+   for(const campo of campos){
+    const centavos=cfgCentavos(campo.value)
+    if(centavos===null){
+     aviso.textContent='Use um valor de R$ 0,00 a R$ 50,00 com até duas casas decimais.'
+     campo.setAttribute('aria-invalid','true')
+     campo.focus()
+     return
+    }
+    dados[campo.name]=centavos
+   }
+   salvar.disabled=descartar.disabled=grupo.disabled=true
+   aviso.textContent='Salvando…'
+   try{
+    const {status,resultado:r}=await consultarEquipe('avisos','definir_orcamento',dados)
+    if(status!==200||!cfgOrcamentoValido(r)||campos.some(c=>r[c.name]!==dados[c.name]))throw Error()
+    mostrar(r)
+    editar(false)
+    aviso.textContent='Limite salvo.'
+   }catch{
+    salvar.disabled=false
+    aviso.textContent='Não foi possível confirmar. Confira a conexão e tente de novo.'
+   }finally{
+    descartar.disabled=grupo.disabled=false
+   }
+  }
+ }catch{
+  area.innerHTML='<p role="status">Não foi possível consultar o limite.</p><button class="cfgEdit">Tentar de novo</button>'
+  area.querySelector('button').onclick=()=>cfgLerOrcamento(section)
+ }
+}
 function config(){
  const s=settings,owner=role==='Dono'
  const action=(fn,text,enabled=owner)=>enabled&&(nuvem||!wvLocal||fn==='cfgToggle()'||fn==='cfgHours()')?`<button class="cfgEdit" onclick="${fn}" ${offline?'disabled':''}>${text}</button>`:''
@@ -2039,6 +2151,13 @@ function config(){
  .cfgPage label{cursor:pointer}
  .cfgLine select{border:0;border-bottom:1px solid var(--muted);background:var(--bg,transparent);color:var(--text);padding:4px;min-width:135px;font-size:14px}
  .cfgPage .primary{margin-top:20px}
+ #cfgOrcamento fieldset{margin:0;padding:0;border:0;min-width:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+ #cfgOrcamento input{display:block;margin-top:6px;font-size:16px}
+ #cfgOrcamento .orcAcoes{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:12px;margin-top:var(--row)}
+ #cfgOrcamento .primary{margin:0}
+ #cfgOrcamento output{font-size:var(--apoio);flex:1;min-width:min(200px,100%)}
+ #cfgOrcamento output:empty,#cfgOrcamento button[hidden]{display:none}
+ #cfgOrcamento .orcEstado{color:var(--ink)}
  #cfgVinculo .vinculoAcoes{display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap}
  #cfgVinculo .cfgEdit{padding-inline:0}
  #cfgVinculo strong{display:block;font-size:18px;letter-spacing:.04em;margin-block:12px;user-select:all}
@@ -2060,6 +2179,7 @@ function config(){
  ${services.map((item,i)=>`<div class="cfgLine"><div><strong>${esc(item.name)}</strong><small>${money(item.price)} · ${mins(item.min)}</small></div>${action('cfgService('+i+')','Editar')}</div>`).join('')}</section>
  ${nuvem?'<section><div class="cfgLine cfgHeading"><h2>Acesso da equipe</h2>'+(gestaoAtiva?'<button class="cfgEdit" id="gerir-equipe" aria-expanded="false" aria-controls="lista-profissionais" onclick="gerirEquipe(this)">Gerenciar</button>':'')+'</div><div id="lista-profissionais" hidden></div><p class="cfgNote" id="nome-perfil">'+esc(profissional)+' · '+role+'</p>'+(avisosAtivos?'':'<p class="cfgNote">Os avisos pelo WhatsApp ainda não estão ativos.</p>')+'</section>':''}
  ${nuvem&&vinculoWhatsApp?cfgPainelVinculo():''}
+ ${cfgPodeOrcar()?cfgPainelOrcamento():''}
  ${avisosAtivos?cfgPainelAvisos():''}
  </div></div>`
 }
@@ -2621,7 +2741,7 @@ async function localUpdate(b,status,paid,undoing=false){
 }
 
 // Adaptador do painel isolado. Não armazena credenciais.
-let vinculoWhatsApp=false,acessoAtivo=false,avisosAtivos=!nuvem,gestaoAtiva=false,convitesAtivos=false,portaEquipe,profissional='',pedido=0
+let orcamentoWhatsApp=false,vinculoWhatsApp=false,acessoAtivo=false,avisosAtivos=!nuvem,gestaoAtiva=false,convitesAtivos=false,portaEquipe,profissional='',pedido=0
 const respostas=new Map()
 function consultarEquipe(recurso,acao='ler',dados={}){
  if(offline)return Promise.resolve({status:503})
@@ -2658,7 +2778,7 @@ async function bancoFetch(url,opcoes,catalog=services){
 // Uma gravação iniciada durante a consulta invalida a resposta mais antiga.
 let revisaoPainel=0,consultandoPainel=false,adiado=false,temporizadorLeitura
 function emEdicao(){
- return $('cfgVinculo')?.dataset.editando==='sim'||fbOcupado||!!$('fbTexto')?.value||!!$('fbEscopo')?.value||!!$('fbPessoal')?.checked||$('sheet').open||$('cfgAvisos')?.dataset.editando==='sim'||document.activeElement?.matches('input,select,textarea')||
+ return $('cfgOrcamento')?.dataset.editando==='sim'||$('cfgVinculo')?.dataset.editando==='sim'||fbOcupado||!!$('fbTexto')?.value||!!$('fbEscopo')?.value||!!$('fbPessoal')?.checked||$('sheet').open||$('cfgAvisos')?.dataset.editando==='sim'||document.activeElement?.matches('input,select,textarea')||
    $('gerir-equipe')?.getAttribute('aria-expanded')==='true'
 }
 function renderPreservandoBusca(){
@@ -2743,6 +2863,7 @@ function iniciarEquipe(){
   fbAtivo=e.data.feedback===true&&e.data.dono===true
   acessoAtivo=e.data.acesso===true
   avisosAtivos=e.data.avisos===true
+  orcamentoWhatsApp=e.data.orcamentoWhatsApp===true&&e.data.dono===true&&avisosAtivos
   vinculoWhatsApp=e.data.vinculoWhatsApp===true
   gestaoAtiva=e.data.dono===true&&e.data.equipe===true
   convitesAtivos=e.data.dono===true&&e.data.convites===true
