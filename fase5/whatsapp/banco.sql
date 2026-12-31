@@ -19,6 +19,19 @@ alter table wv_interno.numeros_equipe enable row level security;
 alter table wv_interno.eventos_whatsapp enable row level security;
 revoke all on wv_interno.numeros_equipe,wv_interno.eventos_whatsapp from public,anon,authenticated;
 
+-- Um único pedido por vínculo. A revogação apaga também os botões.
+create table if not exists wv_interno.botoes_whatsapp(
+ profissional_id uuid primary key references wv_interno.numeros_equipe(profissional_id) on delete cascade,
+ dia date not null,
+ vence timestamptz not null,
+ reserva_id uuid,
+ versao uuid,
+ desfazer boolean not null,
+ opcoes jsonb not null
+);
+alter table wv_interno.botoes_whatsapp enable row level security;
+revoke all on wv_interno.botoes_whatsapp from public,anon,authenticated,service_role;
+
 create or replace function wv_interno.assistente(telefone text,acao text,dados jsonb)
 returns jsonb language plpgsql security definer set search_path='' set request.jwt.claim.sub='' as $$
 declare
@@ -33,6 +46,7 @@ declare
  novo text:=dados->>'status';
  retorno uuid;
  evento_id bytea;
+ botoes wv_interno.botoes_whatsapp%rowtype;
 begin
  select p.* into pessoa from wv_interno.numeros_equipe n
  join public.profissionais p on p.id=n.profissional_id and p.loja_id=n.loja_id
@@ -74,6 +88,39 @@ begin
     and b.inicio<(dia+1)::timestamp at time zone zona);
  end if;
  if dados->>'vinculo' is distinct from vinculo::text then return null;end if;
+ if acao in ('oferecer','escolher','cancelar') then
+  -- A validade independe do relógio do telefone. Não armazenar mensagem, contato ou título.
+  delete from wv_interno.botoes_whatsapp where profissional_id=pessoa.id
+   and (vence<=clock_timestamp() or botoes_whatsapp.dia<>hoje);
+  if acao='cancelar' then
+   delete from wv_interno.botoes_whatsapp where profissional_id=pessoa.id;
+   return to_jsonb(found);
+  elsif acao='oferecer' then
+   if dados->>'date' is distinct from hoje::text or jsonb_typeof(dados->'botoes') is distinct from 'array'
+    or jsonb_array_length(dados->'botoes') not between 1 and 3
+    or exists(select from jsonb_array_elements(dados->'botoes') x where x->>'id' is null
+      or x->>'status' not in ('cadastrar','falta','concluido','iniciado','agendado'))
+   then return null; end if;
+   if dados->>'id' is not null and not exists(select from public.reservas b
+     where b.id=(dados->>'id')::uuid and b.versao=(dados->>'version')::uuid
+     and b.profissional_id=pessoa.id and b.loja_id=pessoa.loja_id and (b.inicio at time zone zona)::date=hoje)
+   then return null; end if;
+   insert into wv_interno.botoes_whatsapp as pend(profissional_id,dia,vence,reserva_id,versao,desfazer,opcoes)
+    values(pessoa.id,hoje,clock_timestamp()+interval '5 minutes',(dados->>'id')::uuid,
+      (dados->>'version')::uuid,coalesce((dados->>'undo')::boolean,false),
+      (select jsonb_agg(jsonb_build_object('id',(x->>'id')::uuid,'status',x->>'status','paid',(x->>'paid')::boolean))
+       from jsonb_array_elements(dados->'botoes') x))
+    on conflict(profissional_id) do update set dia=excluded.dia,vence=excluded.vence,reserva_id=excluded.reserva_id,
+     versao=excluded.versao,desfazer=excluded.desfazer,opcoes=excluded.opcoes;
+   return 'true'::jsonb;
+  end if;
+  -- Consumir uma vez. Tocar em botão antigo não invalida o pedido atual.
+  delete from wv_interno.botoes_whatsapp where profissional_id=pessoa.id and botoes_whatsapp.dia=hoje and vence>clock_timestamp()
+   and opcoes @> jsonb_build_array(jsonb_build_object('id',dados->>'botao')) returning * into botoes;
+  if not found then return null; end if;
+  return jsonb_build_object('profissional',pessoa.id,'vinculo',vinculo,'date',botoes.dia,
+   'id',botoes.reserva_id,'version',botoes.versao,'undo',botoes.desfazer,'botoes',botoes.opcoes);
+ end if;
  if acao='cadastrar' then
   if dados->>'profissional' is distinct from pessoa.id::text or coalesce(length(dados->>'name'),0) not between 1 and 50
    or dados->>'name' ~ '[[:cntrl:]]' or coalesce(length(dados->>'contact'),0) not between 1 and 254

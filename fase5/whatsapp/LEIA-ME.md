@@ -54,7 +54,7 @@ O receptor confere a assinatura HMAC-SHA256 sobre os bytes originais, a conta, o
 
 ## Limites da versão
 
-Uma única instância mantém as confirmações em memória. Se a resposta ao barbeiro falhar depois da alteração, é preciso consultar o aplicativo para conferir o resultado. O protocolo ainda precisa de uma fila durável com processamento assíncrono para produção e conciliação com a fatura real. A resposta da API de envio representa aceite pela plataforma, sem comprovar entrega ao telefone.
+Use uma instância para o cadastro de clientes, que mantém o contato temporariamente em memória. Se a resposta ao barbeiro falhar depois da alteração, é preciso consultar o aplicativo para conferir o resultado. O protocolo ainda precisa de uma fila durável com processamento assíncrono para produção e conciliação com a fatura real. A resposta da API de envio representa aceite pela plataforma, sem comprovar entrega ao telefone.
 
 Ainda faltam validação com a Meta e testes reais dos lembretes consentidos, dos avisos de mudança e dos resumos automáticos. O módulo não contrata intermediário ou inteligência artificial paga.
 
@@ -79,3 +79,11 @@ Para estimar 26 dias, multiplique 26 pela média diária de lembretes consentido
 Após autorização separada, o remetente exige `WV_WHATSAPP_ATIVO=sim`, `WV_AVISOS_ATIVOS=sim` e quatro modelos aprovados em pt_BR. Use WV_MODELO_CLIENTE e WV_MODELO_BARBEIRO com data e hora, WV_MODELO_RESUMO com data, quantidade e hora e WV_MODELO_ALTERACAO com tipo de mudança, data e hora.
 
 No receptor, `WV_RECIBOS_WHATSAPP=sim` permite processar [confirmações da Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/status/). Cada aviso leva um identificador aleatório em biz_opaque_callback_data. O recibo associa estado e identificador sem gravar o corpo da notificação. Leitura conta como entrega. Um recibo repetido ou atrasado não desfaz uma entrega nem altera a reserva. A ausência de recibo não confirma falha. Ainda é necessário validar com a Meta em ambiente autorizado.
+
+## Piloto 13 • Confirmar após reinício
+
+Pare o receptor e atualize banco.sql em transação na cópia isolada do Piloto 12 antes de trocar o processo. O receptor usa o banco para recuperar botões de falta, conclusão e desfazer. Um pedido substitui o anterior. O prazo é de cinco minutos ou até a virada do dia de São Paulo, o que vier primeiro. A reserva precisa continuar na mesma versão. O banco entrega a escolha uma única vez, mesmo com dois processos concorrentes.
+
+A tabela interna conserva no máximo um pedido por profissional. Guarda identificadores, ações, opções de pagamento, data e validade. Não guarda a conversa, o nome, o telefone ou o e-mail. O vencimento impede o uso. A linha é retirada no consumo, cancelamento, próximo processamento de botões ou revogação do vínculo. Para cadastrar um cliente após reinício, repita o pedido, pois os dados de contato ainda não confirmados ficam só na memória.
+
+Se o servidor parar entre consumir o botão e concluir a alteração, abra o aplicativo para conferir o estado da reserva antes de reenviar o pedido. A recuperação do botão pendente não substitui uma fila de processamento de mensagens.

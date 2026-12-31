@@ -176,3 +176,6 @@ Chromium em 320, 390, 768 e 1366 px com confirmação simulada. O teste do paine
 Piloto 12 | Preferências, orçamento, entregas e recuperação
 Passaram 21 testes locais do assistente, recibos e envio simulado. PostgreSQL temporário confirmou consultas pessoais por período, bloqueio de tentativas simultâneas acima do limite, preservação do preço e tratamento de recibos repetidos e fora de ordem. O painel conectado foi testado em dois navegadores com autenticação simulada. Orçamento verificado em 320, 390, 768, 960 e 1366 px. Passaram os testes de avisos, vínculo, lembrete do cliente, piloto e modo de avisos, 696 verificações de telas e estados e 12 de foco.
 A restauração local recusou número antigo, código pendente, aceite antigo, cota ativa e permissão indevida de recibos. Sem envio à Meta, alteração no Supabase remoto ou comprovação de tarifa real.
+
+Piloto 13 | Botões da agenda após reinício simulado
+Assistente recriado entre pedido, confirmação e desfazer com PostgreSQL temporário. Dois processos disputaram a mesma escolha e apenas um recebeu o pedido. Passaram cancelamento, expiração, substituição, revogação, bloqueio de acesso direto e descarte de cadastro incompleto no reinício. Passaram 21 testes do assistente e transporte simulado, integração, banco de avisos e restauração. Sem tráfego real com a Meta.

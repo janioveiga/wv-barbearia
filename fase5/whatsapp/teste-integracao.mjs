@@ -1,6 +1,6 @@
 // Apenas PostgreSQL temporário. Simula a API HTTP e o relógio do WhatsApp.
 import assert from 'node:assert/strict'
-import {execFileSync} from 'node:child_process'
+import {execFileSync,execFile} from 'node:child_process'
 import {readFileSync} from 'node:fs'
 import {randomUUID} from 'node:crypto'
 import {setTimeout as wait} from 'node:timers/promises'
@@ -50,7 +50,8 @@ try{
   const r=sql("begin;set local role service_role;select coalesce(public.wv_whatsapp(:'tel',:'acao',:'dados'::jsonb),'null'::jsonb);commit;",'-v','tel='+telefone,'-v','acao='+acao,'-v','dados='+JSON.stringify(dados))
   return new Response(r)
  }
- const bot=criarAssistente({consultar,confirmarVinculo,agora:()=>Date.parse(hoje+'T17:00:00-03:00')})
+ const iniciar=()=>criarAssistente({consultar,confirmarVinculo,persistir:true,agora:()=>Date.parse(hoje+'T17:00:00-03:00')})
+ let bot=iniciar()
  const msg=body=>bot({from:de,id:randomUUID(),type:'text',text:{body}})
  const escolher=payload=>bot({from:de,id:randomUUID(),type:'interactive',interactive:{type:'button_reply',button_reply:payload.interactive.action.buttons[0].reply}})
  assert.equal(await consultar('5538999990102','agenda',{date:hoje}),null)
@@ -71,12 +72,32 @@ try{
  assert.match((await msg('Vincular '+painel('iniciar').codigo)).text.body,/vinculado/i)
  assert.match((await escolher(antigo)).text.body,/venceu/)
  assert.equal(await consultar(de,'cadastrar',{profissional:p,vinculo:anterior.vinculo,id:randomUUID(),name:'Cliente',contact:'nome@example.org'}),null)
+ assert.equal(sql("select count(*) from wv_interno.botoes_whatsapp"),'0')
+ assert.equal(sql("select bool_or(has_table_privilege(r,'wv_interno.botoes_whatsapp',a)) from unnest(array['anon','authenticated','service_role']) r cross join unnest(array['SELECT','INSERT','UPDATE','DELETE']) a"),'f')
+ const duplo=await msg('Concluir às 00h')
+ const botao=duplo.interactive.action.buttons[0].reply.id
+ const args=JSON.stringify({vinculo:(await consultar(de,'agenda',{date:hoje})).vinculo,botao})
+ const consumir=()=>new Promise((resolve,reject)=>execFile('docker',['exec',db,'psql','-XqAt','-v','ON_ERROR_STOP=1','-U','postgres','-c',
+  `set role service_role;select public.wv_whatsapp('${de}','escolher','${args}') is not null`],(e,out)=>e?reject(e):resolve(out.trim())))
+ assert.deepEqual((await Promise.all([consumir(),consumir()])).sort(),['f','t'])
+ const vencido=await msg('João das 00h faltou')
+ sql("update wv_interno.botoes_whatsapp set vence=now()-interval '1 minute'")
+ assert.match((await escolher(vencido)).text.body,/venceu/)
+ const cancelado=await msg('João das 00h faltou')
+ bot=iniciar()
+ assert.match((await msg('Cancelar')).text.body,/cancelado/)
+ assert.match((await escolher(cancelado)).text.body,/venceu/)
+ const anteriorPedido=await msg('Concluir às 00h')
  const pedido=await msg('João das 00h faltou')
+ bot=iniciar()
+ assert.match((await escolher(anteriorPedido)).text.body,/venceu/)
  assert.equal(sql('select status from reservas'),'agendado')
  const falta=await escolher(pedido)
  assert.equal(sql('select status from reservas'),'falta')
  assert.match((await msg('Métricas')).text.body,/Faltas: 1[\s\S]*Faturamento: R\$\s*0,00/)
  assert.deepEqual(await consultar(de,'alterar',ultima),{conflict:true})
+ bot=iniciar()
+ assert.match((await escolher(pedido)).text.body,/venceu/)
  await escolher(falta)
  assert.equal(sql('select status from reservas'),'agendado')
  const recebido=await escolher(await msg('Concluir às 00h'))
@@ -100,6 +121,10 @@ try{
  assert.deepEqual(await consultar(de,'alterar',{...ultima,version:atual.version,undo:false,status:'falta'}),{conflict:true})
  assert.equal(sql('select status from reservas'),'agendado')
  assert.equal(sql('select count(*) from wv_interno.movimentos'),'4')
+ const semContato=await msg('Novo cliente Ana Silva, (38) 99999-0123')
+ assert.doesNotMatch(sql('select row_to_json(b) from wv_interno.botoes_whatsapp b'),/Ana|38999990123/)
+ bot=iniciar()
+ assert.match((await escolher(semContato)).text.body,/venceu/)
  const novo=await msg('Novo cliente Ana Silva, (38) 99999-0123')
  assert.equal(sql('select count(*) from clientes'),'1')
  assert.doesNotMatch(novo.interactive.body.text,/99999/)

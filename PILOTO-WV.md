@@ -112,3 +112,7 @@ Na base de testes preparada conforme o [guia do WhatsApp](fase5/whatsapp/LEIA-ME
     node --test fase5/whatsapp/teste-entrega.mjs
     node wv/test-orcamento.cjs
     bash fase5/backup/teste.sh
+
+## Piloto 13 • Confirmações da agenda
+
+O botão de uma reserva permanece válido após reiniciar o assistente, dentro do prazo de cinco minutos e do mesmo dia. O cadastro de cliente precisa ser reenviado se ainda não foi confirmado. Consulte o [guia de atualização e limites](fase5/whatsapp/LEIA-ME.md). Para repetir o ensaio local com duas conexões ao banco, use o teste de integração do WhatsApp listado acima.

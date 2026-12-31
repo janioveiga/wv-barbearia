@@ -11,6 +11,6 @@ const enviar=criarEnvio({phoneId,version:env.WV_META_GRAPH_VERSION,token:env.WV_
 const servidor=criarServidor({
  phoneId,wabaId:env.WV_META_WABA_ID,appSecret:env.WV_META_APP_SECRET,verifyToken:env.WV_META_VERIFY_TOKEN,
  entrega:env.WV_RECIBOS_WHATSAPP==='sim'?registrarEntrega:undefined,
- responder:criarAssistente({consultar,confirmarVinculo:env.WV_VINCULO_WHATSAPP==='sim'?confirmarVinculo:undefined}),enviar
+ responder:criarAssistente({consultar,persistir:true,confirmarVinculo:env.WV_VINCULO_WHATSAPP==='sim'?confirmarVinculo:undefined}),enviar
 })
 servidor.listen(port,'127.0.0.1',()=>console.log('Assistente da equipe aguardando eventos locais.'))

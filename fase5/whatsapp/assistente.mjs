@@ -56,12 +56,18 @@ function interpretar(frase){
  return {falta,nome:nome?.replace(/(^| )(das|as)$/,'')||undefined,time:hora.padStart(2,'0')+':'+(minuto||mm||'00')}
 }
 
-export function criarAssistente({consultar,confirmarVinculo,agora=Date.now}){
+export function criarAssistente({consultar,confirmarVinculo,persistir=false,agora=Date.now}){
  const pendencias=new Map()
- function oferecer(de,contexto,body,itens){
+ async function oferecer(de,contexto,body,itens){
   const botoes=itens.map(([title,status,paid])=>({id:randomUUID(),title,status,paid}))
   const pendente={...contexto,botoes,vence:agora()+prazo}
-  pendencias.set(de,pendente)
+  if(persistir){
+   const {vinculo,date,id,version,undo}=contexto
+   const ok=await consultar(de,'oferecer',{vinculo,date,id,version,undo,botoes:botoes.map(({id,status,paid})=>({id,status,paid}))})
+   if(!ok)return texto('Confira a agenda no aplicativo. Não foi possível preparar a confirmação.')
+   pendencias.delete(de)
+  }
+  if(!persistir||contexto.cadastro)pendencias.set(de,pendente)
   // Não reter contato na memória quando não vier nenhuma outra mensagem.
   if(contexto.cadastro)setTimeout(()=>{
    if(pendencias.get(de)===pendente)pendencias.delete(de)
@@ -93,13 +99,20 @@ export function criarAssistente({consultar,confirmarVinculo,agora=Date.now}){
   const {profissional,bookings,vinculo}=agenda
   if(!profissional||!Array.isArray(bookings))throw Error('Agenda indisponível')
   if(frase==='cancelar'){
-   const havia=pendencias.delete(de)
+   const havia=persistir?await consultar(de,'cancelar',{vinculo}):pendencias.has(de)
+   pendencias.delete(de)
    return texto(havia?'Pedido cancelado. A agenda continua igual.':'Não há confirmação pendente.')
   }
   if(mensagem.type==='interactive'){
-   const p=pendencias.get(de)
+   const botao=mensagem.interactive.button_reply.id
+   let p=pendencias.get(de)
+   if(persistir){
+    const salvo=await consultar(de,'escolher',{vinculo,botao})
+    if(!salvo)return texto(expirou)
+    if(salvo.id)p=salvo
+   }
    const escolha=p?.botoes.find(b=>b.id===mensagem.interactive.button_reply.id)
-   if(!escolha||p.profissional!==profissional||p.vinculo!==vinculo||p.vence<=agora()||p.date!==hoje)return texto(expirou)
+   if(!escolha||p.profissional!==profissional||p.vinculo!==vinculo||(p.vence!==undefined&&p.vence<=agora())||p.date!==hoje)return texto(expirou)
    pendencias.delete(de)
    if(!escolha.status)return texto('Pedido cancelado. A agenda continua igual.')
    if(p.cadastro){
@@ -110,14 +123,16 @@ export function criarAssistente({consultar,confirmarVinculo,agora=Date.now}){
    const reserva=bookings.find(b=>b.id===p.id&&b.version===p.version)
    if(!reserva)return texto(expirou)
    const {status,paid}=escolha
+   const anterior={status:reserva.status,paid:reserva.paid}
    const r=await consultar(de,'alterar',{profissional,vinculo,id:p.id,version:p.version,status,paid,eventId,undo:p.undo})
    if(!r)return null
    if(r.conflict||!r.version)return texto('A agenda mudou. Confira a reserva no aplicativo antes de tentar de novo.')
    if(p.undo)return texto('Alteração desfeita. A reserva voltou ao estado anterior.')
    const resultado=status==='falta'?'Falta registrada.':paid?'Atendimento concluído e recebimento registrado.':'Atendimento concluído. Pagamento pendente.'
-   return oferecer(de,{profissional,vinculo,id:p.id,version:r.version,undo:true,date},resultado,[['Desfazer',p.anterior.status,p.anterior.paid]])
+   return oferecer(de,{profissional,vinculo,id:p.id,version:r.version,undo:true,date},resultado,[['Desfazer',anterior.status,anterior.paid]])
   }
   if(/^novo cliente\b/.test(frase)){
+   if(persistir)await consultar(de,'cancelar',{vinculo})
    pendencias.delete(de)
    const partes=mensagem.text.body.trim().match(/^novo\s+cliente\s+([^,]+),\s*(.+)$/iu)
    const name=partes?.[1].trim().replace(/\s+/g,' ')
@@ -147,7 +162,7 @@ export function criarAssistente({consultar,confirmarVinculo,agora=Date.now}){
   const b=candidatas[0]
   const primeiroNome=b.name.trim().split(/\s/)[0].replace(/[^\p{L}'-]/gu,'').slice(0,30)
   const descricao=(primeiroNome||'Cliente')+' · hoje às '+b.time+' · '+reais.format(b.price)
-  const contexto={profissional,vinculo,id:b.id,version:b.version,date,undo:false,anterior:{status:b.status,paid:b.paid}}
+  const contexto={profissional,vinculo,id:b.id,version:b.version,date,undo:false}
   return pedido.falta?
    oferecer(de,contexto,descricao+'\nRegistrar falta?',[['Confirmar','falta',false],['Cancelar']]):
    oferecer(de,contexto,descricao+'\nConcluir atendimento?',[['Recebi tudo','concluido',true],['Ainda não recebi','concluido',false],['Cancelar']])
