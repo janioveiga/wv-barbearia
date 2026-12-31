@@ -57,7 +57,14 @@ function interpretar(frase){
  return {falta,nome:nome?.replace(/(^| )(das|as)$/,'')||undefined,time:hora.padStart(2,'0')+':'+(minuto||mm||'00')}
 }
 
-export function criarAssistente({consultar,confirmarVinculo,persistir=false,agora=Date.now}){
+export function respostaConfirmada(salvo){
+ if(salvo.undo)return texto('Alteração desfeita. A reserva voltou ao estado anterior.')
+ if(!['concluido','falta'].includes(salvo.status))return texto(expirou)
+ const resultado=resultadoReserva(salvo.status,salvo.paid)
+ return salvo.desfazer?opcoes(resultado,[[salvo.desfazer,'Desfazer']]):texto(resultado)
+}
+
+export function criarAssistente({consultar,confirmarVinculo,avisarFila,persistir=false,agora=Date.now}){
  const pendencias=new Map()
  async function oferecer(de,contexto,body,itens){
   const botoes=itens.map(([title,status,paid])=>({id:randomUUID(),title,status,paid}))
@@ -108,15 +115,11 @@ export function criarAssistente({consultar,confirmarVinculo,persistir=false,agor
    const botao=mensagem.interactive.button_reply.id
    let p=pendencias.get(de)
    if(persistir){
-    const salvo=await consultar(de,'confirmar',{vinculo,botao,eventId})
+    const salvo=await consultar(de,avisarFila?'confirmar_fila':'confirmar',{vinculo,botao,eventId})
+    if(salvo?.enfileirado){avisarFila();return null}
     if(!salvo||salvo.conflict)return texto(expirou)
     if(salvo.cancelado){pendencias.delete(de);return texto('Pedido cancelado. A agenda continua igual.')}
-    if(salvo.undo)return texto('Alteração desfeita. A reserva voltou ao estado anterior.')
-    if(!salvo.cadastro){
-     if(!['concluido','falta'].includes(salvo.status))return texto(expirou)
-     const resultado=resultadoReserva(salvo.status,salvo.paid)
-     return salvo.desfazer?opcoes(resultado,[[salvo.desfazer,'Desfazer']]):texto(resultado)
-    }
+    if(!salvo.cadastro)return respostaConfirmada(salvo)
    }
    const escolha=p?.botoes.find(b=>b.id===mensagem.interactive.button_reply.id)
    if(!escolha||p.profissional!==profissional||p.vinculo!==vinculo||(p.vence!==undefined&&p.vence<=agora())||p.date!==hoje)return texto(expirou)

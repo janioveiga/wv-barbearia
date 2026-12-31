@@ -1,6 +1,6 @@
 // Exclusivo do processo servidor, nunca importar no painel do navegador.
 export async function consultar(telefone,acao,dados={}){
- if(!/^55[1-9]{2}[0-9]{8,9}$/.test(telefone)||!['agenda','cadastrar','metricas','oferecer','confirmar','cancelar'].includes(acao))return null
+ if(!/^55[1-9]{2}[0-9]{8,9}$/.test(telefone)||!['agenda','cadastrar','metricas','oferecer','confirmar_fila','confirmar','cancelar'].includes(acao))return null
  return rpc('wv_whatsapp',{telefone,acao,dados})
 }
 export async function confirmarVinculo(telefone,codigo){
@@ -19,3 +19,5 @@ async function rpc(nome,corpo){
  const texto=await resposta.text()
  return texto?JSON.parse(texto):null
 }
+
+export const respostaFila=(chave=null)=>rpc('wv_respostas',{chave})

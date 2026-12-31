@@ -33,6 +33,19 @@ create table if not exists wv_interno.botoes_whatsapp(
 alter table wv_interno.botoes_whatsapp enable row level security;
 revoke all on wv_interno.botoes_whatsapp from public,anon,authenticated,service_role;
 
+-- Só referências. O destinatário e o resultado são conferidos de novo ao retirar.
+create table if not exists wv_interno.respostas_whatsapp(
+ chave uuid primary key default gen_random_uuid(),
+ evento bytea not null unique references wv_interno.eventos_whatsapp(evento) on delete cascade,
+ profissional_id uuid not null references wv_interno.numeros_equipe(profissional_id) on delete cascade,
+ vinculo_id uuid not null,
+ vence timestamptz not null,
+ estado text not null default 'pendente' check(estado in ('pendente','incerta','aceita'))
+);
+create index if not exists respostas_vencimento on wv_interno.respostas_whatsapp(vence);
+alter table wv_interno.respostas_whatsapp enable row level security;
+revoke all on wv_interno.respostas_whatsapp from public,anon,authenticated,service_role;
+
 create or replace function wv_interno.assistente(telefone text,acao text,dados jsonb)
 returns jsonb language plpgsql security definer set search_path='' set request.jwt.claim.sub='' as $$
 declare
@@ -52,6 +65,7 @@ declare
  prova bytea;
  resposta jsonb;
  voltar uuid;
+ com_fila boolean:=acao='confirmar_fila';
 begin
  select p.* into pessoa from wv_interno.numeros_equipe n
  join public.profissionais p on p.id=n.profissional_id and p.loja_id=n.loja_id
@@ -94,7 +108,7 @@ begin
  end if;
  if dados->>'vinculo' is distinct from vinculo::text then return null;end if;
  if acao='alterar' then return null; end if;
- if acao in ('oferecer','confirmar','cancelar') then
+ if acao in ('oferecer','confirmar','confirmar_fila','cancelar') then
   -- A validade independe do relógio do telefone. Não armazenar mensagem, contato ou título.
   delete from wv_interno.botoes_whatsapp where profissional_id=pessoa.id
    and (vence<=clock_timestamp() or botoes_whatsapp.dia<>hoje);
@@ -135,7 +149,11 @@ begin
    where e.evento=evento_id and e.comprovante=prova and e.profissional_id=pessoa.id
     and b.loja_id=pessoa.loja_id and b.profissional_id=pessoa.id
     and e.registrado_em>=clock_timestamp()-interval '5 minutes';
-  if found then return resposta; end if;
+  if found then
+   if com_fila and exists(select from wv_interno.respostas_whatsapp q where q.evento=evento_id and q.vinculo_id=vinculo)
+    then return '{"enfileirado":true}'; end if;
+   return resposta;
+  end if;
   delete from wv_interno.botoes_whatsapp where profissional_id=pessoa.id and botoes_whatsapp.dia=hoje and vence>clock_timestamp()
    and opcoes @> jsonb_build_array(jsonb_build_object('id',dados->>'botao')) returning * into botoes;
   if not found then return null; end if;
@@ -186,6 +204,11 @@ begin
    values(pessoa.id,hoje,clock_timestamp()+interval '5 minutes',r.id,retorno,true,
     jsonb_build_array(jsonb_build_object('id',voltar,'status',r.status,'paid',false)));
  end if;
+ if com_fila then
+  insert into wv_interno.respostas_whatsapp(evento,profissional_id,vinculo_id,vence)
+   values(evento_id,pessoa.id,vinculo,clock_timestamp()+interval '5 minutes');
+  return '{"enfileirado":true}';
+ end if;
  return jsonb_build_object('status',novo,'paid',dados->'paid','undo',botoes.desfazer,'desfazer',voltar);
 exception when unique_violation or exclusion_violation or serialization_failure then
  return '{"conflict":true}';
@@ -198,3 +221,35 @@ $$;
 revoke all on function public.wv_whatsapp(text,text,jsonb),wv_interno.assistente(text,text,jsonb) from public,anon,authenticated;
 grant usage on schema wv_interno to service_role;
 grant execute on function public.wv_whatsapp(text,text,jsonb),wv_interno.assistente(text,text,jsonb) to service_role;
+
+-- Uma resposta já retirada nunca é reenviada automaticamente em caso de dúvida.
+create or replace function public.wv_respostas(chave uuid) returns jsonb
+language plpgsql security definer set search_path='' set timezone='America/Sao_Paulo' as $$
+declare
+ item jsonb;
+begin
+ if $1 is not null then
+  update wv_interno.respostas_whatsapp q set estado='aceita' where q.chave=$1 and q.estado='incerta';
+  return to_jsonb(found);
+ end if;
+ delete from wv_interno.respostas_whatsapp q where q.vence<=clock_timestamp();
+ select jsonb_build_object('chave',q.chave,'telefone',n.telefone,'status',b.status,
+  'paid',pg.reserva_id is not null,'undo',e.desfazer,
+  'desfazer',case when not e.desfazer then pend.opcoes->0->>'id' end) into item
+ from wv_interno.respostas_whatsapp q
+ join wv_interno.eventos_whatsapp e on e.evento=q.evento and e.profissional_id=q.profissional_id
+ join wv_interno.numeros_equipe n on n.profissional_id=q.profissional_id and n.vinculo_id=q.vinculo_id
+ join public.profissionais p on p.id=n.profissional_id and p.loja_id=n.loja_id
+ join auth.users u on u.id=p.usuario_id and u.email_confirmed_at is not null
+ join public.reservas b on b.id=e.reserva_id and b.versao=e.versao and b.loja_id=n.loja_id and b.profissional_id=p.id
+ left join public.recebimentos pg on pg.reserva_id=b.id
+ left join wv_interno.botoes_whatsapp pend on pend.profissional_id=p.id and pend.versao=b.versao
+  and pend.desfazer and pend.dia=current_date and pend.vence>clock_timestamp()
+ where q.estado='pendente' and q.vence>clock_timestamp() and b.inicio::date=current_date
+ order by q.vence,q.chave limit 1 for update of q skip locked;
+ if not found then return null; end if;
+ update wv_interno.respostas_whatsapp q set estado='incerta' where q.chave=(item->>'chave')::uuid;
+ return item;
+end $$;
+revoke all on function public.wv_respostas(uuid) from public,anon,authenticated;
+grant execute on function public.wv_respostas(uuid) to service_role;

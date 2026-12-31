@@ -93,3 +93,13 @@ Pare o receptor e valide a restauração em cópia de teste. Aplique banco.sql e
 Na agenda o banco agora verifica o botão, aplica a alteração e prepara o desfazer na mesma transação. Uma falha de gravação reverte as etapas juntas. Quando o mesmo evento chega de novo após a perda de uma resposta, o banco pode recuperar o resultado por cinco minutos para o mesmo vínculo, botão e versão atual. O reenvio não aumenta o prazo nem substitui um pedido posterior. Se houver dúvida sobre a entrega da resposta, confira a agenda antes de tentar novamente.
 
 O cadastro com contato temporário e o envio de mensagens são processos separados. Ainda falta uma fila durável para processar as mensagens durante indisponibilidades. Os testes locais não comprovam a entrega pela Meta.
+
+## Piloto 15 • Respostas de reservas pendentes
+
+Com o receptor parado, valide banco.sql em transação na cópia de teste e atualize o código junto. A fila é opcional e exige WV_FILA_RESPOSTAS=sim no receptor autorizado. Se o banco ainda estiver na versão anterior, deixe a fila desligada. Antes de reverter, pause novas solicitações e confira respostas pendentes. Não exclua registros de agenda.
+
+O banco grava na mesma operação a mudança de reserva e a referência da resposta. A fila não copia conversa, telefone ou nome. O receptor tenta retirar as respostas assim que o banco confirma a operação, ao iniciar e a cada minuto, até dez por ciclo. Esse intervalo gera aproximadamente 43.200 consultas de verificação em 30 dias contínuos, além das consultas por atividade. Considere o consumo do banco antes de ativar.
+
+A fila reconfere o vínculo, a conta, a versão da reserva e o dia local. A validade é de até cinco minutos. A revogação apaga as referências. A limpeza de vencidas ocorre na próxima retirada. A resposta começa pendente, passa a incerta na retirada e vira aceita se a Meta reconhecer o pedido e o banco registrar o retorno. Aceite não prova entrega. Se houver interrupção depois da retirada, o envio pode ficar incerto. Confira a agenda e não repita automaticamente. Uma interrupção anterior à retirada permite recuperar o item no reinício.
+
+O módulo não armazena solicitações recebidas durante uma queda do banco, nem coloca consultas, cadastro ou mensagens de texto na fila. Testes usaram apenas PostgreSQL local e transporte simulado. Repita com node --test fase5/whatsapp/teste-respostas.mjs e node fase5/whatsapp/teste-integracao.mjs.

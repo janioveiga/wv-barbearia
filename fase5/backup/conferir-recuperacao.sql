@@ -106,7 +106,7 @@ begin
  end if;
  for rotina in select oid::regprocedure from pg_catalog.pg_proc
  where (pronamespace='public'::regnamespace and proname in
- ('wv_whatsapp','wv_confirmar_whatsapp','wv_entrega_aviso','wv_proximo_aviso','wv_resultado_aviso'))
+ ('wv_whatsapp','wv_respostas','wv_confirmar_whatsapp','wv_entrega_aviso','wv_proximo_aviso','wv_resultado_aviso'))
  or (pronamespace='wv_interno'::regnamespace and proname in
  ('assistente','confirmar_whatsapp','entrega_aviso','proximo_aviso','resultado_aviso'))
  loop

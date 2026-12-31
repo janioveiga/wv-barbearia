@@ -182,3 +182,6 @@ Assistente recriado entre pedido, confirmação e desfazer com PostgreSQL tempor
 
 Piloto 14 | Confirmação de reserva em uma transação
 Passaram 21 testes de assistente, recibos e envio simulado. O teste de integração com PostgreSQL local verificou reversão por falha forçada, dois processos concorrentes, reenvio após reinício, vínculo incorreto, botão incorreto, desfazer e total recebido. Banco de avisos e recuperação local passaram. Sem ambiente comercial, tráfego real da Meta ou alteração remota.
+
+Piloto 15 | Fila de respostas e comparação de estrutura
+Passaram 24 testes em Node, integração com PostgreSQL temporário e ensaio de restauração. Verificados reenvio do evento, retirada simultânea, expiração, revogação, reserva modificada e aceite simulado. Em base local nova a consulta encontrou 29 das 29 assinaturas previstas. Sem envio à Meta ou teste de entrega real.

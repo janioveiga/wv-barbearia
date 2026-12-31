@@ -120,3 +120,7 @@ O botão de uma reserva permanece válido após reiniciar o assistente, dentro d
 ## Piloto 14 • Confiabilidade da confirmação
 
 Atualize a função de banco e o receptor do WhatsApp em conjunto, conforme o [guia](fase5/whatsapp/LEIA-ME.md). O ensaio local de integração provoca uma falha ao criar o botão de desfazer, verifica a reversão do pagamento, disputa uma confirmação entre duas conexões e repete a mensagem após recriar o assistente. O uso com um número da Meta continua pendente.
+
+## Piloto 15 • Conferência antes da implantação
+
+Execute fase5/nuvem/conferir-piloto.sql na base isolada. A consulta de leitura confere as 29 assinaturas públicas usadas como referência no piloto completo. Estar presente não comprova que o conteúdo ou as permissões estão atualizados. Revise diferenças e ensaie as migrações em cópia restaurável antes de qualquer mudança remota. Teste acesso em dois aparelhos, perfis, reserva, recebimento, revogação e restauração antes da abertura. Consulte o [guia da fila opcional de respostas](fase5/whatsapp/LEIA-ME.md).

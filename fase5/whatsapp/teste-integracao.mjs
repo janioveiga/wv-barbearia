@@ -180,7 +180,43 @@ try{
  assert.deepEqual(await consultar(de,'metricas',{inicio:ontem,fim:ontem}),{atendimentos:1,faturamento:2570,recebido:0,faltas:0,cancelamentos:1})
  assert.match((await msg('Métricas de ontem')).text.body,/Cancelamentos: 1[\s\S]*Faturamento: R.\s25,70/)
  assert.deepEqual(await consultar(de,'metricas',intervalo),{atendimentos:0,faturamento:0,recebido:0,faltas:0,cancelamentos:0})
+ // A resposta fica no banco ao reiniciar antes de enviar à Meta.
+ const escolherComFila=async pedido=>{
+  const acao={vinculo,botao:pedido.interactive.action.buttons[0].reply.id,eventId:randomUUID()}
+  assert.deepEqual(await consultar(de,'confirmar_fila',acao),{enfileirado:true})
+  assert.deepEqual(await consultar(de,'confirmar_fila',acao),{enfileirado:true})
+ }
+ await escolherComFila(await msg('Concluir às 00h'))
+ assert.equal(sql("select count(*) from wv_interno.respostas_whatsapp"),'1')
+ assert.equal(sql("select count(*) from recebimentos"),'1')
+ assert.doesNotMatch(sql('select row_to_json(q) from wv_interno.respostas_whatsapp q'),/João|5538999990101|wamid/)
+ assert.equal(sql("select bool_or(has_function_privilege(r,'public.wv_respostas(uuid)','EXECUTE') or has_table_privilege(r,'wv_interno.respostas_whatsapp','SELECT')) from unnest(array['anon','authenticated']) r"),'f')
+ const retirar=()=>new Promise((resolve,reject)=>execFile('docker',['exec',db,'psql','-XqAt','-v','ON_ERROR_STOP=1','-U','postgres','-c',
+  "set role service_role;select public.wv_respostas(null)"],(e,out)=>e?reject(e):resolve(out.trim()?JSON.parse(out):null)))
+ const lote=(await Promise.all([retirar(),retirar()])).filter(Boolean)
+ assert.equal(lote.length,1)
+ const [item]=lote
+ assert.equal(item.telefone,de)
+ assert.equal(item.status,'concluido')
+ assert.equal(item.paid,true)
+ assert.equal(await retirar(),null)
+ assert.equal(sql("select estado from wv_interno.respostas_whatsapp"),'incerta')
+ assert.equal(sql(`set role service_role;select public.wv_respostas('${item.chave}')`),'true')
+ assert.equal(sql("select estado from wv_interno.respostas_whatsapp"),'aceita')
+ const voltar=async()=>consultar(de,'confirmar_fila',{vinculo,botao:sql("select opcoes->0->>'id' from wv_interno.botoes_whatsapp"),eventId:randomUUID()})
+ assert.deepEqual(await voltar(),{enfileirado:true})
+ assert.equal(sql("select count(*) from recebimentos"),'0')
+ await escolherComFila(await msg('João das 00h faltou'))
+ assert.equal((await retirar()).status,'falta')
+ assert.equal(await retirar(),null)
+ await voltar()
+ sql("update wv_interno.respostas_whatsapp set vence=now()-interval '1 second'")
+ assert.equal(await retirar(),null)
+ assert.equal(sql("select count(*) from wv_interno.respostas_whatsapp"),'0')
+ await escolherComFila(await msg('João das 00h faltou'))
  sql('update profissionais set usuario_id=null')
+ assert.equal(sql("select count(*) from wv_interno.respostas_whatsapp"),'0')
+ assert.equal(await retirar(),null)
  assert.equal(await msg('Métricas de hoje'),null)
  console.log('PostgreSQL local + adaptador + assistente OK · acesso, confirmação, falta, duplicata, pagamento, faturamento, métricas por período e isolamento, desfazer, clientes por e-mail e telefone e revogação')
 }finally{docker(['rm','-fv',db])}
