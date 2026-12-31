@@ -47,7 +47,7 @@ alter table wv_interno.respostas_whatsapp enable row level security;
 revoke all on wv_interno.respostas_whatsapp from public,anon,authenticated,service_role;
 
 create or replace function wv_interno.assistente(telefone text,acao text,dados jsonb)
-returns jsonb language plpgsql security definer set search_path='' set request.jwt.claim.sub='' as $$
+returns jsonb language plpgsql security definer set search_path='' as $$
 declare
  pessoa public.profissionais%rowtype;
  vinculo uuid;
@@ -65,6 +65,8 @@ declare
  prova bytea;
  resposta jsonb;
  voltar uuid;
+ antes timestamptz;
+ depois timestamptz;
  com_fila boolean:=acao='confirmar_fila';
 begin
  select p.* into pessoa from wv_interno.numeros_equipe n
@@ -190,12 +192,19 @@ begin
  elsif r.status not in ('agendado','iniciado') or novo not in ('falta','concluido')
   or (novo='falta' and (dados->>'paid')::boolean) or exists(select from public.recebimentos where reserva_id=r.id)
  then return '{"conflict":true}'; end if;
- -- A autoria vem do vínculo autorizado, nunca de uma identidade informada pela mensagem.
- perform set_config('request.jwt.claim.sub',pessoa.usuario_id::text,true);
- perform wv_interno.agendar(pessoa.loja_id,pessoa.id,r.servico_id,false,jsonb_build_object(
-  'id',r.id,'client',r.cliente_id,'version',r.versao,'date',hoje,'time',(r.inicio at time zone zona)::time,
-  'status',novo,'paid',dados->'paid'));
- select versao into retorno from public.reservas where id=r.id;
+ -- Somente o estado e o recebimento da reserva já bloqueada e validada acima.
+ -- O autor do movimento vem do vínculo. Não criar sessão de usuário para o serviço.
+ select recebido_em into antes from public.recebimentos where reserva_id=r.id for update;
+ update public.reservas set status=novo,versao=gen_random_uuid()
+  where id=r.id and loja_id=pessoa.loja_id and profissional_id=pessoa.id and versao=r.versao
+  returning versao into strict retorno;
+ if (dados->>'paid')::boolean then
+  insert into public.recebimentos(reserva_id) values(r.id) returning recebido_em into depois;
+ elsif antes is not null then
+  delete from public.recebimentos where reserva_id=r.id;
+ end if;
+ insert into wv_interno.movimentos(reserva_id,autor,inicio_anterior,inicio_novo,recebido_antes,recebido_depois,versao)
+ values(r.id,pessoa.usuario_id,r.inicio,r.inicio,antes,depois,retorno);
  insert into wv_interno.eventos_whatsapp(evento,profissional_id,reserva_id,versao,estado_anterior,desfazer,comprovante)
  values(evento_id,pessoa.id,r.id,retorno,r.status,botoes.desfazer,prova);
  if not botoes.desfazer then

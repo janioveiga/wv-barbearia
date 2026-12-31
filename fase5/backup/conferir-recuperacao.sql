@@ -80,7 +80,9 @@ begin
     or not has_function_privilege('authenticated',rotina,'EXECUTE')
   then raise exception 'WV_FUNCAO | Confira as permissões de %.',rotina; end if;
  end loop;
- if not has_function_privilege('anon','public.wv_vagas_publicas(text,jsonb)','EXECUTE')
+ if coalesce(current_setting('wv.modo_vagas',true),'publico') not in ('publico','privado')
+    or has_function_privilege('anon','public.wv_vagas_publicas(text,jsonb)','EXECUTE')
+       is distinct from (coalesce(current_setting('wv.modo_vagas',true),'publico')='publico')
     or not has_function_privilege('authenticated','public.wv_vagas_publicas(text,jsonb)','EXECUTE')
  then raise exception 'WV_VAGAS | Confira as permissões da consulta de horários.'; end if;
  -- A cópia pode ser anterior à retirada de uma autorização.

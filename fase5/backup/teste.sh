@@ -139,7 +139,7 @@ echo 'OK | Cópia GPG por chave pública, restauração do piloto e comparação
 
 # A cópia da aplicação por si só não pode ser tratada como uma recuperação completa.
 recusar(){
- if sql restaurado < conferir-recuperacao.sql >"$tmp/log" 2>&1; then
+ if { echo "set wv.modo_vagas='${2:-publico}';"; cat conferir-recuperacao.sql; } | sql restaurado >"$tmp/log" 2>&1; then
   echo 'Validação aceitou uma restauração incompleta.' >&2; exit 1
  fi
  grep -Fq "$1" "$tmp/log" || { cat "$tmp/log";exit 1; }
@@ -181,7 +181,9 @@ recusar 'WV_FUNCAO'
 echo 'grant execute on function public.wv_solicitar_privacidade(text) to authenticated;' | sql restaurado
 echo 'revoke execute on function public.wv_vagas_publicas(text,jsonb) from anon;' | sql restaurado
 recusar 'WV_VAGAS'
+recusar 'WV_WHATSAPP_VINCULO' privado
 echo 'grant execute on function public.wv_vagas_publicas(text,jsonb) to anon;' | sql restaurado
+recusar 'WV_VAGAS' privado
 # Sem a lista externa, a conferência final deve falhar mesmo com acessos corretos.
 recusar 'WV_WHATSAPP_VINCULO'
 echo 'delete from wv_interno.numeros_equipe;' | sql restaurado

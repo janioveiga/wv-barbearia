@@ -185,3 +185,7 @@ Passaram 21 testes de assistente, recibos e envio simulado. O teste de integraç
 
 Piloto 15 | Fila de respostas e comparação de estrutura
 Passaram 24 testes em Node, integração com PostgreSQL temporário e ensaio de restauração. Verificados reenvio do evento, retirada simultânea, expiração, revogação, reserva modificada e aceite simulado. Em base local nova a consulta encontrou 29 das 29 assinaturas previstas. Sem envio à Meta ou teste de entrega real.
+
+Piloto 16 | Atualização privada da unidade
+O ensaio local reconstruiu o estado anterior com o histórico de migrações e dados de aplicação. Usou autenticação simulada e restauração em banco separado. O teste de reversão voltou a 8 funções. A atualização levou a 29 e preservou os registros da unidade e da equipe. A primeira tentativa remota foi recusada pelo parâmetro de sessão. Após retirar a alteração de identidade e testar o autor em movimentos, a atualização remota passou. Conferência de estrutura e comparação dos registros existentes aprovadas. A API recusou leitura de perfil sem sessão.
+Passaram 24 testes do assistente, integração PostgreSQL, recuperação local em modos público e privado, inicialização do pacote e testes de segundo fator simulado em 320 e 1366 pixels. Sem teste com a senha do proprietário, recuperação real das identidades ou WhatsApp ativo.

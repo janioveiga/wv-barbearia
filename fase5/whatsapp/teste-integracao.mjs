@@ -19,6 +19,7 @@ try{
  for(let i=0;i<80;i++){
   try{docker(['exec',db,'pg_isready','-h','127.0.0.1','-U','postgres']);break}catch{await wait(250)}
  }
+ assert.doesNotMatch(ler('banco.sql'),/request\.jwt\.claim/)
  const hoje=sql("select (now() at time zone 'America/Sao_Paulo')::date")
  sql('create role authenticated;create role anon;create role service_role;'+ler('../../fase4/perfis-teste.sql')+
   execFileSync('bash',['preparar.sh'],{cwd:new URL('../nuvem/',import.meta.url),encoding:'utf8'})+
@@ -150,6 +151,7 @@ try{
  assert.equal(await consultar(de,'alterar',{...ultima,version:atual.version,undo:false,status:'falta'}),null)
  assert.equal(sql('select status from reservas'),'agendado')
  assert.equal(sql('select count(*) from wv_interno.movimentos'),'6')
+ assert.equal(sql(`select count(*) from wv_interno.movimentos where autor is distinct from '${p}'`),'0')
  const semContato=await msg('Novo cliente Ana Silva, (38) 99999-0123')
  assert.doesNotMatch(sql('select row_to_json(b) from wv_interno.botoes_whatsapp b'),/Ana|38999990123/)
  bot=iniciar()

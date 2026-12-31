@@ -90,3 +90,9 @@ O ensaio externo pontual de 30/12/2026 usou apenas dados fictícios. A passagem 
 Mantenha o receptor, o remetente e o painel desconectados da base restaurada. Uma cópia pode anteceder a revogação de um acesso ou consentimento. A conferência bloqueia a liberação se encontrar números da equipe, desafios pendentes, aceites antigos, cota administrativa positiva ou funções de servidor acessíveis ao público. A conferência apenas verifica, sem apagar dados.
 
 Na cópia isolada, após autorização, invalide os vínculos e códigos restaurados, retire os aceites antigos e zere a quantidade mensal administrativa. Preserve o histórico de tentativas e reconcilie o consumo posterior à cópia com o provedor. Corrija permissões, repita a conferência completa e só depois reabra o painel para novos vínculos e consentimentos. Mantenha envios pausados até validar o saldo e obter autorização.
+
+## Recuperação do piloto privado
+
+Na mesma sessão de conferência, antes de executar conferir-recuperacao.sql, use `set wv.modo_vagas='privado';` se a unidade ainda não liberou horários para visitantes. Nessa configuração uma permissão de consulta anônima impede a aprovação. O modo padrão continua conferindo a configuração com vagas públicas. Não habilite o acesso anônimo apenas para passar no teste.
+
+No banco isolado de destino confira também os privilégios padrão de execução de funções para anon e authenticated antes da restauração. Concessões herdadas do destino podem liberar rotinas restritas. Compare os privilégios efetivos após restaurar. Não altere os privilégios do projeto em uso para executar o ensaio.

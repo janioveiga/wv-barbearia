@@ -124,3 +124,11 @@ Atualize a função de banco e o receptor do WhatsApp em conjunto, conforme o [g
 ## Piloto 15 • Conferência antes da implantação
 
 Execute fase5/nuvem/conferir-piloto.sql na base isolada. A consulta de leitura confere as 29 assinaturas públicas usadas como referência no piloto completo. Estar presente não comprova que o conteúdo ou as permissões estão atualizados. Revise diferenças e ensaie as migrações em cópia restaurável antes de qualquer mudança remota. Teste acesso em dois aparelhos, perfis, reserva, recebimento, revogação e restauração antes da abertura. Consulte o [guia da fila opcional de respostas](fase5/whatsapp/LEIA-ME.md).
+
+## Piloto 16 • Primeira unidade
+
+A atualização privada da base antiga foi aplicada. Não reaplique o instalador em bases existentes. O arquivo fase5/nuvem/atualizar-privado.sh gera SQL para ensaio a partir dos quatro pacotes anteriores, sem conexão ou instalação. Execute somente dentro de uma transação e após testar recuperação. O gerador usa os arquivos da mesma versão. Consulte a tag piloto-16 para reproduzir essa atualização.
+
+A consulta de vagas sem login fica fechada. A permissão de horários para contas autenticadas é intencional. O pacote de primeiro acesso usa somente a tela da equipe. O cadastro por e-mail no serviço de autenticação é uma configuração separada. Revise as permissões de cadastro antes de abrir a operação. Use apenas dados de teste até o aceite do proprietário, a revisão de privacidade e a validação da recuperação externa.
+
+Para conferir a estrutura, use fase5/nuvem/conferir-piloto.sql. A contagem não substitui a validação do login, da agenda, dos recebimentos e da recuperação. A alteração de reserva pelo WhatsApp registra o autor em movimentos com o vínculo do profissional. O servidor não assume a sessão do usuário. A auditoria genérica sem sessão pode ter autor nulo.
