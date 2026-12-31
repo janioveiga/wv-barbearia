@@ -1,6 +1,6 @@
 // Exclusivo do processo servidor, nunca importar no painel do navegador.
 export async function consultar(telefone,acao,dados={}){
- if(!/^55[1-9]{2}[0-9]{8,9}$/.test(telefone)||!['agenda','alterar','cadastrar','metricas','oferecer','escolher','cancelar'].includes(acao))return null
+ if(!/^55[1-9]{2}[0-9]{8,9}$/.test(telefone)||!['agenda','cadastrar','metricas','oferecer','confirmar','cancelar'].includes(acao))return null
  return rpc('wv_whatsapp',{telefone,acao,dados})
 }
 export async function confirmarVinculo(telefone,codigo){

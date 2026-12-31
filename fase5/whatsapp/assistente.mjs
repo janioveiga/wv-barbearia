@@ -11,6 +11,7 @@ const opcoes=(body,itens)=>({type:'interactive',interactive:{
 }})
 const normalizar=s=>s.normalize('NFD').replace(/\p{M}/gu,'').trim().replace(/\s+/g,' ').toLowerCase()
 const ajuda='Use “João das 15h faltou”, “Concluir às 15h” ou “Métricas de hoje”. Também aceito “Métricas da semana”, “Métricas do mês” e “Métricas de 15/03/2025”. Para cadastrar, use “Novo cliente Nome, telefone ou e-mail”.'
+const resultadoReserva=(status,paid)=>status==='falta'?'Falta registrada.':paid?'Atendimento concluído e recebimento registrado.':'Atendimento concluído. Pagamento pendente.'
 const expirou='Esse botão venceu ou a reserva mudou. Confira a agenda e peça de novo.'
 // O dia já está no calendário da loja. UTC serve apenas para a aritmética de datas.
 function periodo(frase,hoje){
@@ -107,9 +108,15 @@ export function criarAssistente({consultar,confirmarVinculo,persistir=false,agor
    const botao=mensagem.interactive.button_reply.id
    let p=pendencias.get(de)
    if(persistir){
-    const salvo=await consultar(de,'escolher',{vinculo,botao})
-    if(!salvo)return texto(expirou)
-    if(salvo.id)p=salvo
+    const salvo=await consultar(de,'confirmar',{vinculo,botao,eventId})
+    if(!salvo||salvo.conflict)return texto(expirou)
+    if(salvo.cancelado){pendencias.delete(de);return texto('Pedido cancelado. A agenda continua igual.')}
+    if(salvo.undo)return texto('Alteração desfeita. A reserva voltou ao estado anterior.')
+    if(!salvo.cadastro){
+     if(!['concluido','falta'].includes(salvo.status))return texto(expirou)
+     const resultado=resultadoReserva(salvo.status,salvo.paid)
+     return salvo.desfazer?opcoes(resultado,[[salvo.desfazer,'Desfazer']]):texto(resultado)
+    }
    }
    const escolha=p?.botoes.find(b=>b.id===mensagem.interactive.button_reply.id)
    if(!escolha||p.profissional!==profissional||p.vinculo!==vinculo||(p.vence!==undefined&&p.vence<=agora())||p.date!==hoje)return texto(expirou)
@@ -128,7 +135,7 @@ export function criarAssistente({consultar,confirmarVinculo,persistir=false,agor
    if(!r)return null
    if(r.conflict||!r.version)return texto('A agenda mudou. Confira a reserva no aplicativo antes de tentar de novo.')
    if(p.undo)return texto('Alteração desfeita. A reserva voltou ao estado anterior.')
-   const resultado=status==='falta'?'Falta registrada.':paid?'Atendimento concluído e recebimento registrado.':'Atendimento concluído. Pagamento pendente.'
+   const resultado=resultadoReserva(status,paid)
    return oferecer(de,{profissional,vinculo,id:p.id,version:r.version,undo:true,date},resultado,[['Desfazer',anterior.status,anterior.paid]])
   }
   if(/^novo cliente\b/.test(frase)){

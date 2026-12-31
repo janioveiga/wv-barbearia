@@ -15,6 +15,7 @@ create table if not exists wv_interno.eventos_whatsapp(
  desfazer boolean not null,
  registrado_em timestamptz not null default clock_timestamp()
 );
+alter table wv_interno.eventos_whatsapp add column if not exists comprovante bytea;
 alter table wv_interno.numeros_equipe enable row level security;
 alter table wv_interno.eventos_whatsapp enable row level security;
 revoke all on wv_interno.numeros_equipe,wv_interno.eventos_whatsapp from public,anon,authenticated;
@@ -47,6 +48,10 @@ declare
  retorno uuid;
  evento_id bytea;
  botoes wv_interno.botoes_whatsapp%rowtype;
+ escolha jsonb;
+ prova bytea;
+ resposta jsonb;
+ voltar uuid;
 begin
  select p.* into pessoa from wv_interno.numeros_equipe n
  join public.profissionais p on p.id=n.profissional_id and p.loja_id=n.loja_id
@@ -88,7 +93,8 @@ begin
     and b.inicio<(dia+1)::timestamp at time zone zona);
  end if;
  if dados->>'vinculo' is distinct from vinculo::text then return null;end if;
- if acao in ('oferecer','escolher','cancelar') then
+ if acao='alterar' then return null; end if;
+ if acao in ('oferecer','confirmar','cancelar') then
   -- A validade independe do relógio do telefone. Não armazenar mensagem, contato ou título.
   delete from wv_interno.botoes_whatsapp where profissional_id=pessoa.id
    and (vence<=clock_timestamp() or botoes_whatsapp.dia<>hoje);
@@ -114,12 +120,32 @@ begin
      versao=excluded.versao,desfazer=excluded.desfazer,opcoes=excluded.opcoes;
    return 'true'::jsonb;
   end if;
-  -- Consumir uma vez. Tocar em botão antigo não invalida o pedido atual.
+  -- A confirmação, a reserva, o pagamento e o novo botão são uma única transação.
+  if coalesce(length(dados->>'eventId'),0) not between 1 and 512
+    or dados-array['eventId','vinculo','botao']<>'{}'::jsonb or dados->>'botao' is null then return null; end if;
+  evento_id:=sha256(convert_to(dados->>'eventId','UTF8'));
+  prova:=sha256(convert_to(jsonb_build_array(vinculo,dados->>'botao')::text,'UTF8'));
+  -- Se a resposta se perdeu, recuperar apenas o resultado ainda atual, sem renovar prazos.
+  select jsonb_build_object('status',b.status,'paid',pg.reserva_id is not null,'undo',e.desfazer,
+    'desfazer',case when not e.desfazer then pend.opcoes->0->>'id' end) into resposta
+   from wv_interno.eventos_whatsapp e join public.reservas b on b.id=e.reserva_id and b.versao=e.versao
+   left join public.recebimentos pg on pg.reserva_id=b.id
+   left join wv_interno.botoes_whatsapp pend on pend.profissional_id=e.profissional_id
+    and pend.versao=e.versao and pend.desfazer and pend.vence>clock_timestamp() and pend.dia=hoje
+   where e.evento=evento_id and e.comprovante=prova and e.profissional_id=pessoa.id
+    and b.loja_id=pessoa.loja_id and b.profissional_id=pessoa.id
+    and e.registrado_em>=clock_timestamp()-interval '5 minutes';
+  if found then return resposta; end if;
   delete from wv_interno.botoes_whatsapp where profissional_id=pessoa.id and botoes_whatsapp.dia=hoje and vence>clock_timestamp()
    and opcoes @> jsonb_build_array(jsonb_build_object('id',dados->>'botao')) returning * into botoes;
   if not found then return null; end if;
-  return jsonb_build_object('profissional',pessoa.id,'vinculo',vinculo,'date',botoes.dia,
-   'id',botoes.reserva_id,'version',botoes.versao,'undo',botoes.desfazer,'botoes',botoes.opcoes);
+  select x into strict escolha from jsonb_array_elements(botoes.opcoes) x where x->>'id'=dados->>'botao';
+  novo:=escolha->>'status';
+  if novo is null then return '{"cancelado":true}'; end if;
+  if botoes.reserva_id is null then return '{"cadastro":true}'; end if;
+  dados:=jsonb_build_object('id',botoes.reserva_id,'version',botoes.versao,'undo',botoes.desfazer,
+   'paid',escolha->'paid','eventId',dados->>'eventId','profissional',pessoa.id);
+  acao:='alterar';
  end if;
  if acao='cadastrar' then
   if dados->>'profissional' is distinct from pessoa.id::text or coalesce(length(dados->>'name'),0) not between 1 and 50
@@ -146,16 +172,21 @@ begin
  elsif r.status not in ('agendado','iniciado') or novo not in ('falta','concluido')
   or (novo='falta' and (dados->>'paid')::boolean) or exists(select from public.recebimentos where reserva_id=r.id)
  then return '{"conflict":true}'; end if;
- evento_id:=sha256(convert_to(dados->>'eventId','UTF8'));
  -- A autoria vem do vínculo autorizado, nunca de uma identidade informada pela mensagem.
  perform set_config('request.jwt.claim.sub',pessoa.usuario_id::text,true);
  perform wv_interno.agendar(pessoa.loja_id,pessoa.id,r.servico_id,false,jsonb_build_object(
   'id',r.id,'client',r.cliente_id,'version',r.versao,'date',hoje,'time',(r.inicio at time zone zona)::time,
   'status',novo,'paid',dados->'paid'));
  select versao into retorno from public.reservas where id=r.id;
- insert into wv_interno.eventos_whatsapp(evento,profissional_id,reserva_id,versao,estado_anterior,desfazer)
- values(evento_id,pessoa.id,r.id,retorno,r.status,(dados->>'undo')::boolean);
- return jsonb_build_object('version',retorno);
+ insert into wv_interno.eventos_whatsapp(evento,profissional_id,reserva_id,versao,estado_anterior,desfazer,comprovante)
+ values(evento_id,pessoa.id,r.id,retorno,r.status,botoes.desfazer,prova);
+ if not botoes.desfazer then
+  voltar:=gen_random_uuid();
+  insert into wv_interno.botoes_whatsapp(profissional_id,dia,vence,reserva_id,versao,desfazer,opcoes)
+   values(pessoa.id,hoje,clock_timestamp()+interval '5 minutes',r.id,retorno,true,
+    jsonb_build_array(jsonb_build_object('id',voltar,'status',r.status,'paid',false)));
+ end if;
+ return jsonb_build_object('status',novo,'paid',dados->'paid','undo',botoes.desfazer,'desfazer',voltar);
 exception when unique_violation or exclusion_violation or serialization_failure then
  return '{"conflict":true}';
 end $$;

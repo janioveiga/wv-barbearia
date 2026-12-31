@@ -46,7 +46,7 @@ try{
   }
   assert.equal(url,process.env.SUPABASE_URL+'/rest/v1/rpc/wv_whatsapp')
   const {telefone,acao,dados}=JSON.parse(op.body)
-  if(acao==='alterar')ultima=dados
+  if(acao==='confirmar')ultima=dados
   const r=sql("begin;set local role service_role;select coalesce(public.wv_whatsapp(:'tel',:'acao',:'dados'::jsonb),'null'::jsonb);commit;",'-v','tel='+telefone,'-v','acao='+acao,'-v','dados='+JSON.stringify(dados))
   return new Response(r)
  }
@@ -76,10 +76,30 @@ try{
  assert.equal(sql("select bool_or(has_table_privilege(r,'wv_interno.botoes_whatsapp',a)) from unnest(array['anon','authenticated','service_role']) r cross join unnest(array['SELECT','INSERT','UPDATE','DELETE']) a"),'f')
  const duplo=await msg('Concluir às 00h')
  const botao=duplo.interactive.action.buttons[0].reply.id
- const args=JSON.stringify({vinculo:(await consultar(de,'agenda',{date:hoje})).vinculo,botao})
+ const vinculo=(await consultar(de,'agenda',{date:hoje})).vinculo
+ const args=JSON.stringify({vinculo,botao,eventId:randomUUID()})
+ const tentar=`select public.wv_whatsapp('${de}','confirmar','${args}')`
+ assert.equal(sql(`begin;set local role service_role;${tentar}->>'status';rollback;`),'concluido')
+ assert.equal(sql('select count(*) from recebimentos'),'0')
+ assert.equal(sql('select count(*) from wv_interno.botoes_whatsapp'),'1')
+ // Simular erro depois da mudança, ao preparar o botão Desfazer.
+ sql('alter table wv_interno.botoes_whatsapp add constraint falha_simulada check (not desfazer)')
+ sql(`do $$begin
+  perform public.wv_whatsapp('${de}','confirmar','${args}');
+  raise exception 'A confirmação deveria falhar';
+ exception when check_violation then null; end$$;`)
+ assert.equal(sql("select status from reservas"),'agendado')
+ assert.equal(sql('select count(*) from recebimentos'),'0')
+ assert.equal(sql('select count(*) from wv_interno.eventos_whatsapp'),'0')
+ assert.equal(sql('select count(*) from wv_interno.botoes_whatsapp'),'1')
+ sql('alter table wv_interno.botoes_whatsapp drop constraint falha_simulada')
  const consumir=()=>new Promise((resolve,reject)=>execFile('docker',['exec',db,'psql','-XqAt','-v','ON_ERROR_STOP=1','-U','postgres','-c',
-  `set role service_role;select public.wv_whatsapp('${de}','escolher','${args}') is not null`],(e,out)=>e?reject(e):resolve(out.trim())))
+  `set role service_role;select public.wv_whatsapp('${de}','confirmar','${JSON.stringify({vinculo,botao,eventId:randomUUID()})}') is not null`],(e,out)=>e?reject(e):resolve(out.trim())))
  assert.deepEqual((await Promise.all([consumir(),consumir()])).sort(),['f','t'])
+ assert.equal(sql('select count(*) from recebimentos'),'1')
+ const desfazer=sql("select opcoes->0->>'id' from wv_interno.botoes_whatsapp")
+ assert.equal((await consultar(de,'confirmar',{vinculo,botao:desfazer,eventId:randomUUID()})).undo,true)
+ assert.equal(sql('select count(*) from recebimentos'),'0')
  const vencido=await msg('João das 00h faltou')
  sql("update wv_interno.botoes_whatsapp set vence=now()-interval '1 minute'")
  assert.match((await escolher(vencido)).text.body,/venceu/)
@@ -95,12 +115,20 @@ try{
  const falta=await escolher(pedido)
  assert.equal(sql('select status from reservas'),'falta')
  assert.match((await msg('Métricas')).text.body,/Faltas: 1[\s\S]*Faturamento: R\$\s*0,00/)
- assert.deepEqual(await consultar(de,'alterar',ultima),{conflict:true})
+ const reenvio=await consultar(de,'confirmar',ultima)
+ assert.equal(reenvio.status,'falta')
+ assert.equal(reenvio.desfazer,falta.interactive.action.buttons[0].reply.id)
+ assert.equal(await consultar(de,'confirmar',{...ultima,botao:randomUUID()}),null)
+ assert.equal(await consultar(de,'confirmar',{...ultima,vinculo:randomUUID()}),null)
  bot=iniciar()
  assert.match((await escolher(pedido)).text.body,/venceu/)
  await escolher(falta)
  assert.equal(sql('select status from reservas'),'agendado')
- const recebido=await escolher(await msg('Concluir às 00h'))
+ const cobranca=await msg('Concluir às 00h')
+ const repetir={from:de,id:randomUUID(),type:'interactive',interactive:{type:'button_reply',button_reply:cobranca.interactive.action.buttons[0].reply}}
+ const recebido=await bot(repetir)
+ bot=iniciar()
+ assert.deepEqual(await bot(repetir),recebido)
  assert.equal(sql('select count(*) from recebimentos'),'1')
  const total=()=>sql(`begin; set local request.jwt.claim.sub='${p}'; select faturamento from relatorio_diario;commit;`)
  assert.equal(total(),'4500')
@@ -115,12 +143,13 @@ try{
   assert.deepEqual(await consultar(de,'metricas',dados),{invalido:true})
  }
  await escolher(recebido)
+ assert.match((await bot(repetir)).text.body,/venceu/)
  assert.equal(sql('select count(*) from recebimentos'),'0')
  assert.equal(total(),'0')
  const atual=(await consultar(de,'agenda',{date:hoje})).bookings[0]
- assert.deepEqual(await consultar(de,'alterar',{...ultima,version:atual.version,undo:false,status:'falta'}),{conflict:true})
+ assert.equal(await consultar(de,'alterar',{...ultima,version:atual.version,undo:false,status:'falta'}),null)
  assert.equal(sql('select status from reservas'),'agendado')
- assert.equal(sql('select count(*) from wv_interno.movimentos'),'4')
+ assert.equal(sql('select count(*) from wv_interno.movimentos'),'6')
  const semContato=await msg('Novo cliente Ana Silva, (38) 99999-0123')
  assert.doesNotMatch(sql('select row_to_json(b) from wv_interno.botoes_whatsapp b'),/Ana|38999990123/)
  bot=iniciar()

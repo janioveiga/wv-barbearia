@@ -179,3 +179,6 @@ A restauração local recusou número antigo, código pendente, aceite antigo, c
 
 Piloto 13 | Botões da agenda após reinício simulado
 Assistente recriado entre pedido, confirmação e desfazer com PostgreSQL temporário. Dois processos disputaram a mesma escolha e apenas um recebeu o pedido. Passaram cancelamento, expiração, substituição, revogação, bloqueio de acesso direto e descarte de cadastro incompleto no reinício. Passaram 21 testes do assistente e transporte simulado, integração, banco de avisos e restauração. Sem tráfego real com a Meta.
+
+Piloto 14 | Confirmação de reserva em uma transação
+Passaram 21 testes de assistente, recibos e envio simulado. O teste de integração com PostgreSQL local verificou reversão por falha forçada, dois processos concorrentes, reenvio após reinício, vínculo incorreto, botão incorreto, desfazer e total recebido. Banco de avisos e recuperação local passaram. Sem ambiente comercial, tráfego real da Meta ou alteração remota.

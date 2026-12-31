@@ -86,4 +86,10 @@ Pare o receptor e atualize banco.sql em transação na cópia isolada do Piloto 
 
 A tabela interna conserva no máximo um pedido por profissional. Guarda identificadores, ações, opções de pagamento, data e validade. Não guarda a conversa, o nome, o telefone ou o e-mail. O vencimento impede o uso. A linha é retirada no consumo, cancelamento, próximo processamento de botões ou revogação do vínculo. Para cadastrar um cliente após reinício, repita o pedido, pois os dados de contato ainda não confirmados ficam só na memória.
 
-Se o servidor parar entre consumir o botão e concluir a alteração, abra o aplicativo para conferir o estado da reserva antes de reenviar o pedido. A recuperação do botão pendente não substitui uma fila de processamento de mensagens.
+## Piloto 14 • Confirmar e salvar juntos
+
+Pare o receptor e valide a restauração em cópia de teste. Aplique banco.sql em transação e atualize o receptor e o adaptador juntos. As ações antigas de escolher e alterar diretamente deixam de funcionar com esta versão. Para reverter, pare o receptor e restaure o código e as funções do Piloto 13 em conjunto. Preserve os registros e a coluna adicional de comprovante.
+
+Na agenda o banco agora verifica o botão, aplica a alteração e prepara o desfazer na mesma transação. Uma falha de gravação reverte as etapas juntas. Quando o mesmo evento chega de novo após a perda de uma resposta, o banco pode recuperar o resultado por cinco minutos para o mesmo vínculo, botão e versão atual. O reenvio não aumenta o prazo nem substitui um pedido posterior. Se houver dúvida sobre a entrega da resposta, confira a agenda antes de tentar novamente.
+
+O cadastro com contato temporário e o envio de mensagens são processos separados. Ainda falta uma fila durável para processar as mensagens durante indisponibilidades. Os testes locais não comprovam a entrega pela Meta.
