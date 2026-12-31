@@ -221,6 +221,121 @@ async function cfgLerAvisos(section){
   area.querySelector('button').onclick=()=>cfgLerAvisos(section)
  }
 }
+// A confirmação depende de uma mensagem recebida do número informado.
+// O código só fica no painel atual. Voltar aos ajustes consulta apenas o estado.
+function cfgPainelVinculo(){
+ queueMicrotask(()=>{
+  const area=$('cfgVinculo')
+  if(area&&vinculoWhatsApp&&!area.dataset.iniciado)cfgVinculo(area)
+ })
+ return `<section id="cfgVinculo" aria-labelledby="titulo-vinculo">
+ <div class="cfgLine cfgHeading"><h2 id="titulo-vinculo">Meu WhatsApp</h2></div>
+ <div class="vinculoCorpo"></div><output role="status">Consultando vínculo…</output></section>`
+}
+function cfgVinculo(area){
+ area.dataset.iniciado='sim'
+ const corpo=area.querySelector('.vinculoCorpo'),aviso=area.querySelector('output')
+ let ocupado=false,tempo
+ function acao(nome,executar){
+  const btn=document.createElement('button')
+  btn.type='button'
+  btn.className='cfgEdit'
+  btn.textContent=nome
+  btn.onclick=()=>{if(!ocupado)executar()}
+  return btn
+ }
+ function exibir(texto,botoes,editando=false){
+  clearTimeout(tempo)
+  area.dataset.editando=editando?'sim':'nao'
+  const nota=document.createElement('p'),rodape=document.createElement('div')
+  nota.className='cfgNote'
+  nota.textContent=texto
+  rodape.className='vinculoAcoes'
+  rodape.append(...botoes)
+  corpo.replaceChildren(nota,rodape)
+  aviso.textContent=''
+ }
+ function formulario(){
+  const enviar=acao('Gerar código',()=>{})
+  enviar.type='submit'
+  exibir('Use seu número pessoal para falar com o assistente.',[],true)
+  const form=document.createElement('form')
+  form.innerHTML='<label>Telefone com DDD<input type="tel" autocomplete="off" maxlength="22" placeholder="(38) 99999-0000"></label>'
+  const campo=form.querySelector('input')
+  const acoes=corpo.lastElementChild
+  acoes.append(acao('Voltar',()=>consultar('ler')),enviar)
+  form.append(acoes)
+  corpo.append(form)
+  campo.focus()
+  form.onsubmit=e=>{
+   e.preventDefault()
+   let telefone=campo.value.trim().replace(/[ ()-]/g,'')
+   if(/^[1-9]{2}\d{8,9}$/.test(telefone))telefone='55'+telefone
+   telefone=telefone.replace(/^\+55/,'55')
+   if(!/^55[1-9]{2}(?:9\d{8}|[2-5]\d{7})$/.test(telefone)){
+    aviso.textContent='Confira o telefone e inclua o DDD.'
+    campo.focus()
+    return
+   }
+   consultar('iniciar',{telefone})
+  }
+ }
+ function mostrar(d,origem){
+  if(d.ativo){
+   function confirmado(){
+    exibir('Número com final '+d.final+' vinculado. Você pode enviar comandos pelo WhatsApp.',[acao('Desvincular',()=>{
+     exibir('O número com final '+d.final+' perderá o acesso ao assistente.',[acao('Manter',confirmado),acao('Confirmar desvínculo',()=>consultar('revogar'))],true)
+     corpo.querySelector('button').focus()
+    })])
+   }
+   confirmado()
+  }else if(d.pendente){
+   if(origem==='ler'&&corpo.querySelector('strong')){
+    aviso.textContent='Ainda não recebemos sua confirmação.'
+    return
+   }
+   exibir(d.codigo?'Envie esta mensagem do seu número para o WhatsApp oficial da barbearia em até 5 minutos. Não compartilhe o código.':'Há um código pendente. Se perdeu o código, cancele e gere outro.',[
+    acao('Cancelar código',()=>consultar('cancelar')),acao('Verificar vínculo',()=>consultar('ler'))
+   ],true)
+   if(d.codigo){
+    const comando=document.createElement('strong')
+    comando.textContent='Vincular '+d.codigo
+    corpo.lastElementChild.before(comando)
+    tempo=setTimeout(()=>{
+     if(area.isConnected&&comando.isConnected){
+      comando.remove()
+      if(!ocupado)consultar('ler')
+     }
+    },300000)
+   }
+  }else{
+   exibir('Vincule seu número para consultar métricas e atualizar atendimentos por mensagem.',[acao('Vincular número',formulario)])
+   if(origem==='revogar')aviso.textContent='Número desvinculado.'
+   if(origem==='cancelar')aviso.textContent='Código cancelado.'
+  }
+ }
+ async function consultar(tipo,dados={}){
+  if(ocupado||!area.isConnected||!vinculoWhatsApp)return
+  ocupado=true
+  area.dataset.editando='sim'
+  corpo.querySelectorAll('button,input').forEach(el=>el.disabled=true)
+  aviso.textContent='Consultando vínculo…'
+  try{
+   const {status,resultado:d}=await consultarEquipe('meuWhatsApp',tipo,dados)
+   if(!area.isConnected)return
+   if(status!==200||typeof d?.ativo!=='boolean'||typeof d.pendente!=='boolean'||(d.ativo&&(!/^\d{4}$/.test(d.final)||d.pendente))||
+      (tipo==='iniciar'&&(!d.pendente||typeof d.codigo!=='string'||!/^\d{8}$/.test(d.codigo))))throw Error()
+   mostrar({ativo:d.ativo,final:d.final,pendente:d.pendente,codigo:tipo==='iniciar'?d.codigo:null},tipo)
+  }catch{
+   if(!area.isConnected)return
+   exibir(tipo==='iniciar'?'Não foi possível confirmar a geração. Confira o número e aguarde um minuto antes de tentar novamente.':'Não foi possível consultar o vínculo. Confira a conexão e tente novamente.',[acao('Tentar de novo',()=>consultar('ler'))])
+  }finally{
+   ocupado=false
+   corpo.querySelectorAll('button,input').forEach(el=>el.disabled=false)
+  }
+ }
+ consultar('ler')
+}
 function config(){
  const s=settings,owner=role==='Dono'
  const action=(fn,text,enabled=owner)=>enabled&&(nuvem||!wvLocal||fn==='cfgToggle()'||fn==='cfgHours()')?`<button class="cfgEdit" onclick="${fn}" ${offline?'disabled':''}>${text}</button>`:''
@@ -255,6 +370,11 @@ function config(){
  .cfgPage label{cursor:pointer}
  .cfgLine select{border:0;border-bottom:1px solid var(--muted);background:var(--bg,transparent);color:var(--text);padding:4px;min-width:135px;font-size:14px}
  .cfgPage .primary{margin-top:20px}
+ #cfgVinculo .vinculoAcoes{display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap}
+ #cfgVinculo .cfgEdit{padding-inline:0}
+ #cfgVinculo strong{display:block;font-size:18px;letter-spacing:.04em;margin-block:12px;user-select:all}
+ #cfgVinculo input{display:block;width:100%;margin-top:6px}
+ #cfgVinculo output{font-size:var(--apoio);color:var(--muted)}
  .cfgPage .cfgRule{font-size:14px}
  .cfgPage .cfgRule span{color:var(--muted)}
  .cfgPage .cfgRule b{flex:none}
@@ -270,6 +390,7 @@ function config(){
  ${!services.length?'<p>Nenhum serviço cadastrado.</p>':''}
  ${services.map((item,i)=>`<div class="cfgLine"><div><strong>${esc(item.name)}</strong><small>${money(item.price)} · ${mins(item.min)}</small></div>${action('cfgService('+i+')','Editar')}</div>`).join('')}</section>
  ${nuvem?'<section><div class="cfgLine cfgHeading"><h2>Acesso da equipe</h2>'+(gestaoAtiva?'<button class="cfgEdit" id="gerir-equipe" aria-expanded="false" aria-controls="lista-profissionais" onclick="gerirEquipe(this)">Gerenciar</button>':'')+'</div><div id="lista-profissionais" hidden></div><p class="cfgNote" id="nome-perfil">'+esc(profissional)+' · '+role+'</p>'+(avisosAtivos?'':'<p class="cfgNote">Os avisos pelo WhatsApp ainda não estão ativos.</p>')+'</section>':''}
+ ${nuvem&&vinculoWhatsApp?cfgPainelVinculo():''}
  ${avisosAtivos?cfgPainelAvisos():''}
  </div></div>`
 }

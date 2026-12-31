@@ -34,7 +34,7 @@ try{
  }
  sql('create role anon;create role authenticated;create role service_role;'+ler('../../fase4/perfis-teste.sql')+
   execFileSync('bash',['preparar.sh'],{cwd:new URL('../nuvem/',import.meta.url),encoding:'utf8'})+
-  ler('../nuvem/autoatendimento.sql')+ler('../nuvem/profissionais.sql')+ler('banco.sql')+ler('avisos.sql')+ler('avisos.sql')+`
+  ler('../nuvem/autoatendimento.sql')+ler('../nuvem/profissionais.sql')+ler('banco.sql')+ler('vinculo.sql')+ler('avisos.sql')+ler('avisos.sql')+`
   insert into auth.users(id,email_confirmed_at,phone) values ('${p}',now(),null),('${cliente}',now(),'${para}'),('${outro}',now(),null);
   insert into lojas(id,nome) values ('${loja}','Teste');
   insert into profissionais(loja_id,id,usuario_id,nome,dono) values ('${loja}','${p}','${p}','Lucas',true),('${loja}','${outro}','${outro}','Pedro',false);

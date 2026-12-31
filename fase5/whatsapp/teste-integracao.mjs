@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs'
 import {randomUUID} from 'node:crypto'
 import {setTimeout as wait} from 'node:timers/promises'
 import {criarAssistente} from './assistente.mjs'
-import {consultar} from './banco.mjs'
+import {consultar,confirmarVinculo} from './banco.mjs'
 const db='wv-assistente-'+randomUUID()
 const docker=(args,input)=>execFileSync('docker',args,{input,encoding:'utf8',stdio:['pipe','pipe','pipe']})
 function sql(q,...vars){
@@ -22,11 +22,11 @@ try{
  const hoje=sql("select (now() at time zone 'America/Sao_Paulo')::date")
  sql('create role authenticated;create role anon;create role service_role;'+ler('../../fase4/perfis-teste.sql')+
   execFileSync('bash',['preparar.sh'],{cwd:new URL('../nuvem/',import.meta.url),encoding:'utf8'})+
-  ler('../nuvem/profissionais.sql')+ler('banco.sql')+`
+  ler('../nuvem/profissionais.sql')+ler('banco.sql')+ler('vinculo.sql')+ler('teste-vinculo.sql')+`
   insert into auth.users(id,email_confirmed_at) values ('${p}',now());
   insert into lojas(id,nome) values ('${loja}','Teste');
   insert into profissionais(loja_id,id,usuario_id,nome,dono) values ('${loja}','${p}','${p}','Lucas',true);
-  insert into wv_interno.numeros_equipe(telefone,profissional_id,loja_id) values ('${de}','${p}','${loja}');
+
   insert into clientes(loja_id,nome,email) values ('${loja}','João Silva','joao@example.org');
   insert into servicos(loja_id,nome,duracao,preco) values ('${loja}','Corte',30,4500);
   alter table reservas disable trigger reservar;
@@ -39,20 +39,43 @@ try{
  process.env.WV_SUPABASE_SECRET_KEY='sb_secret_simulado'
  let ultima
  globalThis.fetch=async(url,op)=>{
+  if(url.endsWith('/rpc/wv_confirmar_whatsapp')){
+   const {telefone,codigo}=JSON.parse(op.body)
+   const r=sql("begin;set local role service_role;select public.wv_confirmar_whatsapp(:'tel',:'codigo');commit;",'-v','tel='+telefone,'-v','codigo='+codigo)
+   return Response.json(r==='t')
+  }
   assert.equal(url,process.env.SUPABASE_URL+'/rest/v1/rpc/wv_whatsapp')
   const {telefone,acao,dados}=JSON.parse(op.body)
   if(acao==='alterar')ultima=dados
   const r=sql("begin;set local role service_role;select coalesce(public.wv_whatsapp(:'tel',:'acao',:'dados'::jsonb),'null'::jsonb);commit;",'-v','tel='+telefone,'-v','acao='+acao,'-v','dados='+JSON.stringify(dados))
   return new Response(r)
  }
- const bot=criarAssistente({consultar,agora:()=>Date.parse(hoje+'T17:00:00-03:00')})
+ const bot=criarAssistente({consultar,confirmarVinculo,agora:()=>Date.parse(hoje+'T17:00:00-03:00')})
  const msg=body=>bot({from:de,id:randomUUID(),type:'text',text:{body}})
  const escolher=payload=>bot({from:de,id:randomUUID(),type:'interactive',interactive:{type:'button_reply',button_reply:payload.interactive.action.buttons[0].reply}})
  assert.equal(await consultar('5538999990102','agenda',{date:hoje}),null)
+ const painel=acao=>JSON.parse(sql(`begin;set local role authenticated;set local request.jwt.claim.sub='${p}';
+  set local request.jwt.claims='{"aal":"aal2"}';
+  select public.wv_meu_whatsapp('${acao}','${acao==='iniciar'?JSON.stringify({telefone:de}):'{}'}');commit;`))
+ assert.equal(await msg('Métricas'),null)
+ const {codigo}=painel('iniciar')
+ assert.equal(await confirmarVinculo('5538999990102',codigo),false)
+ assert.match((await msg('Vincular '+codigo)).text.body,/vinculado/i)
+ assert.equal(await msg('Vincular '+codigo),null)
+ assert.equal(painel('ler').ativo,true)
+ const antigo=await msg('João das 00h faltou')
+ const anterior=await consultar(de,'agenda',{date:hoje})
+ assert.equal(painel('revogar').ativo,false)
+ assert.equal(await msg('Métricas'),null)
+ sql("update wv_interno.desafios_whatsapp set criado_em=now()-interval '2 minutes'")
+ assert.match((await msg('Vincular '+painel('iniciar').codigo)).text.body,/vinculado/i)
+ assert.match((await escolher(antigo)).text.body,/venceu/)
+ assert.equal(await consultar(de,'cadastrar',{profissional:p,vinculo:anterior.vinculo,id:randomUUID(),name:'Cliente',contact:'nome@example.org'}),null)
  const pedido=await msg('João das 00h faltou')
  assert.equal(sql('select status from reservas'),'agendado')
  const falta=await escolher(pedido)
  assert.equal(sql('select status from reservas'),'falta')
+ assert.match((await msg('Métricas')).text.body,/Faltas: 1[\s\S]*Faturamento: R\$\s*0,00/)
  assert.deepEqual(await consultar(de,'alterar',ultima),{conflict:true})
  await escolher(falta)
  assert.equal(sql('select status from reservas'),'agendado')

@@ -3,6 +3,10 @@ export async function consultar(telefone,acao,dados={}){
  if(!/^55[1-9]{2}[0-9]{8,9}$/.test(telefone)||!['agenda','alterar','cadastrar'].includes(acao))return null
  return rpc('wv_whatsapp',{telefone,acao,dados})
 }
+export async function confirmarVinculo(telefone,codigo){
+ if(!/^55[1-9]{2}[0-9]{8,9}$/.test(telefone)||typeof codigo!=='string'||!/^\d{8}$/.test(codigo))return false
+ return await rpc('wv_confirmar_whatsapp',{telefone,codigo})===true
+}
 export const proximoAviso=()=>rpc('wv_proximo_aviso',{})
 export const registrarResultado=(id,ok)=>rpc('wv_resultado_aviso',{id,ok})
 async function rpc(nome,corpo){

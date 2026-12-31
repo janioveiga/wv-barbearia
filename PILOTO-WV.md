@@ -92,3 +92,15 @@ Para validar, use os testes locais em fase5/nuvem e o [ensaio de recuperação](
 Para atualizar uma cópia de teste do Piloto 06, reaplique a versão atual de fase5/nuvem/cadastros.sql em uma transação e execute fase5/nuvem/descarte.sql uma única vez. A migração não descarta nenhuma ficha. Ela interrompe a instalação se encontrar uma regra de contato diferente da esperada. Valide em uma cópia antes de considerar outra base.
 
 A retirada de dados é individual e administrativa. Consulte o [procedimento de privacidade](fase5/nuvem/PRIVACIDADE.md) e o [procedimento para restaurar](fase5/backup/LEIA-ME.md). A validação de recuperação exige uma lista independente dos descartes e o total de protocolos. A equipe não deve reabrir o serviço se faltar qualquer um deles. O aplicativo não bloqueia o acesso automaticamente durante a recuperação. Mantenha o ambiente isolado.
+
+## Piloto 11 • WhatsApp da equipe
+
+O vínculo do número pessoal é opcional e fica desligado por padrão. Consulte o [guia do assistente](fase5/whatsapp/LEIA-ME.md). A tela exige o painel conectado e a verificação em duas etapas. O HTML de demonstração não gera códigos válidos. A publicação no GitHub não instala as funções no Supabase nem conecta a conta da Meta.
+
+Para repetir os testes locais na raiz, com os recursos do ambiente de desenvolvimento disponíveis, execute
+
+    node --test fase5/whatsapp/teste.mjs fase5/whatsapp/teste-envio-avisos.mjs
+    node fase5/whatsapp/teste-integracao.mjs
+    node fase5/whatsapp/teste-avisos-banco.mjs
+    node fase5/nuvem/teste-feedback-painel.mjs
+    node wv/test-vinculo-whatsapp.cjs

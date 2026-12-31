@@ -39,7 +39,7 @@ function interpretar(frase){
  return {falta,nome:nome?.replace(/(^| )(das|as)$/,'')||undefined,time:hora.padStart(2,'0')+':'+(minuto||mm||'00')}
 }
 
-export function criarAssistente({consultar,agora=Date.now}){
+export function criarAssistente({consultar,confirmarVinculo,agora=Date.now}){
  const pendencias=new Map()
  function oferecer(de,contexto,body,itens){
   const botoes=itens.map(([title,status,paid])=>({id:randomUUID(),title,status,paid}))
@@ -57,11 +57,18 @@ export function criarAssistente({consultar,agora=Date.now}){
   for(const [k,p] of pendencias)if(p.vence<=momento)pendencias.delete(k)
   const [hoje,hora]=calendario.format(momento).split(' ')
   const frase=mensagem.type==='text'?normalizar(mensagem.text.body):''
+  // A única operação disponível antes da autorização é provar a posse do número.
+  if(/^vincular\b/.test(frase)){
+   const codigo=/^vincular ([0-9]{8})$/.exec(frase)?.[1]
+   if(!codigo||!confirmarVinculo||await confirmarVinculo(de,codigo)!==true)return null
+   pendencias.delete(de)
+   return texto('WhatsApp vinculado. Envie “Métricas de hoje” para consultar sua agenda. Você pode remover o acesso no aplicativo.')
+  }
   const metricas=/^metricas(?: (?:de )?(hoje|ontem))?$/.exec(frase)
   const date=metricas?.[1]==='ontem'?new Date(Date.parse(hoje)-86400000).toISOString().slice(0,10):hoje
   const agenda=await consultar(de,'agenda',{date})
   if(!agenda){pendencias.delete(de);return null}
-  const {profissional,bookings}=agenda
+  const {profissional,bookings,vinculo}=agenda
   if(!profissional||!Array.isArray(bookings))throw Error('Agenda indisponível')
   if(metricas)return resumo(bookings,date)
   if(frase==='cancelar'){
@@ -71,23 +78,23 @@ export function criarAssistente({consultar,agora=Date.now}){
   if(mensagem.type==='interactive'){
    const p=pendencias.get(de)
    const escolha=p?.botoes.find(b=>b.id===mensagem.interactive.button_reply.id)
-   if(!escolha||p.profissional!==profissional||p.vence<=agora()||p.date!==hoje)return texto(expirou)
+   if(!escolha||p.profissional!==profissional||p.vinculo!==vinculo||p.vence<=agora()||p.date!==hoje)return texto(expirou)
    pendencias.delete(de)
    if(!escolha.status)return texto('Pedido cancelado. A agenda continua igual.')
    if(p.cadastro){
-    const r=await consultar(de,'cadastrar',{profissional,...p.cadastro})
+    const r=await consultar(de,'cadastrar',{profissional,vinculo,...p.cadastro})
     if(!r)return null
     return texto(r.created?'Cliente cadastrado.':'Confira se o contato já está na lista de clientes.')
    }
    const reserva=bookings.find(b=>b.id===p.id&&b.version===p.version)
    if(!reserva)return texto(expirou)
    const {status,paid}=escolha
-   const r=await consultar(de,'alterar',{profissional,id:p.id,version:p.version,status,paid,eventId,undo:p.undo})
+   const r=await consultar(de,'alterar',{profissional,vinculo,id:p.id,version:p.version,status,paid,eventId,undo:p.undo})
    if(!r)return null
    if(r.conflict||!r.version)return texto('A agenda mudou. Confira a reserva no aplicativo antes de tentar de novo.')
    if(p.undo)return texto('Alteração desfeita. A reserva voltou ao estado anterior.')
    const resultado=status==='falta'?'Falta registrada.':paid?'Atendimento concluído e recebimento registrado.':'Atendimento concluído. Pagamento pendente.'
-   return oferecer(de,{profissional,id:p.id,version:r.version,undo:true,date},resultado,[['Desfazer',p.anterior.status,p.anterior.paid]])
+   return oferecer(de,{profissional,vinculo,id:p.id,version:r.version,undo:true,date},resultado,[['Desfazer',p.anterior.status,p.anterior.paid]])
   }
   if(/^novo cliente\b/.test(frase)){
    pendencias.delete(de)
@@ -104,7 +111,7 @@ export function criarAssistente({consultar,agora=Date.now}){
     if(!/^\+55[1-9]\d(?:9\d{8}|[2-5]\d{7})$/.test(contact))return erro
    }
    const resumoContato=contact.includes('@')?'e-mail iniciado por '+contact[0]:'telefone final '+contact.slice(-4)
-   return oferecer(de,{profissional,date, cadastro:{id:randomUUID(),name,contact}},
+   return oferecer(de,{profissional,vinculo,date, cadastro:{id:randomUUID(),name,contact}},
      'Cadastrar '+name+' com '+resumoContato+'?',[['Confirmar','cadastrar'],['Cancelar']])
   }
   const pedido=interpretar(frase)
@@ -119,7 +126,7 @@ export function criarAssistente({consultar,agora=Date.now}){
   const b=candidatas[0]
   const primeiroNome=b.name.trim().split(/\s/)[0].replace(/[^\p{L}'-]/gu,'').slice(0,30)
   const descricao=(primeiroNome||'Cliente')+' · hoje às '+b.time+' · '+reais.format(b.price)
-  const contexto={profissional,id:b.id,version:b.version,date,undo:false,anterior:{status:b.status,paid:b.paid}}
+  const contexto={profissional,vinculo,id:b.id,version:b.version,date,undo:false,anterior:{status:b.status,paid:b.paid}}
   return pedido.falta?
    oferecer(de,contexto,descricao+'\nRegistrar falta?',[['Confirmar','falta',false],['Cancelar']]):
    oferecer(de,contexto,descricao+'\nConcluir atendimento?',[['Recebi tudo','concluido',true],['Ainda não recebi','concluido',false],['Cancelar']])

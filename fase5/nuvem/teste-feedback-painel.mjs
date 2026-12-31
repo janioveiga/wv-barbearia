@@ -7,7 +7,7 @@ import {once} from 'node:events'
 import {randomUUID} from 'node:crypto'
 const {chromium}=createRequire(import.meta.url)('playwright')
 const url='https://abcdefghijklmnopqrst.supabase.co'
-const server=piloto({SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_teste'},0)
+const server=piloto({WV_VINCULO_WHATSAPP:"sim",SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_teste'},0)
 await once(server,'listening')
 const base='http://localhost:'+server.address().port
 const db='wv-integracao-'+randomUUID()
@@ -23,11 +23,11 @@ try{
   catch{await new Promise(r=>setTimeout(r,300))}
  }
  const dono=randomUUID(),barbeiro=randomUUID(),loja=randomUUID()
- sql('create role anon;create role authenticated;'+execFileSync('cat',['../../fase4/perfis-teste.sql'],{cwd:import.meta.dirname})+execFileSync('bash',['preparar.sh'],{cwd:import.meta.dirname})+`
+ sql('create role service_role;create role anon;create role authenticated;'+execFileSync('cat',['../../fase4/perfis-teste.sql'],{cwd:import.meta.dirname})+execFileSync('bash',['preparar.sh'],{cwd:import.meta.dirname})+`
  insert into auth.users(id,email_confirmed_at) values ('${dono}',now()),('${barbeiro}',now());
  insert into lojas(id,nome) values ('${loja}','WV teste');
  insert into profissionais(loja_id,usuario_id,nome,dono) values ('${loja}','${dono}','João',true),('${loja}','${barbeiro}','Barbeiro',false);`)
- for(const file of ['profissionais.sql','historico-feedback.sql','feedback.sql'])sql(readFileSync(import.meta.dirname+'/'+file,'utf8'))
+ for(const file of ['profissionais.sql','historico-feedback.sql','feedback.sql','../whatsapp/banco.sql','../whatsapp/vinculo.sql'])sql(readFileSync(import.meta.dirname+'/'+file,'utf8'))
  sql(`insert into public.clientes(loja_id,nome,email) values ('${loja}','Maria','m@example.org');`)
  const abrir=async(width,uid=dono)=>{
 
@@ -71,6 +71,20 @@ try{
   await f.getByRole('button',{name:'Hoje',exact:true}).waitFor()
   if(uid===barbeiro){
    assert.equal(await f.getByRole('button',{name:'Feedback'}).count(),0)
+   await click('Ajustes')
+   await click('Vincular número')
+   await f.locator('#cfgVinculo input').fill('38999990123')
+   await click('Gerar código')
+   const comando=await f.locator('#cfgVinculo strong').innerText()
+   assert.match(comando,/^Vincular [0-9]{8}$/)
+   assert.equal(sql(`begin;set local role service_role;select public.wv_confirmar_whatsapp('5538999990123','${comando.slice(-8)}');commit;`),'t')
+   await click('Verificar vínculo')
+   await f.locator('#cfgVinculo').getByText(/final 0123/).waitFor()
+   await click('Desvincular')
+   await click('Confirmar desvínculo')
+   await f.getByRole('button',{name:'Vincular número'}).waitFor()
+   assert.equal(sql('select count(*) from wv_interno.numeros_equipe'),'0')
+   assert.deepEqual(errors,[])
    await p.close()
    return
   }

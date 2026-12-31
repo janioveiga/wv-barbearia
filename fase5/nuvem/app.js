@@ -275,6 +275,7 @@ function turno(dados){
 // A sessão fica na página de acesso. O painel recebe apenas dados da equipe.
 let canal
 const operacoes={
+ meuWhatsApp:['ler','iniciar','cancelar','revogar'],
  profissionais:['ler','criar','renomear','resumo','revogar'],convite:['criar'],estado:['ler','loja','despesas','meta'],clientes:['ler','criar','corrigir'],
  servicos:['ler','criar','editar'],agenda:['ler','criar','alterar'],
  feedback:['ler','salvar','restaurar','exportar'],avisos:['ler','salvar'],historico:['ler'],pausas:['ler','bloquear','desbloquear'],turno:['ler','salvar']
@@ -340,7 +341,8 @@ addEventListener('message',evento=>{
  try{tema=localStorage.getItem('wv.theme')}catch{}
  const convites=config.convites===true&&perfil.dono===true
  const equipe=config.equipe===true&&perfil.dono===true
- porta.postMessage({equipe,convites,acesso:config.acesso===true,feedback:feedbackAtivo(),avisos:config.avisos===true,historico:config.equipe===true,dono:perfil.dono,nome:perfil.nome,tema})
+ const vinculoWhatsApp=config.vinculoWhatsApp===true&&config.mfa===true&&config.equipe===true
+ porta.postMessage({equipe,convites,vinculoWhatsApp,acesso:config.acesso===true,feedback:feedbackAtivo(),avisos:config.avisos===true,historico:config.equipe===true,dono:perfil.dono,nome:perfil.nome,tema})
  canal.onmessage=async({data})=>{
   if(token!==sessao||!token||!painel.isConnected)return
   const {id,recurso,acao,dados}=data
@@ -360,6 +362,10 @@ addEventListener('message',evento=>{
     if(!feedbackAtivo())return responder(403)
     if(!feedbackValido(acao,dados))return responder(422)
     return responder(200,await enviar('/rest/v1/rpc/wv_feedback',{p_acao:acao,p_dados:dados}))
+   }
+   if(recurso==='meuWhatsApp'){
+    if(!vinculoWhatsApp)return responder(403)
+    return responder(200,await enviar('/rest/v1/rpc/wv_meu_whatsapp',{acao,dados}))
    }
    if(recurso==='avisos'&&config.avisos!==true)return responder(403)
    if(recurso==='historico'){

@@ -4,6 +4,8 @@ create table if not exists wv_interno.numeros_equipe(
  loja_id uuid not null, profissional_id uuid not null unique,
  foreign key(loja_id,profissional_id) references public.profissionais(loja_id,id)
 );
+-- A nova autorização de um mesmo número não herda botões da anterior.
+alter table wv_interno.numeros_equipe add column if not exists vinculo_id uuid not null default gen_random_uuid();
 create table if not exists wv_interno.eventos_whatsapp(
  evento bytea primary key,
  profissional_id uuid not null,
@@ -21,6 +23,7 @@ create or replace function wv_interno.assistente(telefone text,acao text,dados j
 returns jsonb language plpgsql security definer set search_path='' set request.jwt.claim.sub='' as $$
 declare
  pessoa public.profissionais%rowtype;
+ vinculo uuid;
  r public.reservas%rowtype;
  zona constant text:='America/Sao_Paulo';
  hoje date:=(now() at time zone zona)::date;
@@ -34,10 +37,11 @@ begin
  join auth.users u on u.id=p.usuario_id and u.email_confirmed_at is not null
  where n.telefone=$1 for share of p,n;
  if not found then return null; end if;
+ select n.vinculo_id into strict vinculo from wv_interno.numeros_equipe n where n.telefone=$1;
  if acao='agenda' then
   dia:=(dados->>'date')::date;
   if dia is null or dia not between hoje-1 and hoje then return null; end if;
-  return (select jsonb_build_object('profissional',pessoa.id,'bookings',coalesce(jsonb_agg(jsonb_build_object(
+  return (select jsonb_build_object('profissional',pessoa.id,'vinculo',vinculo,'bookings',coalesce(jsonb_agg(jsonb_build_object(
    'id',b.id,'version',b.versao,'name',c.nome,'date',dia,'time',to_char(b.inicio at time zone zona,'HH24:MI'),
    'status',b.status,'price',b.preco/100.0,'paid',pg.reserva_id is not null) order by b.inicio),'[]'::jsonb))
    from public.reservas b join public.clientes c on c.id=b.cliente_id and c.loja_id=b.loja_id
@@ -45,6 +49,7 @@ begin
    where b.loja_id=pessoa.loja_id and b.profissional_id=pessoa.id and b.inicio>=dia::timestamp at time zone zona
     and b.inicio<(dia+1)::timestamp at time zone zona);
  end if;
+ if dados->>'vinculo' is distinct from vinculo::text then return null;end if;
  if acao='cadastrar' then
   if dados->>'profissional' is distinct from pessoa.id::text or coalesce(length(dados->>'name'),0) not between 1 and 50
    or dados->>'name' ~ '[[:cntrl:]]' or coalesce(length(dados->>'contact'),0) not between 1 and 254

@@ -1,5 +1,5 @@
 // Adaptador do painel isolado. Não armazena credenciais.
-let acessoAtivo=false,avisosAtivos=!nuvem,gestaoAtiva=false,convitesAtivos=false,portaEquipe,profissional='',pedido=0
+let vinculoWhatsApp=false,acessoAtivo=false,avisosAtivos=!nuvem,gestaoAtiva=false,convitesAtivos=false,portaEquipe,profissional='',pedido=0
 const respostas=new Map()
 function consultarEquipe(recurso,acao='ler',dados={}){
  if(offline)return Promise.resolve({status:503})
@@ -36,7 +36,7 @@ async function bancoFetch(url,opcoes,catalog=services){
 // Uma gravação iniciada durante a consulta invalida a resposta mais antiga.
 let revisaoPainel=0,consultandoPainel=false,adiado=false,temporizadorLeitura
 function emEdicao(){
- return fbOcupado||!!$('fbTexto')?.value||!!$('fbEscopo')?.value||!!$('fbPessoal')?.checked||$('sheet').open||$('cfgAvisos')?.dataset.editando==='sim'||document.activeElement?.matches('input,select,textarea')||
+ return $('cfgVinculo')?.dataset.editando==='sim'||fbOcupado||!!$('fbTexto')?.value||!!$('fbEscopo')?.value||!!$('fbPessoal')?.checked||$('sheet').open||$('cfgAvisos')?.dataset.editando==='sim'||document.activeElement?.matches('input,select,textarea')||
    $('gerir-equipe')?.getAttribute('aria-expanded')==='true'
 }
 function renderPreservandoBusca(){
@@ -121,6 +121,7 @@ function iniciarEquipe(){
   fbAtivo=e.data.feedback===true&&e.data.dono===true
   acessoAtivo=e.data.acesso===true
   avisosAtivos=e.data.avisos===true
+  vinculoWhatsApp=e.data.vinculoWhatsApp===true
   gestaoAtiva=e.data.dono===true&&e.data.equipe===true
   convitesAtivos=e.data.dono===true&&e.data.convites===true
   profissional=e.data.nome

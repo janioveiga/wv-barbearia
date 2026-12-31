@@ -2,6 +2,14 @@
 
 Piloto da [WhatsApp Business Platform](https://developers.facebook.com/documentation/business-messaging/whatsapp/overview). Nenhuma mensagem foi enviada à Meta durante o desenvolvimento deste módulo. O envio permanece desligado. Não use números ou clientes reais antes de concluir a validação de identidade, consentimento e orçamento.
 
+## Vincular um número no piloto
+
+Em **Ajustes → Meu WhatsApp**, escolha **Vincular número**, informe o telefone pessoal com DDD e gere o código. Envie a mensagem exibida no painel, por exemplo `Vincular 12345678`, desse mesmo número para o WhatsApp oficial da barbearia. Não compartilhe o código. Toque em **Verificar vínculo**. O painel mostra apenas os quatro últimos dígitos quando o vínculo está ativo.
+
+A conta precisa pertencer à equipe e ter concluído o segundo fator. Cada código vale por cinco minutos e pode ser usado uma vez. Cinco tentativas incorretas invalidam o código. Há um intervalo mínimo de um minuto entre emissões. Sem correspondência exata do remetente, o assistente não responde. Não removemos nem acrescentamos automaticamente o nono dígito. Valide o formato enviado pela Meta ao testar com um número brasileiro.
+
+Para trocar ou perder acesso ao aparelho, selecione **Desvincular** e confirme no aplicativo. Remover ou substituir a conta do profissional também cancela o vínculo e o código pendente. Uma nova autorização não aceita botões de uma autorização anterior. Uma mensagem já enviada ao celular não pode ser retirada por essa ação. A auditoria registra o profissional e a operação sem o telefone ou o código. A confirmação pelo servidor pode não ter um autor de sessão.
+
 ## O que o barbeiro pode pedir
 
 | Mensagem | Resposta |
@@ -32,6 +40,7 @@ Na raiz do projeto execute `node --test fase5/whatsapp/teste.mjs`. O teste utili
 | --- | --- |
 | SUPABASE_URL | Endereço HTTPS do projeto da WV. |
 | WV_SUPABASE_SECRET_KEY | Chave privada do processo servidor. Nunca colocar no painel, aplicativo ou repositório. |
+| WV_VINCULO_WHATSAPP | Defina como `sim` no servidor do painel e no receptor para habilitar o vínculo. O envio de avisos continua separado. |
 | WV_WHATSAPP_ATIVO | Exige o valor `sim` para iniciar. |
 | WV_WHATSAPP_PORTA | Porta local, por padrão 4184 em 127.0.0.1. |
 | WV_META_WABA_ID | Identificador da conta empresarial da WV. |
@@ -47,10 +56,12 @@ O receptor confere a assinatura HMAC-SHA256 sobre os bytes originais, a conta, o
 
 Uma única instância mantém as confirmações em memória. Se a resposta ao barbeiro falhar depois da alteração, é preciso consultar o aplicativo para conferir o resultado. O protocolo ainda precisa de uma fila durável com processamento assíncrono para produção, rastreio de falhas de entrega e limites de custo e consumo. A resposta da API de envio representa aceite pela plataforma, sem comprovar entrega ao telefone.
 
-Ainda faltam validação com a Meta, cadastro e confirmação de posse do telefone pelo aplicativo, lembretes consentidos, avisos de mudança e resumos automáticos. O módulo não contrata intermediário ou inteligência artificial paga.
+Ainda faltam validação com a Meta e testes reais dos lembretes consentidos, dos avisos de mudança e dos resumos automáticos. O módulo não contrata intermediário ou inteligência artificial paga.
 
 ## Ligação com o banco
 
-O arquivo `banco.sql` ainda não foi aplicado ao Supabase. Ele cria uma lista privada de números e uma função reservada ao servidor. Conferir a posse e o vínculo com um profissional antes de inserir o telefone com DDI e DDD, apenas dígitos, em `wv_interno.numeros_equipe`. Remover a autorização ao trocar o número. O código confere o vínculo ativo a cada operação. A confirmação guarda os dados do novo cliente em memória por até cinco minutos. O cadastro não cria uma conta nem autoriza lembretes.
+No banco de testes isolado atualizado conforme PILOTO-WV.md, confira as migrações de equipe e auditoria. Aplique a versão atual de `fase5/whatsapp/banco.sql` em transação e depois `fase5/whatsapp/vinculo.sql`, que tem transação própria. Há outro arquivo chamado vinculo.sql na pasta nuvem para convites de clientes. Não substitua um pelo outro. Atualize o receptor e o painel juntos. Um receptor antigo não inclui a identificação da autorização nas gravações.
+
+A configuração opcional do painel não remove permissões do banco. Antes de habilitar, revise números antigos cadastrados manualmente e os acessos da equipe. Após restaurar uma cópia, mantenha o receptor desligado até reconciliar revogações e conferir novamente a posse dos números. O cadastro de cliente por mensagem não cria conta nem autoriza lembretes.
 
 O identificador do evento de mudança de reserva é resumido no banco. O desfazer exige a mesma versão, o mesmo profissional e a última alteração feita pelo assistente nos cinco minutos anteriores. Para repetir o teste local, execute `node fase5/whatsapp/teste-integracao.mjs` na raiz. O PostgreSQL é real e temporário, o transporte HTTP é simulado. O teste usa apenas dados fictícios. A chave administrativa do Supabase tem acesso amplo. Antes da produção, isolar o processo e avaliar uma credencial restrita à função.

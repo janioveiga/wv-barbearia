@@ -164,3 +164,53 @@ test('Dois homônimos no mesmo horário e atendimento concluído não oferecem c
  assert.equal(botoes(await c.enviar('João das 15h faltou')),undefined)
  assert.equal(c.mudancas.length,0)
 })
+
+test('Vínculo exige mensagem assinada e resposta não revela telefone nem código',async t=>{
+ const tentativas=[],saidas=[]
+ const c=cenario()
+ const responder=criarAssistente({agora:c.agora,consultar:async()=>null,
+  confirmarVinculo:async(de,codigo)=>{
+   tentativas.push([de,codigo])
+   return de===numero&&codigo==='01234567'
+  }})
+ const servidor=criarServidor({...segredos,agora:c.agora,responder,enviar:async(de,r)=>saidas.push([de,texto(r)])})
+ servidor.listen(0,'127.0.0.1')
+ await once(servidor,'listening')
+ t.after(()=>servidor.close())
+ async function enviar(m,secret=segredos.appSecret){
+  const body=JSON.stringify({object:'whatsapp_business_account',entry:[{id:segredos.wabaId,changes:[{field:'messages',value:{
+   messaging_product:'whatsapp',metadata:{phone_number_id:segredos.phoneId},messages:[m]
+  }}]}]})
+  const sig='sha256='+createHmac('sha256',secret).update(body).digest('hex')
+  return (await fetch('http://127.0.0.1:'+servidor.address().port+'/webhook',{method:'POST',body,headers:{'Content-Type':'application/json','X-Hub-Signature-256':sig}})).status
+ }
+ const ok=c.msg('Vincular 01234567')
+ assert.equal(await enviar(ok,'falso'),403)
+ await enviar(c.msg('Vincular 123'))
+ await enviar(c.msg('Vincular 01234567 e concluir'))
+ assert.equal(tentativas.length,0)
+ await enviar(c.msg('Vincular 01234567',outro))
+ await enviar(c.msg('Vincular 11111111'))
+ assert.equal(saidas.length,0)
+ assert.equal(await enviar(ok),200)
+ assert.equal(await enviar(ok),200)
+ assert.equal(tentativas.length,3)
+ assert.equal(saidas.length,1)
+ assert.equal(saidas[0][0],numero)
+ assert.match(saidas[0][1],/vinculado/i)
+ assert.doesNotMatch(saidas[0][1],/\d{8}/)
+})
+
+test('Botão de vínculo revogado não vale após autorizar novamente o mesmo número',async()=>{
+ const c=cenario()
+ let vinculo='anterior'
+ const bot=criarAssistente({agora:c.agora,consultar:async(_,acao)=>{
+  assert.equal(acao,'agenda')
+  return {profissional:'lucas',vinculo,bookings:c.agenda}
+ }})
+ const pedido=await bot(c.msg('João das 15h faltou'))
+ vinculo='novo'
+ const resposta=await bot(c.msg(botoes(pedido)[0]))
+ assert.equal(resposta.type,'text')
+ assert.equal(c.agenda[0].status,'agendado')
+})
