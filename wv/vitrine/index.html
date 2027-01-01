@@ -16,7 +16,7 @@
 .dark{background:#111;color:white;padding:72px 0}.cols{display:grid;grid-template-columns:1fr 1.3fr;gap:8%}.dark p{color:#c9c9c9;margin:18px 0;max-width:39ch}.links a{display:block;text-decoration:none;padding:17px 0;border-top:1px solid #454545}.links a:hover b{text-decoration:underline}.links b{display:block;font-size:1.18rem}.links span{color:#ccc;display:block;margin-top:4px}.talk{padding:76px 0}.talk p{margin:20px 0;max-width:44ch}.talk details{border-top:1px solid #c4c4c4;padding:17px 0}.talk summary{font-weight:bold;cursor:pointer}.talk details p{margin:12px 0 0}footer{background:#111;color:#eee;padding:32px 0}footer .btn{background:white;color:#111}
 @media(max-width:850px){.hero,.cols{grid-template-columns:1fr;gap:34px}.hero{padding-block:38px}.hero h1{font-size:clamp(3.45rem,10vw,5rem)}nav div a:not(.btn),nav .logo span{display:none}nav{height:70px}.art{padding:25px 0}.phone{width:min(85%,320px);margin-right:5%}.dark,.talk{padding-block:48px}footer .wrap{flex-wrap:wrap}.logo img{width:56px}.slot{padding:10px 1px}.top img{width:40px}.next{margin-top:16px}}
 </style>
-<nav class="wrap"><a class="logo" href="./"><img src="VEGA.svg" alt="VEGA"><span>Gestão para barbearias</span></a><div><a href="#recursos">Funcionalidades</a><a class="btn" href="painel.html">Testar o sistema</a></div></nav>
+<nav class="wrap"><a class="logo" href="./"><img src="VEGA.svg" alt="VEGA"><span>Gestão para barbearias</span></a><div><a href="#recursos">Funcionalidades</a><a href="#assistente">WhatsApp</a><a class="btn" href="painel.html">Testar o sistema</a></div></nav>
 <main>
 <section class="wrap hero"><div>
 <span class="label">Sistema para barbearias</span>
@@ -43,6 +43,13 @@
 <a href="painel.html#metricas"><b>Caixa e relatórios</b><span>Separe o faturamento do que já recebeu. Compare despesas, ocupação, retorno dos clientes e valor médio por atendimento.</span></a>
 <a href="painel.html#feedback"><b>Orientações para o dono</b><span>Consulte sugestões de gestão e revise uma análise importada antes de aplicá-la.</span></a>
 </div></div></section>
-</main>
+<section class="wrap cols talk" id="assistente"><div><h2>Assistente pelo WhatsApp</h2>
+<p>A proposta é deixar a equipe consultar a agenda, registrar faltas e concluir atendimentos por mensagem.</p>
+<a href="painel.html#ajustes">Conhecer os ajustes de avisos</a></div>
+<div><details open><summary>Quem poderá dar comandos?</summary><p>Apenas números autorizados da equipe. O assistente vai pedir confirmação antes de alterar um atendimento.</p></details>
+<details><summary>E os lembretes para clientes?</summary><p>Estão previstos para quem aceitar recebê-los. A demonstração não envia mensagens.</p></details>
+<details><summary>Como a VEGA ajuda a controlar custos?</summary><p>A ideia é usar comandos simples, limitar os avisos e deixar os relatórios no painel. O custo depende do uso e das tarifas de mensagens. Ainda não há preço comercial definido.</p></details>
+<details><summary>Posso usar os dados da minha barbearia?</summary><p>Por enquanto, use só dados fictícios. A demonstração reinicia ao recarregar e não faz cobranças. A implantação com dados reais ainda depende de validação.</p></details>
+</div></section></main>
 <footer><div class="wrap"><span>VEGA · Versão de demonstração</span><a class="btn" href="painel.html">Abrir o painel</a></div></footer>
 </html>
