@@ -6,6 +6,7 @@ out.mkdir(parents=True,exist_ok=True)
 for nome in ['Inter.ttf','Barlow.ttf','inter-LICENSE.txt','barlowcondensed-LICENSE.txt']:
     shutil.copy(base.parent/'assets'/nome,out/nome)
 shutil.copy(base/'index.html',out/'index.html')
+shutil.copy(base.parent/'assets/corte-vega.png',out/'corte-vega.png')
 app=(base.parent/'index.html').read_text()
 import base64,json,re
 logo='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 163 54"><path fill="#ffffff" fill-rule="evenodd" d="M0 1H13L21 36L30 1H43L28 53H14ZM46 1H78V12H58V22H75V32H58V42H78V53H46ZM119 17H107V14Q107 10 101 10Q95 10 95 16V38Q95 44 101 44Q108 44 108 38V32H101V22H119V50Q111 54 101 54Q83 54 83 38V16Q83 0 101 0Q119 0 119 15ZM121 53L136 1H149L163 53H150L148 43H136L134 53ZM138 33H146L142 14Z"/></svg>\n'

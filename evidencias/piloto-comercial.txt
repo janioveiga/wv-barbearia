@@ -216,3 +216,5 @@ Revisão comercial VEGA • Orquestração preservou o assistente e as quatro pe
 VEGA • Base nova em Postgres local descartável. Bloqueios de conta sem confirmação e reexecução. Unidade fechada, catálogo de dois serviços em centavos, sem clientes e sem consulta anônima. Formulário 360, 820, 1366 px. Prévia fictícia 320, 390 e 1366 px. 24 testes WhatsApp simulados e teste-avisos-banco.mjs passaram. Sem entregas reais ou cobrança.
 
 VEGA • Orquestração atualizou ficha e prévia com cores. Testes locais da ficha e reservas em três larguras cada. Mensalidade por Pix manual sem fidelidade, número comercial próprio por loja. Valor e franquia em aberto. Produção sem alteração.
+
+VEGA • Orquestração atualizou a página pública com navegação por áreas, simulação de mensagens, plano e contato comercial autorizado com texto pré-preenchido. Testes de lógica em Node e comparação dos arquivos publicados aprovados. Sem prévia de navegador, envio real ou mudança no painel.
