@@ -8,6 +8,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   await p.setContent(fs.readFileSync(__dirname+'/implantacao.html','utf8'))
   await p.fill('#loja','Oficina do Corte')
   await p.fill('#dono','Alex')
+  await p.fill('#cor','#ffffff');await p.fill('#faixa','#135478')
   const campos=p.locator('article input')
   for(const [i,v] of ['Corte','40','39,90'].entries())await campos.nth(i).fill(v)
   const baixar=async()=>{
@@ -18,6 +19,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   assert.equal((await baixar()).conta,'')
   await p.fill('#conta','00000000-0000-4000-8000-000000000001')
   const ficha=await baixar()
+  assert.equal(ficha.cor,'#ffffff');assert.equal(ficha.faixa,'#135478');assert.equal(await p.locator('#botao').evaluate(e=>e.style.color),'black')
   assert.equal(ficha.servicos[0].valor,'39,90')
   assert(execFileSync('python3',[__dirname+'/unidade.py'],{input:JSON.stringify(ficha),encoding:'utf8'}).includes('VEGA_BASE_EXISTENTE'))
   await p.click('#adicionar')

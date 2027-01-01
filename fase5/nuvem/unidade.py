@@ -10,7 +10,7 @@ def texto(v,n):
     return ' '.join(v.split())
 
 def gerar(cfg):
-    if not isinstance(cfg,dict) or set(cfg)!={'barbearia','responsavel','conta','servicos'}:
+    if not isinstance(cfg,dict) or set(cfg)-{'cor','faixa'}!={'barbearia','responsavel','conta','servicos'}:
         raise ValueError('Informe apenas barbearia, responsavel, conta e servicos.')
     loja=texto(cfg['barbearia'],60)
     dono=texto(cfg['responsavel'],40)

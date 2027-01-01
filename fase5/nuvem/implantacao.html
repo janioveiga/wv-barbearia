@@ -9,15 +9,28 @@
 <p>O formulário funciona neste aparelho. Baixe a ficha antes de sair. Não informe senhas, tokens ou contatos de clientes.</p>
 <form><section><h2>Identidade da barbearia</h2>
 <label>Nome da barbearia<input id="loja" required maxlength="60"></label>
+<label>Cor dos botões principais<input type="color" id="cor" value="#185c50"></label>
+<label>Cor da faixa de identificação<input type="color" id="faixa" value="#222222"></label>
+<div id="amostra" style="padding:16px;border-radius:12px">Sua barbearia　<span id="botao" style="display:inline-block;padding:9px;border-radius:8px">Agendar</span></div>
 <label>Nome do profissional responsável<input id="dono" required maxlength="40"></label>
 <label>Identificador da conta confirmada no Supabase<input id="conta" placeholder="Opcional para rascunho" pattern="[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"></label>
 <p>Copie o identificador da conta apenas na preparação técnica. O rascunho sem identificador não permite instalar a unidade.</p></section>
 <section><h2>Serviços</h2><div id="itens"></div><button type="button" id="adicionar">Adicionar serviço</button></section>
-<section><h2>Plano padrão</h2>14 dias gratuitos após a configuração. Somente mensalidade, com assistente oficial do WhatsApp incluído. Avisos pagos pausam ao esgotar a franquia. Defina os valores e valide a integração antes da ativação.</section>
+<section><h2>Plano padrão</h2>14 dias gratuitos após a configuração. Mensalidade por Pix manual, sem fidelidade. Assistente oficial do WhatsApp incluído com número comercial próprio da barbearia. Avisos pagos pausam ao esgotar a franquia. Defina os valores e valide a integração antes da ativação.</section>
 <button type="submit">Baixar ficha da unidade</button><output aria-live="polite"></output></form>
 <template><article><label>Serviço<input required maxlength="40"></label><label>Minutos<input type="number" required min="1" max="595"></label><label>Valor em R$<input required inputmode="decimal" placeholder="45,00" pattern="[0-9]{1,7}([.,][0-9]{1,2})?"></label><button type="button">Remover</button></article></template>
 <script>
 const el=id=>document.getElementById(id),lista=el('itens'),msg=document.querySelector('output')
+function pintar(){
+ for(const [id,origem] of [['amostra','faixa'],['botao','cor']]){
+ const cor=el(origem).value
+ const rgb=cor.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=0.04045?x/12.92:((x+.055)/1.055)**2.4)
+ el(id).style.backgroundColor=cor
+ el(id).style.color=rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722>.179?'black':'white'
+ }
+}
+el('cor').oninput=el('faixa').oninput=pintar
+pintar()
 function mais(){
  const linha=document.querySelector('template').content.firstElementChild.cloneNode(true)
  linha.querySelector('button').onclick=()=>{if(lista.children.length>1){linha.remove();el('adicionar').disabled=false}else msg.textContent='Mantenha ao menos um serviço.'}
@@ -27,7 +40,7 @@ mais();el('adicionar').onclick=mais
 const limpo=s=>s.trim().replace(/\s+/g,' ')
 document.querySelector('form').onsubmit=e=>{
  e.preventDefault()
- const dados={barbearia:limpo(el('loja').value),responsavel:limpo(el('dono').value),conta:el('conta').value,servicos:[]}
+ const dados={cor:el('cor').value,faixa:el('faixa').value,barbearia:limpo(el('loja').value),responsavel:limpo(el('dono').value),conta:el('conta').value,servicos:[]}
  if(!dados.barbearia||!dados.responsavel){msg.textContent='Confira os nomes.';return}
  const nomes=new Set()
  for(const linha of lista.children){

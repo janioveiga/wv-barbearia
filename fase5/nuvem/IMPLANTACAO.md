@@ -25,3 +25,4 @@ Testes independentes na raiz, um por vez. O primeiro requer Chromium e Playwrigh
 node fase5/nuvem/teste-implantacao.cjs
 bash fase5/nuvem/teste-unidade.sh
 ```
+O formulário inclui as cores dos botões e da faixa da prévia. Personalização visual não altera a estrutura da base.

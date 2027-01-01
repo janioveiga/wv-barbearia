@@ -1,7 +1,14 @@
 """Demonstração de marca sem dados de conta, clientes ou catálogo real."""
 from pathlib import Path
 import sys,json,re,base64
-def personalizar(nome):
+def estilo(cor):
+    if not isinstance(cor,str) or not re.fullmatch('#[a-fA-F0-9]{6}',cor):
+        raise ValueError('Cor inválida.')
+    rgb=[int(cor[i:i+2],16)/255 for i in (1,3,5)]
+    luz=sum(w*(x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4) for x,w in zip(rgb,[.2126,.7152,.0722]))
+    return 'background-color:'+cor+'!important;color:'+('black' if luz>.179 else 'white')+'!important'
+
+def personalizar(nome,cor='#185c50',faixa='#222222'):
     if not isinstance(nome,str) or not re.fullmatch(r'[\w À-ÿ.\-]{1,60}',nome) or not any(x.isalnum() for x in nome):
         raise ValueError('Use nome com letras, números, espaços, ponto ou hífen.')
     nome=' '.join(nome.split())
@@ -18,6 +25,8 @@ def personalizar(nome):
     s=s.replace(base64.b64encode((assets/'icone.svg').read_bytes()).decode(),base64.b64encode(marca.encode()).decode())
     s=s.replace('WV Barbearia • Monte Carmelo',nome).replace('Monte Carmelo, Montes Claros',nome).replace('WV Barbearia',nome).replace('Demonstração WV','Demonstração').replace("'WV-'+","'dados-'+")
     s=s.replace('localStorage.', 'memoriaLocal.').replace('<script>const icons=', '<script>const memoriaLocal={getItem(){return null},setItem(){},removeItem(){}};const icons=')
-    return s.replace('<body>', '<body><div style="text-align:center;padding:10px;background:#222;color:white">'+nome+' · Demonstração com exemplos fictícios</div>')
+    s=s.replace('</style>', 'html body button.primary{'+estilo(cor)+'}</style>',1)
+    return s.replace('<body>', '<body><div style="text-align:center;padding:10px;'+estilo(faixa)+'">'+nome+' · Demonstração com exemplos fictícios</div>')
 if __name__=='__main__':
-    print(personalizar(json.load(sys.stdin)['barbearia']))
+    dados=json.load(sys.stdin)
+    print(personalizar(dados['barbearia'],dados.get('cor','#185c50'),dados.get('faixa','#222222')))
