@@ -13,7 +13,10 @@ Se a porta 3000 estiver ocupada, verifique qual programa está usando a porta.
 1. Entre com o e-mail confirmado. Se ainda não definiu uma senha,
    preencha o e-mail e escolha Criar ou redefinir senha.
 2. Abra o link mais recente no mesmo computador e navegador, usando o mesmo
-   perfil, em até 15 minutos. Escolha uma senha exclusiva com pelo menos
+   perfil, em até 15 minutos. Se já ativou o autenticador, confirme o
+   código atual antes de escolher a senha. Se o e-mail abrir outro navegador,
+   copie o link para o navegador onde você fez o pedido, sem compartilhá-lo.
+   Escolha uma senha exclusiva com pelo menos
    12 caracteres. Nunca compartilhe a senha nem o link. Entre novamente.
    Se uma senha já apareceu em conversa, substitua-a por outra exclusiva.
 3. No primeiro acesso, use um aplicativo autenticador de confiança. Escolha
@@ -28,7 +31,9 @@ Se a porta 3000 estiver ocupada, verifique qual programa está usando a porta.
 6. A partir do horário escolhido, conclua o atendimento ou registre a falta.
    Confira o efeito em Métricas. O dono pode registrar despesas e definir metas.
 7. O painel verifica mudanças ao retornar à aba e a cada 90 segundos
-   enquanto visível. Durante uma edição, a atualização pode ser adiada.
+   enquanto visível. A autorização da equipe é conferida a cada minuto e
+   ao voltar para a janela. Se o acesso não puder ser confirmado, a sessão
+   local termina. Durante uma edição, a atualização dos dados pode ser adiada.
    Para reler o banco após uma alteração em outro aparelho, use Atualizar dados
    no topo. Ao terminar, clique em Sair e encerre o terminal com Ctrl+C.
 

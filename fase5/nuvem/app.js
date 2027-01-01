@@ -284,7 +284,7 @@ const operacoes={
 let verificandoAcesso=false
 async function conferirAcesso(){
  const painel=el('painel')
- if(verificandoAcesso||!config?.equipe||!painel||!token||!perfil||sair.disabled)return
+ if(verificandoAcesso||cliente||!painel||!token||!perfil||sair.disabled)return
  const sessao=token
  verificandoAcesso=true
  try{
@@ -299,6 +299,7 @@ async function conferirAcesso(){
 }
 addEventListener('focus',conferirAcesso)
 addEventListener('online',conferirAcesso)
+addEventListener('pageshow',e=>{if(e.persisted)conferirAcesso()})
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)conferirAcesso()})
 function feedbackAtivo(){
  return config.feedback===true&&config.mfa===true&&config.equipe===true&&perfil.dono===true
@@ -320,7 +321,7 @@ function feedbackValido(acao,dados){
   [...textos].every(t=>typeof t==='string'&&t.trim()&&t.length<=600&&!t.includes('\0'))
 }
 function abrirPainel(){
- if(config.equipe)temporizadorEquipe=setInterval(()=>{if(!document.hidden)conferirAcesso()},60000)
+ temporizadorEquipe=setInterval(()=>{if(!document.hidden)conferirAcesso()},60000)
  primeiro.hidden=login.hidden=true
  const painel=document.createElement('iframe')
  painel.id='painel'
@@ -430,27 +431,30 @@ async function finalizarLogin(sessao,emailInformado){
   else abrirPainel()
   aviso.textContent=''
 }
-let fatorPendente,limiteMfa
+let fatorPendente,limiteMfa,recuperando=false
 function limparMfa(){
  clearTimeout(limiteMfa)
+ recuperando=false
  fatorPendente=null
  el('mfa').reset()
  el('mfa').hidden=true
  el('mfa-segredo').textContent=''
  el('mfa-segredo').hidden=true
 }
-async function iniciarMfa(usuario){
+async function iniciarMfa(usuario,paraSenha=false){
  const fatores=usuario?.factors??[]
  const verificado=fatores.find(f=>f.status==='verified'&&f.factor_type==='totp')
  if(!verificado&&fatores.some(f=>f.status==='verified'))throw Error()
  let fator=verificado
  if(!fator){
+  if(paraSenha)throw Error()
   fator=await enviar('/auth/v1/factors',{factor_type:'totp',friendly_name:'WV '+crypto.randomUUID().slice(0,8),issuer:'WV Barbearia'})
   if(!fator?.totp?.secret)throw Error()
   el('mfa-segredo').textContent=fator.totp.secret
   el('mfa-segredo').hidden=false
  }
  if(!fator?.id)throw Error()
+ recuperando=paraSenha
  fatorPendente=fator.id
  login.reset()
  login.hidden=primeiro.hidden=true
@@ -482,7 +486,9 @@ el('mfa').onsubmit=e=>{
    el('mfa-codigo').focus()
    return
   }
+  const paraSenha=recuperando
   limparMfa()
+  if(paraSenha)return definirSenha()
   try{await finalizarLogin({})}
   catch{await encerrar();aviso.textContent='Acesso indisponível. Confira o vínculo com a equipe.'}
  })
@@ -538,7 +544,7 @@ primeiro.onclick=()=>{
    expirar()
    await enviar('/auth/v1/recover?redirect_to='+encodeURIComponent(location.origin+rota),
     {email,code_challenge:await resumo(verificador),code_challenge_method:'s256'})
-   aviso.textContent='Confira seu e-mail. Se o endereço estiver cadastrado, abra o link mais recente em até 15 minutos neste navegador. Mantenha o servidor aberto.'
+   aviso.textContent='Confira seu e-mail. Se o endereço estiver cadastrado, abra o link mais recente em até 15 minutos neste navegador.'+(location.protocol==='https:'?'':' Mantenha o servidor aberto.')
   }catch{
    aviso.textContent='Não foi possível confirmar o envio. Confira a conexão e aguarde alguns minutos antes de tentar de novo.'
   }
@@ -559,6 +565,15 @@ async function retorno(code){
   const r=await enviar('/auth/v1/token?grant_type=pkce',{auth_code:code,code_verifier:pedido.verificador})
   token=r.access_token
   if(!token||!r.user?.email||await resumo(r.user.email.toLowerCase())!==pedido.conta)throw Error()
+  if(!cliente&&r.user.factors?.some(f=>f.status==='verified'))return await iniciarMfa(r.user,true)
+  await definirSenha()
+ }catch{
+  await encerrar()
+  aviso.textContent='Não foi possível validar o acesso. Solicite outro link e abra no mesmo navegador.'
+ }
+}
+async function definirSenha(){
+ try{
   await identificar()
   el('titulo').textContent='Defina sua senha'
   aviso.textContent=''

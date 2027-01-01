@@ -5,12 +5,13 @@ import {once} from 'node:events'
 import {iniciar} from './servidor.mjs'
 const {chromium}=createRequire(import.meta.url)('playwright')
 const url='https://abcdefghijklmnopqrst.supabase.co'
-const server=iniciar({SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_teste'},0)
+const server=iniciar({SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_teste',WV_MFA:'sim'},0)
 await once(server,'listening')
 const site='http://localhost:'+server.address().port
 const browser=await chromium.launch({executablePath:'/usr/bin/chromium'})
 try{
  for(const rota of ["/cliente","/"])for(const width of [320,390,1366]){
+  const protegido=rota==='/'&&width!==320
   const context=await browser.newContext({viewport:{width,height:750}})
   context.setDefaultTimeout(4000)
   const errors=[],email='teste@example.org',password=randomUUID()
@@ -32,9 +33,15 @@ try{
     exchange++
     assert.equal(data.auth_code,'teste')
     assert.equal(createHash('sha256').update(data.code_verifier).digest('base64url'),challenge)
-    return reply({access_token:'teste',user:{email}})
+    return reply({access_token:'teste',user:{email,factors:protegido?[{id:'totp',status:'verified',factor_type:'totp'}]:[]}})
    }
-   assert.equal(req.headers().authorization,'Bearer teste')
+   if(path.startsWith('/auth/v1/factors/')){
+    assert.equal(req.headers().authorization,'Bearer teste')
+    if(path.endsWith('/challenge'))return reply({id:'desafio'})
+    if(data.code!=='234567')return route.fulfill({headers,status:422,json:{}})
+    return reply({access_token:'verificado'})
+   }
+   assert.equal(req.headers().authorization,protegido?'Bearer verificado':'Bearer teste')
    if(rota==='/cliente'&&path==='/rest/v1/rpc/wv_autoatendimento'){
     assert.deepEqual(data,{acao:'catalogo',dados:{}})
     return reply(restricted?null:{services:[],professionals:[]})
@@ -63,7 +70,20 @@ try{
    await p.getByText(/Confira seu e-mail/).waitFor()
   }
   await solicitar()
+  const validar=async page=>{
+   if(!protegido)return
+   await page.waitForSelector('#mfa-codigo')
+   assert.equal(await page.isVisible('#nova'),false)
+   await page.fill('#mfa-codigo','123456')
+   await page.click('#mfa button')
+   await page.getByText(/código mais recente/).waitFor()
+   assert.equal(await page.isVisible('#nova'),false)
+   await page.fill('#mfa-codigo','234567')
+   await page.click('#mfa button')
+   assert.equal(await page.locator('#painel').count(),0)
+  }
   const q=await abrir('?code=teste')
+  await validar(q)
   await q.waitForSelector('#nova:visible')
   assert.equal(q.url(),site+rota)
   assert(await q.evaluate(()=>document.body.scrollWidth<=innerWidth&&!localStorage.length))
@@ -84,6 +104,7 @@ try{
   await p.reload()
   await solicitar()
   const denied=await abrir('?code=teste')
+  await validar(denied)
   await denied.getByText(/Solicite outro link/).waitFor()
   assert.equal(await denied.isVisible('#nova'),false)
   assert.equal(logout,2)

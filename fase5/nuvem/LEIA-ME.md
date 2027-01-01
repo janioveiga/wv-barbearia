@@ -118,3 +118,15 @@ O pacote WV-Equipe-MFA e a execução direta de servidor.mjs pedem um código ge
 
 ## Piloto integrado
 Consulte [PILOTO-WV.md](../../PILOTO-WV.md) para testar a equipe, o cadastro e o Feedback com segundo fator. A execução padrão continua independente.
+
+## Piloto 17 • Entrada privada da equipe por HTTPS
+
+O pacote local continua em http://localhost:3000/. Para uma instalação futura com endereço próprio, o arquivo privado.mjs inicia um segundo modo, exclusivo da equipe, em 127.0.0.1 na porta 3000. Não execute os dois modos na mesma porta. O processo não abre a rede, não instala certificados, não cria contas e não publica o site.
+
+1. Antes de habilitar acesso pela internet, valide o segundo fator da conta do dono, a recuperação e os responsáveis autorizados. Defina uma origem HTTPS dedicada à equipe. Mantenha o acesso privado no servidor de entrada, por exemplo mediante uma lista de usuários autorizados. A validação de endereço no aplicativo não autentica visitantes.
+2. No mesmo computador, configure um servidor de entrada com certificado confiável. Rejeite outros endereços, exija HTTPS e encaminhe ao processo local apenas o endereço exato da equipe. Substitua Host pelo nome aprovado com a porta se diferente de 443 e X-Forwarded-Proto por https. Não aceite esses valores de cabeçalhos enviados pelos visitantes. Não exponha a porta 3000. Não guarde parâmetros de URL, cabeçalhos ou corpos em logs. Não coloque as páginas em cache.
+3. Defina WV_ORIGEM_HTTPS com a origem canônica, por exemplo https://equipe.example.org sem barra final, caminho ou parâmetros. Configure SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY fora do repositório. Nunca informe a chave administrativa. Inicie com `node fase5/nuvem/privado.mjs`. No Supabase autorize o endereço exato de retorno da equipe com a barra final, sem curingas, mantendo o retorno local enquanto necessário.
+4. Confira em celular real o certificado, o login, a troca de aplicativo para o autenticador, a volta do e-mail no mesmo navegador, a revogação e a saída. O modo privado recusa a rota de clientes. O cadastro no serviço de autenticação é uma configuração independente. Verifique-o antes da liberação.
+5. Para interromper o acesso externo, feche o servidor de entrada e o processo privado, remova o retorno externo e revise as sessões. O teste local usa HTTPS temporário com certificado não confiável aceito apenas pelo navegador de teste. Não reproduza essa exceção no celular.
+
+Para repetir a simulação na raiz do projeto, rode os testes teste-https.mjs, teste-mfa.mjs e teste-senha.mjs com Node na pasta fase5/nuvem. O primeiro usa OpenSSL e Chromium locais. Os testes simulam o serviço de autenticação e não enviam e-mails.

@@ -6,7 +6,18 @@ arquivos.set('/cliente',arquivos.get('/'))
 arquivos.set('/meus-dados.js',['meus-dados.js','text/javascript'])
 arquivos.set('/cliente.js',['cliente.js','text/javascript'])
 arquivos.set('/cliente.css',['cliente.css','text/css'])
-export function iniciar(env,porta=3000,{somenteEquipe=false,acesso=false,cadastro=false,equipe=false,avisos=false,feedback=false}={}){
+export function iniciar(env,porta=3000,{somenteEquipe=false,acesso=false,cadastro=false,equipe=false,avisos=false,feedback=false,proxyPrivado=false}={}){
+ // Somente para um servidor HTTPS no mesmo computador. Nunca confiar em X-Forwarded-Host.
+ let hostExterno
+ if(proxyPrivado){
+  if(!somenteEquipe)throw Error('Modo HTTPS restrito à equipe.')
+  const origem=env.WV_ORIGEM_HTTPS
+  const destino=URL.parse(origem)
+  if(!destino||destino.protocol!=='https:'||destino.origin!==origem||destino.port==='0'||
+     !destino.hostname.split('.').every(rotulo=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(rotulo)))
+   throw Error('Configure a origem HTTPS exata, sem caminho ou barra final.')
+  hostExterno=destino.host
+ }
  const acessoAtivo=acesso===true&&cadastro===true&&!somenteEquipe
  const feedbackAtivo=feedback===true&&equipe===true&&env.WV_MFA==='sim'&&!somenteEquipe
  const orcamentoWhatsApp=avisos===true&&env.WV_MFA==='sim'&&equipe===true&&!somenteEquipe
@@ -19,7 +30,14 @@ export function iniciar(env,porta=3000,{somenteEquipe=false,acesso=false,cadastr
   res.setHeader('Cache-Control','no-store')
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('Referrer-Policy','no-referrer')
-  if(!['localhost','127.0.0.1'].some(h=>req.headers.host===h+':'+app.address().port)||req.method!=='GET')return res.writeHead(403).end()
+  const permitido=proxyPrivado
+   ?req.headers.host===hostExterno&&req.headers['x-forwarded-proto']==='https'
+   :['localhost','127.0.0.1'].some(h=>req.headers.host===h+':'+app.address().port)
+  if(!permitido||req.method!=='GET')return res.writeHead(403).end()
+  if(proxyPrivado){
+   res.setHeader('Strict-Transport-Security','max-age=86400')
+   res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()')
+  }
   if(req.url==='/config')return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({url,key,vinculoWhatsApp,orcamentoWhatsApp,acesso:acessoAtivo,feedback:feedbackAtivo,avisos:avisos===true&&!somenteEquipe,mfa:somenteEquipe||env.WV_MFA==='sim',convites:!somenteEquipe,equipe:equipe===true&&!somenteEquipe}))
   if(req.url.split('?')[0]==='/painel')res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; sandbox allow-scripts allow-modals allow-forms"+(feedbackAtivo?' allow-downloads':''))
   if(somenteEquipe&&req.url.startsWith('/cliente'))return res.writeHead(404).end()

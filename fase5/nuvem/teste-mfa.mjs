@@ -12,7 +12,7 @@ try{
   const p=await b.newPage({viewport:{width,height:810}})
   p.setDefaultTimeout(3500)
   const factors=width===320?[]:[{id:'f1',factor_type:'totp',status:'verified'}]
-  let calls=0
+  let calls=0,revogado=false
   await p.route(url+'/**',async r=>{
    const req=r.request(),path=new URL(req.url()).pathname
    const respond=(json,status=200)=>r.fulfill({json,status,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'apikey,authorization,content-type'}})
@@ -24,7 +24,7 @@ try{
    if(path==='/rest/v1/rpc/wv_meu_perfil'){
     calls++
     assert.equal(req.headers().authorization,'Bearer segunda')
-    return respond({unidade:'loja',profissional:'p',nome:'Teste',dono:true})
+    return respond(revogado?null:{unidade:'loja',profissional:'p',nome:'Teste',dono:true})
    }
    return respond({},403)
   })
@@ -45,6 +45,11 @@ try{
   assert.equal(calls,1)
   assert.equal(await p.textContent('#mfa-segredo'),'')
   assert.equal(await p.inputValue('#mfa-codigo'),'')
+  revogado=true
+  await p.evaluate(()=>window.dispatchEvent(new Event('focus')))
+  await p.waitForSelector('#login:visible')
+  assert.equal(await p.locator('#painel').count(),0)
+  await p.getByText(/confirmar seu acesso/).waitFor()
   console.log(width,'px · MFA simulado, recusa de código inválido, troca de sessão e limpeza OK')
   await p.close()
  }

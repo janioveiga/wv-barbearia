@@ -132,3 +132,7 @@ A atualização privada da base antiga foi aplicada. Não reaplique o instalador
 A consulta de vagas sem login fica fechada. A permissão de horários para contas autenticadas é intencional. O pacote de primeiro acesso usa somente a tela da equipe. O cadastro por e-mail no serviço de autenticação é uma configuração separada. Revise as permissões de cadastro antes de abrir a operação. Use apenas dados de teste até o aceite do proprietário, a revisão de privacidade e a validação da recuperação externa.
 
 Para conferir a estrutura, use fase5/nuvem/conferir-piloto.sql. A contagem não substitui a validação do login, da agenda, dos recebimentos e da recuperação. A alteração de reserva pelo WhatsApp registra o autor em movimentos com o vínculo do profissional. O servidor não assume a sessão do usuário. A auditoria genérica sem sessão pode ter autor nulo.
+
+## Piloto 17 • Revalidação e recuperação de senha
+
+A equipe volta a confirmar a autorização ao retornar à janela e a cada minuto de uso visível, inclusive no pacote restrito. Uma conta com autenticador já verificado precisa confirmar o código antes de acessar a troca de senha por link. O painel não abre automaticamente após essa confirmação. O novo modo de entrada privada está descrito no [guia de HTTPS](fase5/nuvem/LEIA-ME.md). Nenhum endereço externo foi publicado.
