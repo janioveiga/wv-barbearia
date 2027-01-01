@@ -32,5 +32,8 @@ page=({agenda:1,clientes:2,metricas:3,ajustes:4,feedback:5})[entradaWV]||0
 if(typeof page!=='number')page=0
 if(page===3)metPeriod='Semana'
 startWV()</script>""")
+app=app.replace('Os avisos pelo WhatsApp ainda não estão ativos.', 'O envio de mensagens está desativado nesta demonstração.')
+app=app.replace('Neste piloto, você pode salvar suas preferências.', 'Salve suas preferências de avisos.')
+app=app.replace('A agenda local usa o catálogo fixo. Edite os serviços no protótipo avulso.', 'A agenda local usa um catálogo fixo.')
 assert 'sb_publishable_' not in app and '.supabase.co' not in app
 (out/'painel.html').write_text(app)

@@ -210,3 +210,5 @@ Piloto 22 • Seis páginas e links conferidos. Site, painel, logotipo e ilustra
 Piloto 23 • Removidos seção do assistente e atalho WhatsApp da vitrine pela orquestração. HTML público conferido. Painel e PDF preservados.
 
 Piloto 24 • Orquestração restaurou o atalho, a seção do assistente e as perguntas da vitrine. Comparação com a versão 22 confirma a retirada apenas dos avisos de desenvolvimento e preparação.
+
+Revisão comercial VEGA • Orquestração preservou o assistente e as quatro perguntas. Textos focados no uso da demonstração. Conferidos link da seção e sintaxe do painel. Sem alteração nas integrações.
