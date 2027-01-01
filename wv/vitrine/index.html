@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="description" content="Conheça a WV, sistema para barbearias com agenda online, clientes, equipe, caixa e relatórios. Explore a demonstração sem cadastro.">
+<title>WV • Gestão para barbearias</title>
+<link rel="icon" href="icone.png">
+<style>
+@font-face{font-family:Inter;src:url(Inter.ttf);font-display:swap}
+@font-face{font-family:Barlow;src:url(Barlow.ttf);font-display:swap}
+*{box-sizing:border-box}body,h1,h2,h3,p{margin:0}body{background:#f6f6f4;color:#121212;font:1rem/1.55 Inter,Arial,sans-serif}a{color:inherit;text-decoration-thickness:1px;text-underline-offset:4px}a:focus-visible,summary:focus-visible{outline:3px solid #569c83;outline-offset:4px}
+.wrap{width:min(1160px,89%);margin:auto}nav,.logo,nav div,footer .wrap,.acts{display:flex;align-items:center;gap:24px}nav,footer .wrap{justify-content:space-between}nav{height:88px;border-bottom:1px solid #d5d5d1}nav a,.btn,.logo{text-decoration:none}nav a:hover{text-decoration:underline}.logo{font-weight:bold;gap:13px}.logo img{width:66px;filter:invert(1)}.btn{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:0 25px;background:#111;color:white;border-radius:10px;font-weight:bold}.btn:hover{background:#363636;text-decoration:none}nav .btn{min-height:44px;padding:0 18px;font-size:.9rem}
+.hero{display:grid;grid-template-columns:1.1fr 1fr;align-items:center;gap:5%;padding-block:clamp(48px,6vw,92px)}h1,h2,h3{font:normal clamp(3.8rem,6.7vw,6.1rem)/.98 Barlow,Impact,sans-serif;letter-spacing:-.02em}h2{font-size:clamp(2.65rem,5vw,4.3rem)}.lead{font-size:clamp(1.07rem,1.5vw,1.27rem);margin:24px 0 32px;max-width:43ch;color:#484848}small,.label{font-size:.9rem}.label{display:block;text-transform:uppercase;letter-spacing:.12em;font-weight:bold;margin-bottom:19px}.acts{flex-wrap:wrap;gap:16px 23px}.hero small{display:block;color:#595959;margin-top:15px}
+.art{position:relative;isolation:isolate;background:#e4e5e3;display:flex;justify-content:center;align-items:center;border-radius:26px;padding:46px 0;overflow:hidden}.art>img{width:97%;position:absolute;right:-22%;top:-12%;transform:rotate(7deg);z-index:-1}.phone{width:min(78%,320px);background:#101010;border:5px solid #303030;color:white;border-radius:32px;padding:22px 17px 17px;box-shadow:0 18px 34px #0004;margin-right:13%;font-size:.88rem}.top,.slot{display:flex;align-items:center;justify-content:space-between}.top img{width:50px}.top span{color:#bde9c8}.top span:before{content:'';display:inline-block;background:#52c484;width:8px;height:8px;border-radius:50%;margin-right:7px}.next{margin:26px 0 8px;background:#242424;padding:17px;border-radius:15px}.next strong{font:3rem/1.1 Barlow;display:block}.phone small{font-size:.85rem;color:#ccc;margin:0}.slot{border-bottom:1px solid #333;padding:14px 4px;gap:12px}.slot span{flex:1}.slot:last-child{border:none}
+.dark{background:#111;color:white;padding:72px 0}.cols{display:grid;grid-template-columns:1fr 1.3fr;gap:8%}.dark p{color:#c9c9c9;margin:18px 0;max-width:39ch}.links a{display:block;text-decoration:none;padding:17px 0;border-top:1px solid #454545}.links a:hover b{text-decoration:underline}.links b{display:block;font-size:1.18rem}.links span{color:#ccc;display:block;margin-top:4px}.talk{padding:76px 0}.talk p{margin:20px 0;max-width:44ch}.talk details{border-top:1px solid #c4c4c4;padding:17px 0}.talk summary{font-weight:bold;cursor:pointer}.talk details p{margin:12px 0 0}footer{background:#111;color:#eee;padding:32px 0}footer .btn{background:white;color:#111}
+@media(max-width:850px){.hero,.cols{grid-template-columns:1fr;gap:34px}.hero{padding-block:38px}.hero h1{font-size:clamp(3.45rem,10vw,5rem)}nav div a:not(.btn),nav .logo span{display:none}nav{height:70px}.art{padding:25px 0}.phone{width:min(85%,320px);margin-right:5%}.dark,.talk{padding-block:48px}footer .wrap{flex-wrap:wrap}.logo img{width:56px}.slot{padding:10px 1px}.top img{width:40px}.next{margin-top:16px}}
+</style>
+<nav class="wrap"><a class="logo" href="./"><img src="WV.svg" alt="WV"><span>Gestão para barbearias</span></a><div><a href="#recursos">Funcionalidades</a><a href="#assistente">WhatsApp</a><a class="btn" href="painel.html">Testar o sistema</a></div></nav>
+<main>
+<section class="wrap hero"><div>
+<span class="label">Sistema para barbearias</span>
+<h1>Sua barbearia,<br>da agenda ao caixa.</h1>
+<p class="lead">Seu cliente escolhe um horário. Cada barbeiro acompanha a própria agenda. Você vê os atendimentos, as despesas e o que sobrou no caixa, tudo no mesmo sistema.</p>
+<div class="acts"><a href="painel.html" class="btn">Explorar como dono</a><a href="painel.html#reserva">Reservar como cliente</a></div>
+<small>Sem cadastro. Use apenas dados fictícios.</small>
+</div>
+<div class="art" aria-label="Exemplo de agenda"><img src="maquina.svg" alt=""><div class="phone">
+<div class="top"><img src="WV.svg" alt="WV"><span>Aberta</span></div>
+<div class="next"><small>Próximo cliente</small><strong>14:00</strong>Rafael Nunes<br><small>Corte degradê · 40 min</small></div>
+<div class="slot">15:00<span>Bruno Mendes</span><small>30 min</small></div>
+<div class="slot">16:50<span>Pedro Dias</span><small>30 min</small></div>
+<div class="slot">17:30<span>Caio Costa</span><small>40 min</small></div>
+<div class="slot">18:20<span>César Porto</span><small>30 min</small></div>
+</div></div></section>
+<section class="dark" id="recursos"><div class="wrap cols"><div><span class="label">Demonstração interativa</span><h2>O que você quer conhecer?</h2><p>Escolha uma área e teste à vontade. No painel, troque de perfil para ver a rotina de quem atende e de quem agenda.</p></div>
+<div class="links">
+<a href="painel.html#reserva"><b>Reserva pelo cliente</b><span>Escolha o serviço e o barbeiro ou consulte quem está disponível. Remarque ou cancele a reserva.</span></a>
+<a href="painel.html#agenda"><b>Agenda e atendimentos</b><span>Organize o dia, bloqueie horários, registre faltas e acompanhe pagamentos pendentes.</span></a>
+<a href="painel.html#clientes"><b>Clientes e histórico</b><span>Encontre uma ficha pelo nome ou contato e veja os serviços anteriores.</span></a>
+<a href="painel.html#barbeiro"><b>Painel do barbeiro</b><span>Consulte os próximos clientes e os resultados individuais por período.</span></a>
+<a href="painel.html#ajustes"><b>Serviços e horários</b><span>Defina preços, duração, turnos, intervalos e regras de reserva. Sinalize se a loja está aberta.</span></a>
+<a href="painel.html#metricas"><b>Caixa e relatórios</b><span>Separe o faturamento do que já recebeu. Compare despesas, ocupação, retorno dos clientes e valor médio por atendimento.</span></a>
+<a href="painel.html#feedback"><b>Orientações para o dono</b><span>Consulte sugestões de gestão e revise uma análise importada antes de aplicá-la.</span></a>
+</div></div></section>
+<section class="wrap cols talk" id="assistente"><div><span class="label">Em desenvolvimento</span><h2>Assistente pelo WhatsApp</h2>
+<p>A proposta é deixar a equipe consultar a agenda, registrar faltas e concluir atendimentos por mensagem. A integração oficial está em preparação.</p>
+<a href="painel.html#ajustes">Conhecer os ajustes de avisos</a></div>
+<div><details open><summary>Quem poderá dar comandos?</summary><p>Apenas números autorizados da equipe. O assistente vai pedir confirmação antes de alterar um atendimento.</p></details>
+<details><summary>E os lembretes para clientes?</summary><p>Estão previstos para quem aceitar recebê-los. A demonstração não envia mensagens.</p></details>
+<details><summary>Como a WV ajuda a controlar custos?</summary><p>A ideia é usar comandos simples, limitar os avisos e deixar os relatórios no painel. O custo depende do uso e das tarifas de mensagens. Ainda não há preço comercial definido.</p></details>
+<details><summary>Posso usar os dados da minha barbearia?</summary><p>Por enquanto, use só dados fictícios. A demonstração reinicia ao recarregar e não faz cobranças. A implantação com dados reais ainda depende de validação.</p></details>
+</div></section></main>
+<footer><div class="wrap"><span>WV · Versão de demonstração</span><a class="btn" href="painel.html">Abrir o painel</a></div></footer>
+</html>
