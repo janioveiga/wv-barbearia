@@ -1,0 +1,42 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'">
+<title>VEGA • Preparação da unidade</title>
+<style>
+*{box-sizing:border-box}body{background:#f3f3f1;color:#161616;margin:auto;padding:24px;max-width:780px;font:16px/1.5 system-ui}h1{line-height:1.1;letter-spacing:-.04em}section{background:white;border-radius:18px;padding:20px;margin:16px 0}h2{font-size:20px;margin:0 0 12px}label{display:block;font-weight:500}button,input{font:inherit;min-height:46px;border:0;border-radius:9px;padding:10px;background:#eee;color:#111;margin:6px 0 12px}input{width:100%;min-width:0}button{cursor:pointer}button[type=submit]{background:#111;color:white;padding:14px 20px}article{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:10px;align-items:end}output{display:block}small{font-weight:700;letter-spacing:.1em}p{color:#444}@media(max-width:600px){body{padding:12px}article{grid-template-columns:1fr 1fr;border-top:1px solid #ddd;padding-top:16px}article label:first-child,article button{grid-column:1/-1}}
+</style>
+<small>VEGA　 /　 USO INTERNO</small>
+<h1>Prepare a primeira unidade</h1>
+<p>O formulário funciona neste aparelho. Baixe a ficha antes de sair. Não informe senhas, tokens ou contatos de clientes.</p>
+<form><section><h2>Identidade da barbearia</h2>
+<label>Nome da barbearia<input id="loja" required maxlength="60"></label>
+<label>Nome do profissional responsável<input id="dono" required maxlength="40"></label>
+<label>Identificador da conta confirmada no Supabase<input id="conta" placeholder="Opcional para rascunho" pattern="[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"></label>
+<p>Copie o identificador da conta apenas na preparação técnica. O rascunho sem identificador não permite instalar a unidade.</p></section>
+<section><h2>Serviços</h2><div id="itens"></div><button type="button" id="adicionar">Adicionar serviço</button></section>
+<section><h2>Plano padrão</h2>14 dias gratuitos após a configuração. Somente mensalidade, com assistente oficial do WhatsApp incluído. Avisos pagos pausam ao esgotar a franquia. Defina os valores e valide a integração antes da ativação.</section>
+<button type="submit">Baixar ficha da unidade</button><output aria-live="polite"></output></form>
+<template><article><label>Serviço<input required maxlength="40"></label><label>Minutos<input type="number" required min="1" max="595"></label><label>Valor em R$<input required inputmode="decimal" placeholder="45,00" pattern="[0-9]{1,7}([.,][0-9]{1,2})?"></label><button type="button">Remover</button></article></template>
+<script>
+const el=id=>document.getElementById(id),lista=el('itens'),msg=document.querySelector('output')
+function mais(){
+ const linha=document.querySelector('template').content.firstElementChild.cloneNode(true)
+ linha.querySelector('button').onclick=()=>{if(lista.children.length>1){linha.remove();el('adicionar').disabled=false}else msg.textContent='Mantenha ao menos um serviço.'}
+ lista.append(linha);el('adicionar').disabled=lista.children.length>=50
+}
+mais();el('adicionar').onclick=mais
+const limpo=s=>s.trim().replace(/\s+/g,' ')
+document.querySelector('form').onsubmit=e=>{
+ e.preventDefault()
+ const dados={barbearia:limpo(el('loja').value),responsavel:limpo(el('dono').value),conta:el('conta').value,servicos:[]}
+ if(!dados.barbearia||!dados.responsavel){msg.textContent='Confira os nomes.';return}
+ const nomes=new Set()
+ for(const linha of lista.children){
+ const [n,m,v]=linha.querySelectorAll('input'),nome=limpo(n.value),valor=Number(v.value.replace(',','.'))
+ if(!nome||nomes.has(nome.toLowerCase())||valor<=0){msg.textContent='Use nomes diferentes e valores maiores que zero.';return}
+ nomes.add(nome.toLowerCase());dados.servicos.push({nome,minutos:Number(m.value),valor:valor.toFixed(2).replace('.',',')})
+ }
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(dados,null,2)],{type:'application/json'}))
+ a.download=dados.conta?'unidade.json':'rascunho.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)
+ msg.textContent='Ficha gerada. Guarde em pasta privada. Nenhuma conta foi criada.'
+}
+</script></html>

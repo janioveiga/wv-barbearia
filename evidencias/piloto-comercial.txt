@@ -212,3 +212,5 @@ Piloto 23 • Removidos seção do assistente e atalho WhatsApp da vitrine pela 
 Piloto 24 • Orquestração restaurou o atalho, a seção do assistente e as perguntas da vitrine. Comparação com a versão 22 confirma a retirada apenas dos avisos de desenvolvimento e preparação.
 
 Revisão comercial VEGA • Orquestração preservou o assistente e as quatro perguntas. Textos focados no uso da demonstração. Conferidos link da seção e sintaxe do painel. Sem alteração nas integrações.
+
+VEGA • Base nova em Postgres local descartável. Bloqueios de conta sem confirmação e reexecução. Unidade fechada, catálogo de dois serviços em centavos, sem clientes e sem consulta anônima. Formulário 360, 820, 1366 px. Prévia fictícia 320, 390 e 1366 px. 24 testes WhatsApp simulados e teste-avisos-banco.mjs passaram. Sem entregas reais ou cobrança.
