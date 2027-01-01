@@ -222,3 +222,5 @@ VEGA • Orquestração atualizou a página pública com navegação por áreas,
 VEGA • Orquestração simplificou a vitrine com referência às skills Unslop de Damir Sokolovsky e Humanizer. Texto estático do corpo de 670 para 313 palavras. Testes em Node das oito áreas, links e simulador passaram. Prévia visual bloqueada por falha no relay.
 
 VEGA • Orquestração retirou nome pessoal da vitrine e dos links de contato. Testes de navegação e validação de URLs decodificadas passaram.
+
+VEGA • Orquestração substituiu abas da vitrine por oito áreas em sequência vertical. Testes em Node verificaram artigos, exemplos, links e conversa simulada.

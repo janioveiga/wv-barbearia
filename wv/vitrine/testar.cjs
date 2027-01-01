@@ -21,11 +21,13 @@ for(const [,h] of s.matchAll(/href="([^"]+)"/g)){
  }
 }
 vm.runInNewContext(s.split('<script>')[1].split('</script>')[0],{document:{getElementById:id=>ids[id],createElement:()=>new Elemento(),addEventListener(){}}})
-assert.equal(ids.tabs.children.length,8)
-for(const b of ids.tabs.children){
- b.click()
- assert.match(ids.abrir.href,/^painel.html#(agenda|reserva|clientes|barbeiro|metricas|ajustes|feedback)$/)
- assert.equal(ids.tabs.children.filter(x=>x['aria-pressed']).length,1)
+assert(!ids.tabs)
+const features=s.match(/<article class="feature">[\s\S]*?<\/article>/g)
+assert.equal(features.length,8)
+for(const item of features){
+ assert.match(item,/href="painel.html#(agenda|reserva|clientes|barbeiro|metricas|ajustes|feedback)"/)
+ assert.equal(item.match(/class="row"/g).length,3)
+ assert(!item.includes('hidden'))
 }
 for(const i of [0,0,0,1,0,2,0])ids.opcoes.children[i].click()
 assert.match(ids.conversa.innerHTML,/Rafael/)

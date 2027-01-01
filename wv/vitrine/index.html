@@ -37,16 +37,24 @@ small{font-size:.88rem;color:#ccc}
 section{padding-block:clamp(60px,7.5vw,110px)}
 .grid{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:10%}
 p{color:#535353;margin:18px 0 26px;max-width:45ch}
-.tabs{display:flex;justify-content:space-between;gap:20px;margin:28px 0 45px;border-bottom:1px solid #cececb;overflow-x:auto}
-.tabs button{padding:15px 0;border-bottom:2px solid transparent;color:#545454;white-space:nowrap}
-.tabs button[aria-pressed=true]{color:#111;border-color:currentColor;font-weight:bold}
-.tabs button:focus-visible{outline-offset:-3px}
+
+
+
+
+#recursos{padding-bottom:0}
+#recursos h2{margin-bottom:36px}
+.feature{display:grid;grid-template-columns:1.2fr 1fr;gap:10%;align-items:center;border-top:1px solid #ccc;padding:clamp(32px,5vw,68px) 0}
+.feature span:first-child{color:inherit}
+.feature>div>span{display:block;font-size:.92rem;margin-bottom:10px}
+.feature p{margin:14px 0}
+.feature a{display:inline-block;padding:10px 0}
+@media(max-width:760px){.feature{grid-template-columns:1fr;gap:18px}.feature .row{padding:9px 0}}
 .preview{background:#161616;color:#fff;border-radius:16px;padding:27px 34px}
-.preview img,.chat img{width:58px}
+.chat img{width:58px}
 .row{padding:13px 0;gap:12px}
 .preview .row+.row{border-top:1px solid #393939}
 .preview b{font:1.35rem Barlow;text-align:right}
-#abrir{display:inline-block;padding:10px 0}
+
 #assistente{border-top:1px solid #ccc}
 .chat{border:1px solid #d6d6d2;border-radius:16px;padding:22px 28px;background:white}
 .chat img{filter:invert(1)}
@@ -65,7 +73,7 @@ summary:after{content:'+';color:#626262}
 details[open] summary:after{content:'−'}
 details p{margin:0 0 20px}
 footer .wrap{padding:34px 0;flex-wrap:wrap;font-size:.92rem}
-@media(max-width:900px){.grid{gap:6%}.tabs{gap:16px;font-size:.91rem}.preview,.chat{padding:18px}.navlinks{gap:18px}}
+@media(max-width:900px){.grid{gap:6%}.preview,.chat{padding:18px}.navlinks{gap:18px}}
 @media(max-width:760px){
 .wrap{width:88%}nav{height:74px;position:relative;z-index:2}nav img,footer img{width:71px}
 #menu{display:block;padding:12px 0}
@@ -76,9 +84,9 @@ footer .wrap{padding:34px 0;flex-wrap:wrap;font-size:.92rem}
 h1{font-size:clamp(2.75rem,10.5vw,4.6rem)}
 .intro p{max-width:36ch;margin:19px 0 24px}
 .grid{grid-template-columns:1fr;gap:30px}
-.tabs{margin:18px 0 30px;gap:0 17px;flex-wrap:wrap;overflow:visible}
-.tabs button{padding:10px 0}
-#abrir{padding:0}
+
+
+
 footer .wrap{gap:19px;align-items:start;flex-direction:column}
 }
 </style></head>
@@ -94,8 +102,39 @@ footer .wrap{gap:19px;align-items:start;flex-direction:column}
 </header>
 <main>
 <section class="wrap" id="recursos"><h2>Conheça o painel.</h2>
-<div id="tabs" class="tabs" aria-label="Áreas do sistema"></div>
-<div class="grid"><div aria-live="polite"><h3 id="tit">Agenda</h3><p id="desc">Veja os horários de hoje e os próximos atendimentos.</p><a href="painel.html#agenda" id="abrir">Abrir a agenda</a></div><div id="quadro" class="preview"></div></div></section>
+<article class="feature">
+<div><span>Agenda</span><h3>Quem vem hoje?</h3><p>Confira o próximo corte, marque um horário no balcão ou reserve uma pausa para o almoço.</p><a href="painel.html#agenda">Testar a agenda</a></div>
+<div class="preview"><small>Exemplo · Agenda</small><div class="row"><span>14:00 · Rafael</span><b>Corte degradê</b></div><div class="row"><span>15:00 · Bruno</span><b>Corte clássico</b></div><div class="row"><span>16:50 · Pedro</span><b>Corte clássico</b></div></div>
+</article>
+<article class="feature">
+<div><span>Reservas</span><h3>O cliente escolhe quando ir</h3><p>Mesmo com a loja fechada, o cliente pode escolher o barbeiro de sempre ou o primeiro horário livre.</p><a href="painel.html#reserva">Simular uma reserva</a></div>
+<div class="preview"><small>Exemplo · Reservas</small><div class="row"><span>Corte degradê · 40 min</span><b>R$ 45</b></div><div class="row"><span>Corte clássico · 30 min</span><b>R$ 35</b></div><div class="row"><span>Barba · 30 min</span><b>R$ 30</b></div></div>
+</article>
+<article class="feature">
+<div><span>Equipe</span><h3>A agenda de cada barbeiro</h3><p>Defina turnos, folgas e intervalos de preparo. O barbeiro acompanha os próprios resultados e o dono tem uma visão da equipe.</p><a href="painel.html#barbeiro">Entrar como barbeiro</a></div>
+<div class="preview"><small>Exemplo · Equipe</small><div class="row"><span>Expediente</span><b>9h às 19h</b></div><div class="row"><span>Tempo de preparo</span><b>5 min</b></div><div class="row"><span>Intervalo da grade</span><b>10 min</b></div></div>
+</article>
+<article class="feature">
+<div><span>Clientes</span><h3>Qual foi o último corte?</h3><p>Encontre uma ficha pelo nome ou contato. Veja os serviços anteriores e cadastre novos clientes com telefone ou e-mail.</p><a href="painel.html#clientes">Explorar clientes</a></div>
+<div class="preview"><small>Exemplo · Clientes</small><div class="row"><span>Rafael Nunes</span><b>Corte degradê</b></div><div class="row"><span>Bruno Mendes</span><b>Corte clássico</b></div><div class="row"><span>César Porto</span><b>Barba</b></div></div>
+</article>
+<article class="feature">
+<div><span>Caixa</span><h3>Quanto entrou de verdade?</h3><p>Separe o valor dos serviços concluídos do dinheiro recebido. Lance despesas por categoria, confira o saldo e acompanhe a meta do mês.</p><a href="painel.html#metricas">Ver o financeiro</a></div>
+<div class="preview"><small>Exemplo · Caixa</small><div class="row"><span>Recebido</span><b>R$ 220</b></div><div class="row"><span>Despesa com produtos</span><b>R$ 85</b></div><div class="row"><span>Saldo em caixa</span><b>R$ 135</b></div></div>
+</article>
+<article class="feature">
+<div><span>Relatórios</span><h3>Quem voltou este mês?</h3><p>Veja quantos clientes voltaram, confira os horários mais procurados e compare o faturamento por dia, semana ou mês.</p><a href="painel.html#metricas">Abrir métricas</a></div>
+<div class="preview"><small>Exemplo · Relatórios</small><div class="row"><span>Serviços concluídos</span><b>24</b></div><div class="row"><span>Faturamento</span><b>R$ 1.080</b></div><div class="row"><span>Ticket médio</span><b>R$ 45</b></div></div>
+</article>
+<article class="feature">
+<div><span>Serviços</span><h3>Regras que combinam com a loja</h3><p>Cadastre serviços, preços e duração. Escolha os prazos de reserva e cancelamento e indique se a barbearia está aberta.</p><a href="painel.html#ajustes">Ver ajustes</a></div>
+<div class="preview"><small>Exemplo · Serviços</small><div class="row"><span>Corte + barba</span><b>60 minutos</b></div><div class="row"><span>Preço</span><b>R$ 65</b></div><div class="row"><span>Cancelamento</span><b>Até 2h antes</b></div></div>
+</article>
+<article class="feature">
+<div><span>Feedback</span><h3>Orientações para o dono</h3><p>Consulte orientações fixas, exporte informações sem nomes e contatos e revise uma análise importada antes de aplicá-la.</p><a href="painel.html#feedback">Abrir feedback</a></div>
+<div class="preview"><small>Exemplo · Feedback</small><div class="row"><span>Orientações</span><b>Fixas</b></div><div class="row"><span>Exportação</span><b>Arquivo JSON</b></div><div class="row"><span>Revisão</span><b>Manual</b></div></div>
+</article>
+</section>
 <section class="wrap grid" id="assistente"><div><h2>Assistente pelo<br>WhatsApp.</h2>
 <p>Como fica a agenda quando alguém falta? Experimente confirmar ou desfazer uma falta na conversa de exemplo.</p>
 <a href="painel.html#ajustes">Ver ajustes de avisos</a></div>
@@ -115,24 +154,6 @@ function menu(show){get('links').classList.toggle('open',show);get('menu').setAt
 get('menu').onclick=()=>menu(!get('links').classList.contains('open'))
 get('links').onclick=()=>menu(false)
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&get('links').classList.contains('open')){menu(false);get('menu').focus()}})
-const areas=[
-['Agenda','agenda','Quem vem hoje?','Confira o próximo corte, marque um horário no balcão ou reserve uma pausa para o almoço.','Testar a agenda',[['14:00 · Rafael','Corte degradê'],['15:00 · Bruno','Corte clássico'],['16:50 · Pedro','Corte clássico']]],
-['Reservas','reserva','O cliente escolhe quando ir','Mesmo com a loja fechada, o cliente pode escolher o barbeiro de sempre ou o primeiro horário livre.','Simular uma reserva',[['Corte degradê · 40 min','R$ 45'],['Corte clássico · 30 min','R$ 35'],['Barba · 30 min','R$ 30']]],
-['Equipe','barbeiro','A agenda de cada barbeiro','Defina turnos, folgas e intervalos de preparo. O barbeiro acompanha os próprios resultados e o dono tem uma visão da equipe.','Entrar como barbeiro',[['Expediente','9h às 19h'],['Tempo de preparo','5 min'],['Intervalo da grade','10 min']]],
-['Clientes','clientes','Qual foi o último corte?','Encontre uma ficha pelo nome ou contato. Veja os serviços anteriores e cadastre novos clientes com telefone ou e-mail.','Explorar clientes',[['Rafael Nunes','Corte degradê'],['Bruno Mendes','Corte clássico'],['César Porto','Barba']]],
-['Caixa','metricas','Quanto entrou de verdade?','Separe o valor dos serviços concluídos do dinheiro recebido. Lance despesas por categoria, confira o saldo e acompanhe a meta do mês.','Ver o financeiro',[['Recebido','R$ 220'],['Despesa com produtos','R$ 85'],['Saldo em caixa','R$ 135']]],
-['Relatórios','metricas','Quem voltou este mês?','Veja quantos clientes voltaram, confira os horários mais procurados e compare o faturamento por dia, semana ou mês.','Abrir métricas',[['Serviços concluídos','24'],['Faturamento','R$ 1.080'],['Ticket médio','R$ 45']]],
-['Serviços','ajustes','Regras que combinam com a loja','Cadastre serviços, preços e duração. Escolha os prazos de reserva e cancelamento e indique se a barbearia está aberta.','Ver ajustes',[['Corte + barba','60 minutos'],['Preço','R$ 65'],['Cancelamento','Até 2h antes']]],
-['Feedback','feedback','Orientações para o dono','Consulte orientações fixas, exporte informações sem nomes e contatos e revise uma análise importada antes de aplicá-la.','Abrir feedback',[['Orientações','Fixas'],['Exportação','Arquivo JSON'],['Revisão','Manual']]]]
-areas.forEach(([nome,rota,titulo,desc,acao,linhas],i)=>{
- const b=document.createElement('button');b.textContent=nome;get('tabs').append(b)
- b.onclick=()=>{
- for(const outro of get('tabs').children)outro.setAttribute('aria-pressed',outro===b)
- get('tit').textContent=titulo;get('desc').textContent=desc;get('abrir').href='painel.html#'+rota;get('abrir').textContent=acao
- get('quadro').innerHTML='<div class="row"><img src="VEGA.svg" alt="VEGA"><small>'+nome+' · Exemplo</small></div>'+linhas.map(([a,v])=>'<div class="row"><span>'+a+'</span><b>'+v+'</b></div>').join('')
- }
-})
-get('tabs').firstChild.click()
 const cenas=[
  ['O Rafael das 14h faltou.','Confirmar falta de Rafael Nunes, às 14h, para corte degradê?',[['Confirmar falta',1],['Cancelar',2],['Consultar o caixa',3]]],
  ['Confirmar falta','Falta registrada. O corte ficou fora do faturamento.',[['Desfazer',4],['Consultar o caixa',3]]],
