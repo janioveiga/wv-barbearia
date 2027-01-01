@@ -338,7 +338,7 @@ addEventListener('message',evento=>{
  const porta=evento.ports[0]
  canal=porta
  const sessao=token
- let tema
+ let proximaAgenda,tema
  try{tema=localStorage.getItem('wv.theme')}catch{}
  const convites=config.convites===true&&perfil.dono===true
  const equipe=config.equipe===true&&perfil.dono===true
@@ -383,8 +383,13 @@ addEventListener('message',evento=>{
     if(!convites)return responder(403)
     return responder(200,await enviar('/rest/v1/rpc/wv_convite',{cliente:dados.cliente}))
    }
+   // Só solicitar páginas maiores na sequência anunciada pelo banco da sessão.
+   const agenda=recurso==='agenda'
+   const emLote=agenda&&acao==='ler'&&proximaAgenda&&dados?.after===proximaAgenda
+   if(agenda)proximaAgenda=undefined
    const resultado=recurso==='turno'?await turno(acao==='ler'?undefined:dados):
-    await enviar('/rest/v1/rpc/wv_'+recurso,{acao,dados})
+    await enviar('/rest/v1/rpc/wv_'+recurso,{acao:emLote?'ler_lote':acao,dados})
+   if(agenda&&resultado?.lote===500&&typeof resultado.next==='string')proximaAgenda=resultado.next
    responder(200,resultado)
   }catch(e){
    if(e.status===401&&token===sessao){

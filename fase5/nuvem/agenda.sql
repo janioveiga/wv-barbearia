@@ -32,9 +32,11 @@ declare
  hoje date:=agora::date;
  servico uuid;
  depois uuid;
+ tamanho constant integer:=case when acao='ler_lote' then 500 else 100 end;
 begin
  if perfil is null then raise insufficient_privilege; end if;
- if acao='ler' then
+ if acao in ('ler','ler_lote') then
+   if acao='ler_lote' and not (dados ? 'after') then raise check_violation using message='Continuação ausente'; end if;
    if dados ? 'after' then
      perform wv_interno.validar_agenda(dados,array['after']);
      if dados->>'after' !~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
@@ -69,7 +71,7 @@ begin
    select r.* from public.reservas r
    where r.loja_id=unidade and r.profissional_id=profissional
      and r.inicio>=hoje-120 and r.inicio<hoje+61 and (depois is null or r.id>depois)
-   order by r.id limit 101
+   order by r.id limit (tamanho+1)
  )
  select jsonb_build_object('bookings',coalesce(jsonb_agg(jsonb_build_object(
    'date',to_char(r.inicio,'YYYY-MM-DD'),'time',to_char(r.inicio,'HH24:MI'),
@@ -81,10 +83,10 @@ begin
    'service',r.servico_id,'status',r.status,'paid',p.reserva_id is not null,'version',r.versao,
    'receivedDate',to_char(p.recebido_em,'YYYY-MM-DD'),'price',r.preco/100.0
  ) order by r.inicio,r.id),'[]'::jsonb))
- || case when (select count(*) from lote)>100
-      then jsonb_build_object('next',(select id from lote order by id offset 99 limit 1))
+ || case when (select count(*) from lote)>tamanho
+      then jsonb_build_object('next',(select id from lote order by id offset (tamanho-1) limit 1),'lote',500)
       else '{}'::jsonb end
- from (select * from lote order by id limit 100) r
+ from (select * from lote order by id limit tamanho) r
  join public.clientes c on c.id=r.cliente_id and c.loja_id=r.loja_id
  left join public.recebimentos p on p.reserva_id=r.id);
 exception when datetime_field_overflow or invalid_datetime_format then

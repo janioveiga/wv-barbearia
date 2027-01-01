@@ -136,3 +136,11 @@ Para conferir a estrutura, use fase5/nuvem/conferir-piloto.sql. A contagem não 
 ## Piloto 17 • Revalidação e recuperação de senha
 
 A equipe volta a confirmar a autorização ao retornar à janela e a cada minuto de uso visível, inclusive no pacote restrito. Uma conta com autenticador já verificado precisa confirmar o código antes de acessar a troca de senha por link. O painel não abre automaticamente após essa confirmação. O novo modo de entrada privada está descrito no [guia de HTTPS](fase5/nuvem/LEIA-ME.md). Nenhum endereço externo foi publicado.
+
+## Piloto 18 • Agenda e recuperação
+
+O painel recebe até 100 reservas na primeira consulta e até 500 nas seguintes quando o servidor sinaliza suporte. Versões anteriores continuam podendo consultar lotes de 100. O banco da WV já recebeu a atualização de leitura. Use o pacote 18 para aproveitar a mudança.
+
+No ensaio local com 48.360 reservas fictícias, cada um dos três barbeiros recebeu as mesmas 1.550 reservas da janela consultada em quatro chamadas em vez de 16. A mediana do tempo de banco por leitura completa passou de 47,00 para 38,81 ms. O volume ficou próximo de 619 kB por profissional. Esses tempos excluem internet e renderização. Para repetir, execute `bash fase5/nuvem/teste-historico-longo.sh` na raiz, separado dos demais testes com Docker.
+
+Consulte o [guia da unidade](fase5/nuvem/GUIA-PRIVACIDADE.md) e o [ensaio de recuperação](fase5/backup/LEIA-ME.md). Continue usando dados fictícios. Faltam o acesso real com autenticador, o aceite no celular, a cópia externa automática e a validação do WhatsApp oficial.

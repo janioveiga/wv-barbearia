@@ -137,12 +137,19 @@ begin
   cursor_id:=pagina->>'next';
   if (i<3)<>(cursor_id is not null) then raise exception 'Continuação incorreta'; end if;
   if cursor_id is not null then
+   if i=1 and (pagina->>'lote' is distinct from '500' or
+      jsonb_array_length(public.wv_agenda('ler_lote',jsonb_build_object('after',cursor_id))->'bookings')<>105)
+   then raise exception 'Continuação em lote incompleta'; end if;
    perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
    if public.wv_agenda('ler',jsonb_build_object('after',cursor_id)) is distinct from '{"bookings":[]}'::jsonb
     then raise exception 'Cursor revelou agenda de outro profissional'; end if;
   end if;
  end loop;
  if (select count(distinct value->>'id') from jsonb_array_elements(todos))<>205 then raise exception 'Reservas ausentes ou repetidas'; end if;
+ begin perform public.wv_agenda('ler_lote','{}');raise exception 'Lote sem continuação';
+ exception when check_violation then null;end;
+ begin perform public.wv_agenda('ler_lote',jsonb_build_object('after',gen_random_uuid(),'limit',50000));raise exception 'Tamanho livre aceito';
+ exception when check_violation then null;end;
  begin perform public.wv_agenda('ler','{"after":"invalido"}'); raise exception 'Cursor inválido aceito';
  exception when check_violation then null; end;
  raise notice 'OK | 205 reservas em três páginas sem repetição e cursor isolado por perfil';

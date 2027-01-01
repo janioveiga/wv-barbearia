@@ -9,6 +9,8 @@ declare
  objeto regclass;
  papel text;
  rotina regprocedure;
+ assinatura text;
+ privado boolean:=coalesce(current_setting('wv.modo_vagas',true),'publico')='privado';
  tabelas regclass[]:=array['public.lojas','public.profissionais','public.clientes','public.servicos',
   'public.reservas','public.historico','public.recebimentos','public.despesas','public.metas',
   'wv_interno.feedback','wv_interno.eventos_feedback','wv_interno.eventos_contato',
@@ -35,7 +37,7 @@ begin
     or exists(select from public.clientes c where c.usuario_id=u.id)))
  then raise exception 'WV_EMAIL_PENDENTE | Há contas vinculadas sem confirmação de e-mail.'; end if;
  if exists(select from public.profissionais p where p.usuario_id is not null and not exists(
-    select from auth.mfa_factors f where f.user_id=p.usuario_id and f.status='verified'))
+    select from auth.mfa_factors f where f.user_id=p.usuario_id and f.status='verified' and f.factor_type='totp'))
  then raise exception 'WV_FATOR_AUSENTE | Há integrantes da equipe sem segundo fator verificado.'; end if;
 
  if exists(select from pg_catalog.pg_class where oid=any(tabelas) and not relrowsecurity)
@@ -117,6 +119,36 @@ begin
    or not has_function_privilege('service_role',rotina,'EXECUTE')
   then raise exception 'WV_WHATSAPP_PERMISSAO | Confira as permissões de %.',rotina; end if;
  end loop;
+ if exists(select from wv_interno.convites where expira_em>clock_timestamp())
+ or exists(select from wv_interno.convites_equipe where expira_em>clock_timestamp())
+ then raise exception 'WV_CONVITE_ATIVO | Invalide convites antigos antes de liberar a cópia.'; end if;
+ if to_regclass('wv_interno.numeros_equipe') is not null or privado then
+  foreach assinatura in array array['public.wv_avisos(text,jsonb)','public.wv_meu_whatsapp(text,jsonb)','public.wv_lembretes(text,jsonb)']
+  loop
+   rotina:=to_regprocedure(assinatura);
+   if rotina is null or has_function_privilege('anon',rotina,'EXECUTE')
+    or not has_function_privilege('authenticated',rotina,'EXECUTE')
+   then raise exception 'WV_FUNCAO | Confira a função %.',assinatura; end if;
+  end loop;
+  foreach assinatura in array array['public.wv_whatsapp(text,text,jsonb)','public.wv_confirmar_whatsapp(text,text)',
+   'public.wv_respostas(uuid)','public.wv_proximo_aviso()','public.wv_resultado_aviso(uuid,boolean)','public.wv_entrega_aviso(uuid,text)']
+  loop
+   if to_regprocedure(assinatura) is null then raise exception 'WV_ROTINA_AUSENTE | Falta a função %.',assinatura; end if;
+  end loop;
+ end if;
+ if privado then
+  if exists(select from pg_catalog.pg_class where relnamespace='wv_interno'::regnamespace and relkind in ('r','p') and not relrowsecurity)
+  then raise exception 'WV_ISOLAMENTO | Há uma tabela interna sem proteção por linha.'; end if;
+  if exists(select from pg_catalog.pg_proc where pronamespace='public'::regnamespace and left(proname,3)='wv_'
+            and has_function_privilege('anon',oid,'EXECUTE'))
+  then raise exception 'WV_ROTINA_PUBLICA | Uma função do piloto privado pode ser chamada sem login.'; end if;
+  if to_regclass('pg_temp.wv_equipe_aprovada') is null then
+   raise exception 'WV_EQUIPE_AUSENTE | Confira a equipe atual com o responsável.'; end if;
+  if exists(select from (select loja_id,id profissional_id,usuario_id,dono from public.profissionais where usuario_id is not null) p
+      full join pg_temp.wv_equipe_aprovada e using(loja_id,profissional_id,usuario_id,dono)
+      where p.profissional_id is null or e.profissional_id is null)
+  then raise exception 'WV_EQUIPE_DIVERGENTE | Os vínculos ou os perfis diferem da equipe aprovada.'; end if;
+ end if;
  if to_regclass('pg_temp.wv_descartes') is null then
   raise exception 'WV_LISTA_AUSENTE | Carregue o registro externo de descartes nesta sessão.';
  end if;
@@ -134,7 +166,9 @@ begin
  then raise exception 'WV_LISTA_INCOMPLETA | Falta registrar um descarte na lista externa.';end if;
  foreach objeto in array array['public.clientes','public.reservas']::regclass[] loop
   if not exists(select from pg_catalog.pg_trigger where tgrelid=objeto and tgname='proteger_descarte'
-     and tgenabled in ('O','A') and tgfoid='wv_interno.proteger_descarte()'::regprocedure)
+     and tgenabled in ('O','A') and tgqual is null and tgattr=''::int2vector
+     and tgtype=case when objeto='public.clientes'::regclass then 19 else 23 end
+     and tgfoid='wv_interno.proteger_descarte()'::regprocedure)
   then raise exception 'WV_DESCARTE_PROTECAO | Confira bloqueio de fichas retiradas.';end if;
  end loop;
  foreach papel in array array['anon','authenticated'] loop

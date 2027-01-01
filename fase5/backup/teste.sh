@@ -48,7 +48,7 @@ for falha in host chave parcial vazio truncado invalido; do
 done
 echo "OK | Endereço e chave inválidos rejeitados, falha, saída vazia, curta ou com formato incorreto não publicam arquivo"
 export container_teste
-container_teste=$(docker run --pull=never --network none -d -e POSTGRES_PASSWORD="$(openssl rand -hex 24)" postgres:17-alpine)
+container_teste=$(docker run --pull=never --network none --tmpfs /var/lib/postgresql/data:rw,size=384m -d -e POSTGRES_PASSWORD="$(openssl rand -hex 24)" postgres:17-alpine)
 for i in {1..100}; do
   if docker exec "$container_teste" pg_isready -h 127.0.0.1 -U postgres >/dev/null; then break; fi
   sleep .3
@@ -63,7 +63,7 @@ sql(){ docker exec -i "$container_teste" psql -Xq -v ON_ERROR_STOP=1 -U postgres
   cat ../whatsapp/banco.sql ../whatsapp/vinculo.sql ../whatsapp/avisos.sql
   sed 's/^rollback;$/commit;/' teste-agenda.sql
   echo "insert into despesas(loja_id,categoria,descricao,valor,data)
-    values('10000000-0000-4000-8000-000000000004','Produtos','Teste',1590,current_date);"
+    values('10000000-0000-4000-8000-000000000004','Produtos','Teste',1590,(now() at time zone 'America/Sao_Paulo')::date);"
   cat <<'SQL'
 -- Vínculo antigo restaurado não deve readquirir acesso a uma agenda.
 insert into wv_interno.numeros_equipe(telefone,loja_id,profissional_id)
@@ -137,6 +137,7 @@ end $$;
 SQL
 echo 'OK | Cópia GPG por chave pública, restauração do piloto e comparação de dados, estrutura e permissões em outro banco local'
 
+echo "alter table auth.mfa_factors add column factor_type text not null default 'totp';" | sql restaurado
 # A cópia da aplicação por si só não pode ser tratada como uma recuperação completa.
 recusar(){
  if { echo "set wv.modo_vagas='${2:-publico}';"; cat conferir-recuperacao.sql; } | sql restaurado >"$tmp/log" 2>&1; then
@@ -159,6 +160,9 @@ update auth.users set email_confirmed_at=now() where email_confirmed_at is null;
 grant select on wv_interno.feedback to authenticated;
 SQL
 recusar 'WV_ACESSO_DIRETO'
+echo "update auth.mfa_factors set factor_type='phone'" | sql restaurado
+recusar 'WV_FATOR_AUSENTE'
+echo "update auth.mfa_factors set factor_type='totp'" | sql restaurado
 echo 'revoke select on wv_interno.feedback from authenticated;' | sql restaurado
 # Uma restauração não pode liberar colunas, ignorar o isolamento ou perder as permissões do piloto.
 echo 'grant select(autor) on wv_interno.eventos_contato to anon;' | sql restaurado
@@ -199,6 +203,22 @@ echo 'update wv_interno.limites_avisos set mensal=0;' | sql restaurado
 echo 'grant execute on function public.wv_entrega_aviso(uuid,text) to authenticated;' | sql restaurado
 recusar 'WV_WHATSAPP_PERMISSAO'
 echo 'revoke execute on function public.wv_entrega_aviso(uuid,text) from authenticated;' | sql restaurado
+# Uma cópia antiga não pode reabrir convites retirados depois da cópia.
+echo "insert into wv_interno.convites select id,loja_id,gen_random_uuid(),'x',now()+interval '1 hour' from public.clientes limit 1" | sql restaurado
+recusar 'WV_CONVITE_ATIVO'
+echo "update wv_interno.convites set expira_em=now()-interval '1 hour';
+ insert into wv_interno.convites_equipe(loja_id,usuario_id,emissor,nome,contato)
+ select id,gen_random_uuid(),gen_random_uuid(),'Teste','x' from public.lojas limit 1" | sql restaurado
+recusar 'WV_CONVITE_ATIVO'
+echo "update wv_interno.convites_equipe set expira_em=now()-interval '1 hour'" | sql restaurado
+for fn in wv_avisos wv_lembretes wv_meu_whatsapp;do
+ echo "revoke execute on function public.$fn(text,jsonb) from authenticated" | sql restaurado
+ recusar 'WV_FUNCAO'
+ echo "grant execute on function public.$fn(text,jsonb) to authenticated" | sql restaurado
+done
+echo 'alter function public.wv_respostas(uuid) rename to retirada_teste' | sql restaurado
+recusar 'WV_ROTINA_AUSENTE'
+echo 'alter function public.retirada_teste(uuid) rename to wv_respostas' | sql restaurado
 recusar 'WV_LISTA_AUSENTE'
 echo 'OK | Vínculo antigo, cota ativa e recibos com acesso indevido bloquearam a liberação do banco restaurado'
 cat > "$tmp/pedido" <<'SQL'
@@ -221,6 +241,38 @@ if conferir_lista > "$tmp/log" 2>&1; then echo 'Ficha reativada'; exit 1; fi
 grep -q WV_DESCARTE_PENDENTE "$tmp/log" || { cat "$tmp/log";exit 1; }
 sql restaurado < "$tmp/pedido"
 conferir_lista
+# A lista é obtida na base de origem, fora do banco restaurado. Somente dados fictícios.
+echo 'copy (select loja_id,id,usuario_id,dono from public.profissionais where usuario_id is not null) to stdout with csv' | sql postgres >"$tmp/equipe.csv"
+sql restaurado <<'SQL'
+revoke execute on function public.wv_vagas_publicas(text,jsonb) from anon;
+do $$declare t regclass;begin
+ for t in select oid::regclass from pg_class where relnamespace='wv_interno'::regnamespace and relkind='r'
+ loop execute format('alter table %s enable row level security',t); end loop;
+end $$;
+alter table wv_interno.convites_equipe disable row level security;
+SQL
+recusar 'WV_ISOLAMENTO' privado
+echo 'alter table wv_interno.convites_equipe enable row level security;
+ create function public.wv_teste() returns int language sql as $$select 1$$;' | sql restaurado
+recusar 'WV_ROTINA_PUBLICA' privado
+echo 'drop function public.wv_teste()' | sql restaurado
+recusar 'WV_EQUIPE_AUSENTE' privado
+conferir_privado(){
+ { echo "set wv.modo_vagas='privado'; set wv.total_descartes='1';"
+   cat lista-equipe.sql lista-descarte.sql
+   echo 'copy pg_temp.wv_equipe_aprovada from stdin with csv;'
+   cat "$tmp/equipe.csv"; echo '\.'
+   echo "$1"
+   echo 'copy pg_temp.wv_descartes from stdin with csv;'
+   cat "$tmp/descartes.csv";echo '\.'
+   cat conferir-recuperacao.sql; } | sql restaurado
+}
+for divergencia in 'delete from wv_equipe_aprovada where not dono;' 'update wv_equipe_aprovada set dono=not dono;' 'update wv_equipe_aprovada set usuario_id=gen_random_uuid();';do
+ if conferir_privado "$divergencia" >"$tmp/log" 2>&1;then echo 'Equipe alterada aceita';exit 1;fi
+ grep -q WV_EQUIPE_DIVERGENTE "$tmp/log" || { cat "$tmp/log";exit 1; }
+done
+conferir_privado ''
+echo 'OK | Piloto privado, equipe aprovada, cargos, autenticador, convites e permissões das 29 funções'
 echo 'OK | Lista ausente e retorno de ficha descartada bloquearam o aceite até a reconciliação'
 echo 'OK | Recusados acesso a coluna, falta de isolamento, poderes elevados, função exposta e permissões perdidas'
 sql restaurado <<'SQL'
@@ -246,3 +298,11 @@ rollback;
 SQL
 echo 'OK | Restauração bloqueada no ensaio sem contas, segundo fator ou confirmação e com acesso direto indevido'
 echo 'OK | Perfis simulados após recuperar identidades em separado. Caixa, feedback, agenda, catálogo e isolamento verificados'
+
+# Um ensaio independente não pode depender do banco de origem.
+docker rm -fv "$container_teste" >/dev/null
+container_teste=''
+soma=$(sha256sum "$tmp/retorno/wv.dump.gpg"|cut -d' ' -f1)
+if bash ensaiar.sh "$tmp/retorno" "$(printf '%064d' 0)" >"$tmp/log" 2>&1;then exit 1;fi
+grep -q WV_INTEGRIDADE "$tmp/log"
+bash ensaiar.sh "$tmp/retorno" "$soma"

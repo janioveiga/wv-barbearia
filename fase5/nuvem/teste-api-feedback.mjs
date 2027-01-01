@@ -21,7 +21,8 @@ try{
    for(const dono of [false,true]){
     const p=await browser.newPage()
     p.setDefaultTimeout(3500)
-    const chamadas=[]
+    const chamadas=[],agenda=[]
+    const cursor='10000000-0000-4000-8000-000000000005'
     await p.route(url+'/**',r=>{
      const req=r.request(),path=new URL(req.url()).pathname
      const reply=(json,status=200)=>r.fulfill({json,status,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'apikey,authorization,content-type'}})
@@ -31,6 +32,11 @@ try{
      if(path==='/auth/v1/factors/f/verify')return reply({access_token:'segunda'})
      assert.equal(req.headers().authorization,'Bearer segunda')
      if(path.endsWith('/wv_meu_perfil'))return reply({dono,unidade:'loja',profissional:'p',nome:'Teste'})
+     if(path.endsWith('/wv_agenda')){
+      const {acao,dados}=req.postDataJSON()
+      agenda.push(acao)
+      return reply(dados.after?{bookings:[]}:{bookings:[],next:cursor,...(dono?{lote:500}:{})})
+     }
      assert.equal(path,'/rest/v1/rpc/wv_feedback')
      const body=req.postDataJSON()
      chamadas.push(body)
@@ -59,6 +65,11 @@ try{
     const frame=await iframe.contentFrame()
     await frame.waitForFunction(()=>window.inicio)
     assert.equal(await frame.evaluate(()=>window.inicio.feedback),dono)
+    // Simula servidores com e sem a opção de continuação em lotes maiores.
+    for(const dados of [{},{after:cursor},{after:cursor}]){
+     assert.equal(await frame.evaluate(msg=>window.enviar(msg),{id:1,recurso:'agenda',acao:'ler',dados}),200)
+    }
+    assert.deepEqual(agenda,['ler',dono?'ler_lote':'ler','ler'])
     const enviar=(acao,dados)=>frame.evaluate(msg=>window.enviar(msg),{id:1,recurso:'feedback',acao,dados})
     for(const [acao,dados] of [['ler',{}],['salvar',{revisao:0,feedbacks:['Agendar']}],['restaurar',{revisao:1}],['exportar',{individual:false,identificado:false}],['exportar',{individual:true,identificado:false,cliente:'00000000-0000-0000-0000-000000000001'}]]){
      assert.equal(await enviar(acao,dados),dono?200:403)

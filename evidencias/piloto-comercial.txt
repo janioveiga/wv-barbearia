@@ -192,3 +192,9 @@ Passaram 24 testes do assistente, integração PostgreSQL, recuperação local e
 
 Piloto 17 | Acesso da equipe e HTTPS privado
 Antes da correção, voltar à janela não retirava o painel revogado no modo restrito e o retorno da recuperação consultava o perfil sem confirmar o segundo fator. Os dois testes passaram após a correção. No Chromium local, HTTPS com certificado temporário e autenticação simulada passou em 320, 390, 768 e 1366 px. Conferidos origem, protocolo, rota de cliente fechada e destino do link. Recuperação, tentativas inválidas, link repetido, acesso revogado, testes de modos, convites, cadastro, avisos, consulta pública e integração de feedback com PostgreSQL local passaram. O pacote extraído abriu em localhost e passou no teste de segundo fator simulado. Sem envio de e-mail, login real, celular físico ou publicação.
+
+Piloto 18 | Unidade privada
+PostgreSQL local | teste-banco.sh, teste.sh e teste-historico-longo.sh concluídos separadamente. 48.360 reservas fictícias, 1.440 clientes, três profissionais. 15 leituras completas. De 16 para 4 chamadas por leitura. Mediana SQL de 47,00 para 38,81 ms. Máximo de 60,11 para 49,82 ms. Sem medida de rede ou celular.
+Supabase | rotina interna da agenda atualizada, definição conferida, permissões preservadas, 29 funções presentes. Reversão da rotina ensaiada localmente.
+Recuperação | cópia criptografada restaurada sem a origem, verificações de equipe, convites, segundo fator e permissões com identidades simuladas. Sem automação externa ativa.
+Chromium | teste-mfa, teste-senha, teste-https, teste-piloto, teste-api-feedback e teste-acesso-equipe passaram com autenticação simulada. Pacote extraído, painel 200, cliente 404, segundo fator simulado a 320 e 1366 px. Sem login do titular, aparelho físico ou mensagens reais.

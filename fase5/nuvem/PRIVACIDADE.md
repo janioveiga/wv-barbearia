@@ -6,7 +6,7 @@
 
 Quem decide como usar seus dados é **[nome empresarial da barbearia, identificação e endereço]**. Para falar com **[responsável por privacidade ou encarregado, quando aplicável]**, use **[canal privado verificado]** ou procure o responsável na loja. Versão **[número e data]**.
 
-Você pode consultar os horários livres antes de entrar. Para reservar, usamos seu nome, contato, identificação da conta, profissional, serviço, horário e histórico de atendimento. A equipe também pode abrir uma ficha com nome e telefone ou e-mail. Registramos valores e recebimentos presenciais. Não pedimos os dados do cartão. Não envie senhas, códigos de acesso ou informações de saúde à equipe.
+No piloto privado, a consulta de horários sem login está fechada. Para reservar, usamos seu nome, contato, identificação da conta, profissional, serviço, horário e histórico de atendimento. A equipe também pode abrir uma ficha com nome e telefone ou e-mail. Registramos valores e recebimentos presenciais. Não pedimos os dados do cartão. Não envie senhas, códigos de acesso ou informações de saúde à equipe.
 
 Usamos esses registros para manter a agenda, conferir pagamentos e acompanhar o funcionamento da barbearia. A equipe usa contas individuais. Guardamos vínculos, turnos, alterações e dados de segurança para administrar acessos e investigar erros. Os profissionais podem consultar seus próprios indicadores e o dono acompanha a equipe. Evitamos registrar informações pessoais nos campos de texto livre.
 

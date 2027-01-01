@@ -96,3 +96,21 @@ Na cópia isolada, após autorização, invalide os vínculos e códigos restaur
 Na mesma sessão de conferência, antes de executar conferir-recuperacao.sql, use `set wv.modo_vagas='privado';` se a unidade ainda não liberou horários para visitantes. Nessa configuração uma permissão de consulta anônima impede a aprovação. O modo padrão continua conferindo a configuração com vagas públicas. Não habilite o acesso anônimo apenas para passar no teste.
 
 No banco isolado de destino confira também os privilégios padrão de execução de funções para anon e authenticated antes da restauração. Concessões herdadas do destino podem liberar rotinas restritas. Compare os privilégios efetivos após restaurar. Não altere os privilégios do projeto em uso para executar o ensaio.
+
+### Ensaio técnico de uma cópia recebida
+
+Em uma máquina privada com Linux, Docker, imagem local postgres:17-alpine, OpenSSL e GnuPG com a chave privada disponível, execute na raiz do projeto
+
+```bash
+bash fase5/backup/ensaiar.sh /pasta/extraida "$SHA256_CONFERIDO"
+```
+
+Obtenha os 64 caracteres hexadecimais minúsculos do arquivo criptografado por um canal independente e confiável. Nunca use o próprio manifesto recebido como única prova de origem. A cópia não tem assinatura digital. Restaure somente arquivos de origem conhecida. Não envie chaves, cópias ou dados de equipe pelo chat.
+
+A pasta deve conter wv.dump.gpg de até 32 MiB e SHA256SUMS. O ensaio usa uma instância temporária sem rede, com armazenamento em memória. Confira a remoção da instância se a máquina desligar durante o teste. O resultado confirma a leitura da cópia e verificações técnicas. As contas de acesso são recuperadas separadamente. O ensaio não agenda cópias diárias nem autoriza reabrir o serviço.
+
+### Antes de reabrir a unidade
+
+1. Mantenha o destino isolado. Confira as contas recuperadas e o autenticador verificado de cada integrante. Reconcilie os pedidos de exclusão com lista-descarte.sql e wv.total_descartes.
+2. Na mesma sessão administrativa, para o piloto privado, defina o modo privado acima e execute lista-equipe.sql. Preencha a tabela temporária wv_equipe_aprovada com unidade, profissional, conta e indicação de dono, usando a relação atual autorizada pelo titular, guardada separadamente. Nunca copie essa lista da base restaurada.
+3. Execute conferir-recuperacao.sql com interrupção em caso de erro. Divergências na equipe e convites antigos ainda utilizáveis precisam ser resolvidos antes de prosseguir. Revogue convites na cópia isolada sob autorização e emita novos somente após validar os destinatários. Repita a conferência desde o início e teste o acesso de cada perfil.
