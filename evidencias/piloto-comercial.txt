@@ -206,3 +206,5 @@ Piloto 20 | Demonstração comercial. Chromium com toque simulado e página inte
 
 Piloto 21 | Vitrine. Site estático. JavaScript validado sintaticamente. Página principal e painel responderam HTTP 200 publicamente com conteúdo idêntico ao pacote. Prévia interna indisponível. PDF de seis páginas conferido visualmente e seis destinos verificados. Sem teste interativo do site publicado, uso de dados reais ou envio a clientes.
 Piloto 22 • Seis páginas e links conferidos. Site, painel, logotipo e ilustração públicos conferidos byte a byte. Sem teste interativo.
+
+Piloto 23 • Removidos seção do assistente e atalho WhatsApp da vitrine pela orquestração. HTML público conferido. Painel e PDF preservados.
