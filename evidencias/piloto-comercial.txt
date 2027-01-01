@@ -220,3 +220,5 @@ VEGA • Orquestração atualizou ficha e prévia com cores. Testes locais da fi
 VEGA • Orquestração atualizou a página pública com navegação por áreas, simulação de mensagens, plano e contato comercial autorizado com texto pré-preenchido. Testes de lógica em Node e comparação dos arquivos publicados aprovados. Sem prévia de navegador, envio real ou mudança no painel.
 
 VEGA • Orquestração simplificou a vitrine com referência às skills Unslop de Damir Sokolovsky e Humanizer. Texto estático do corpo de 670 para 313 palavras. Testes em Node das oito áreas, links e simulador passaram. Prévia visual bloqueada por falha no relay.
+
+VEGA • Orquestração retirou nome pessoal da vitrine e dos links de contato. Testes de navegação e validação de URLs decodificadas passaram.
