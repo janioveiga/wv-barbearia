@@ -3,10 +3,24 @@ import sys, shutil
 base=Path(__file__).resolve().parent
 out=Path(sys.argv[1])
 out.mkdir(parents=True,exist_ok=True)
-for nome in ['Inter.ttf','Barlow.ttf','maquina.svg','WV.svg','icone.png','inter-LICENSE.txt','barlowcondensed-LICENSE.txt']:
+for nome in ['Inter.ttf','Barlow.ttf','inter-LICENSE.txt','barlowcondensed-LICENSE.txt']:
     shutil.copy(base.parent/'assets'/nome,out/nome)
 shutil.copy(base/'index.html',out/'index.html')
 app=(base.parent/'index.html').read_text()
+import base64,json,re
+logo=(base/'VEGA.svg').read_text()
+(out/'VEGA.svg').write_text(logo)
+assets=base.parent/'assets'
+shape=logo.split('>',1)[1].split('</svg>')[0]
+art=(assets/'maquina.svg').read_text().replace((assets/'WV.svg').read_text().strip().split('>',1)[1].split('</svg>')[0],shape).replace('translate(42 230) scale(.33)','translate(40 230) scale(.28)')
+assert shape in art
+(out/'maquina.svg').write_text(art)
+ico='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180"><rect width="180" height="180" rx="32" fill="#111"/><g transform="translate(9 63)">'+shape+'</g></svg>'
+(out/'icone.svg').write_text(ico)
+app=app.replace(json.dumps((assets/'WV.svg').read_text()),json.dumps(logo)).replace(json.dumps((assets/'maquina.svg').read_text()),json.dumps(art))
+app=app.replace(base64.b64encode((assets/'icone.svg').read_bytes()).decode(),base64.b64encode(ico.encode()).decode())
+app=re.sub(r'\bWV\b','VEGA',app)
+assert json.dumps(logo) in app and json.dumps(art) in app
 assert 'window.WV_NUVEM=true' not in app and app.count('startWV()</script>')==1
 app=app.replace('localStorage.', 'demoWV.').replace('<script>const icons=', '<script>const demoWV={getItem(){return null},setItem(){},removeItem(){}};const icons=')
 app=app.replace('<meta charset="utf-8">','''<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">''')
