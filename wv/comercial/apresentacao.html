@@ -1,0 +1,49 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8">
+<title>WV • Gestão para barbearias</title>
+<style>
+@font-face{font-family:Barlow;src:url(../assets/Barlow.ttf)}
+@font-face{font-family:Inter;src:url(../assets/Inter.ttf)}
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+body{margin:0;color:#181818;font:11pt/1.4 Inter,sans-serif;background:#eeece6}
+header{padding:27pt 36pt 26pt;color:white;background:#111;position:relative}
+.brand,footer{display:flex;align-items:center;gap:13pt;font-size:9pt;text-transform:uppercase;letter-spacing:1.4pt}
+.brand img{width:49pt}header .art{position:absolute;right:32pt;top:35pt;width:146pt;transform:rotate(-8deg)}
+h1,h2,h3,p{margin:0;font-weight:400}
+h1{font:43pt/.98 Barlow;margin:20pt 0 12pt;letter-spacing:-.6pt}
+header p{max-width:342pt;color:#ddd;font-size:11pt}
+main{padding:19pt 36pt 14pt}
+h2{font:23pt/1.12 Barlow}
+.money{display:flex;gap:12pt;margin:13pt 0}
+.money div{flex:1;padding-left:12pt;border-left:1pt solid #aba99f;font-size:10.5pt}
+.money div:first-child{padding:0;border:0}
+strong{font:28pt/1.14 Barlow;display:block}
+article{background:white;padding:17pt 36pt}
+section{display:grid;grid-template-columns:153pt 1fr;align-items:start;border-top:1px solid #d9d9d9;padding:9pt 0;gap:9pt}
+section:last-child{padding-bottom:2pt}
+article h2{margin-bottom:10pt}
+h3{font:15pt/1.15 Barlow}
+article p{color:#333;font-size:10.6pt}
+aside{padding:18pt 36pt 0}
+aside p{margin:5pt 0 14pt}
+footer{font-size:8.5pt;text-transform:none;letter-spacing:0;border-top:1px solid #bcbab4;color:#42413e;padding-top:10pt}
+</style>
+<header><div class="brand"><img src="../assets/WV.svg" alt="WV">Gestão para barbearias</div>
+<img class="art" src="../assets/maquina.svg" alt="">
+<h1>O corte terminou.<br>O dinheiro entrou?</h1>
+<p>Na WV, você acompanha o horário de cada cliente, registra o atendimento e vê o que ainda falta receber antes de fechar a barbearia.</p></header>
+<main>
+<h2>Um corte de R$ 45 na agenda das 14h</h2>
+<div class="money"><div>Serviços concluídos<strong>R$ 265</strong></div><div>Valor recebido<strong>R$ 220</strong></div><div>Falta receber<strong>R$ 45</strong></div></div>
+<p>Rafael fez o corte e vai pagar mais tarde. Quando ele paga, você registra o recebimento na própria ficha. O valor recebido sobe para R$ 265 e a pendência zera. O corte entra uma vez só no faturamento.</p>
+</main>
+<article><h2>O que você consegue conferir no dia a dia</h2>
+<section><h3>Tem horário livre?</h3><p>O cliente escolhe o serviço, o barbeiro e um horário disponível. Se não tiver preferência, pode escolher quem estiver livre.</p></section>
+<section><h3>Quem vem agora?</h3><p>Veja serviço, duração e profissional. Se o cliente mudar de planos, remarque o horário ou registre a falta.</p></section>
+<section><h3>Quando ele voltou?</h3><p>Consulte as visitas na ficha do cliente. No relatório, compare quantos clientes são novos e quantos já voltaram.</p></section>
+<section><h3>Quanto sobrou?</h3><p>Lance despesas por categoria. Confira o saldo em caixa, o valor médio por atendimento e a ocupação por dia, semana ou mês.</p></section>
+</article>
+<aside><h2>Quer testar com um corte da sua barbearia?</h2>
+<p>Responda com o nome de um serviço, o preço e a duração. Na apresentação, vamos simular a reserva e o pagamento com um cliente fictício.</p>
+<footer>WV &nbsp; / &nbsp; Versão piloto · Exemplo fictício. O pagamento é presencial. A demonstração não processa cobranças nem envia mensagens pelo WhatsApp.</footer></aside>
+</html>

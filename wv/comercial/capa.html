@@ -1,0 +1,32 @@
+<style>
+@font-face{font-family:Cartaz;src:url(@@Barlow.ttf)}
+#capaWV{background:#101010;color:white;min-height:100svh;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(20px,5vw,72px) max(6vw,(100vw - 1160px)/2);gap:30px}
+#capaWV[hidden],#visitaWV[hidden],#capaWV:not([hidden])~#root{display:none}
+#capaWV .marca,#visitaWV{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+#capaWV .marca{font-size:12px;letter-spacing:1.7px;text-transform:uppercase}
+#capaWV .marca img{width:74px}
+#capaWV .chamada{display:grid;grid-template-columns:1.55fr 1fr;align-items:center}
+#capaWV h1{font:clamp(56px,7.6vw,105px)/.98 Cartaz,sans-serif;letter-spacing:-.018em;margin:0;color:white}
+#capaWV p{max-width:36ch;font:clamp(17px,1.65vw,22px)/1.45 Inter,sans-serif;color:#ccc;margin:24px 0}
+#capaWV .arte{width:100%;background:#eeeae1;border-radius:50% 50% 4px 4px;padding:7% 8% 3%}
+#capaWV small{border-top:1px solid #454545;padding-top:18px;color:#c1c1c1;font-size:14px}
+#capaWV button,#visitaWV button{color:white;min-height:48px;border-radius:9px;font-size:15px;padding-inline:17px}
+#capaWV button:first-child,#visitaWV button:first-of-type{background:white;color:#111}
+#capaWV button:hover,#visitaWV button:hover{box-shadow:inset 0 0 0 2px #aaa}
+#visitaWV{background:#222;color:white;padding:12px max(4vw,(100vw - 1220px)/2);gap:6px}
+#visitaWV div{flex:1 1 320px;font-size:15px;max-width:75ch;margin-right:auto}
+#visitaWV b{display:block;color:#ccc;font-size:12px;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px}
+#visitaWV button{font-size:14px;padding-inline:12px}
+@media(max-width:690px){#capaWV .chamada{display:block}#capaWV .arte{display:none}#capaWV .marca{font-size:10px}#capaWV .marca img{width:56px}#capaWV button{width:100%}#visitaWV button{padding-inline:9px;font-size:13px}}
+</style>
+<section id="capaWV">
+<div class="marca"><img src="@@WV.svg" alt="WV"> Gestão para barbearias</div>
+<div class="chamada"><div>
+<h1>O corte terminou.<br>O dinheiro entrou?</h1>
+<p>Como conferir R$ 265 em serviços se entraram R$ 220? Siga o corte das 14h e encontre os R$ 45 que faltam.</p>
+<div><button id="comecarWV">Mostrar o corte das 14h →</button><button id="livreWV">Explorar o sistema</button></div>
+<noscript>Abra o arquivo em um navegador com JavaScript ou consulte o PDF.</noscript>
+</div><img class="arte" src="@@maquina.svg" alt=""></div>
+<small>Demonstração com dados fictícios. Sem cobranças ou mensagens reais.</small>
+</section>
+<aside id="visitaWV" hidden aria-label="Demonstração guiada"><div aria-live="polite"></div><button id="passoWV"></button><button id="reiniciarWV">Reiniciar</button></aside>

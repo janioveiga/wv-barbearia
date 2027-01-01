@@ -1,0 +1,46 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs')
+const html=fs.readFileSync(process.argv[2]||'WV-Demo.html','utf8')
+;(async()=>{
+ const b=await chromium.launch({executablePath:'/usr/bin/chromium'})
+ try{
+ for(const width of [820,390,320,1366]){
+ const p=await b.newPage({viewport:{width,height:width===820?1180:900},offline:true,hasTouch:true,reducedMotion:'reduce'})
+ const erros=[]
+ p.on('pageerror',e=>{console.error(e.message);erros.push(e.message)})
+ p.on('request',r=>{if(r.url()!=='https://demo.invalid/'&&/^https?:/.test(r.url()))erros.push(r.url())})
+ p.on('console',m=>{if(m.type()==='error')erros.push(m.text())})
+ p.setDefaultTimeout(3000)
+ await p.route('https://demo.invalid/',r=>r.fulfill({contentType:'text/html',body:html}))
+ await p.goto('https://demo.invalid/')
+ const foto=async n=>{
+  await p.evaluate(()=>document.fonts.ready)
+  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),width+' '+n)
+  if(process.argv[3]&&width===820)await p.screenshot({style:'#notice{visibility:hidden}',path:process.argv[3]+'/'+n+'.png'})
+ }
+ await foto('capa')
+ await p.tap('#comecarWV')
+ await foto('inicio')
+ await p.tap('#passoWV')
+ await p.locator('dialog').getByText('Ainda não recebi',{exact:true}).tap()
+ await p.tap('#passoWV')
+ const ler=async()=> (await p.innerText('.metRevenue')).replace(/\s+/g,' ')
+ console.log(width,await ler())
+ assert.match(await ler(),/265.*Recebido no período R\$ 220.*A receber dos atendimentos R\$ 45/)
+ await foto('pendente')
+ await p.tap('#passoWV')
+ await p.locator('dialog').getByText('Registrar recebimento',{exact:true}).tap()
+ assert.match(await ler(),/265.*Recebido no período R\$ 265.*A receber dos atendimentos R\$ 0/)
+ await foto('recebido')
+ await p.tap('#passoWV')
+ await p.locator('.profile select').selectOption('Cliente')
+ await p.locator('.firstSlot').tap()
+ await foto('reserva')
+ await p.tap('#reiniciarWV')
+ await p.waitForSelector('#livreWV:visible')
+ await p.tap('#livreWV')
+ assert.match(await p.innerText('.nextLine'),/Rafael/)
+ assert.deepEqual(erros,[])
+ await p.close()
+ }
+ }finally{await b.close()}
+})()
