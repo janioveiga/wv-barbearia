@@ -144,3 +144,11 @@ O painel recebe até 100 reservas na primeira consulta e até 500 nas seguintes 
 No ensaio local com 48.360 reservas fictícias, cada um dos três barbeiros recebeu as mesmas 1.550 reservas da janela consultada em quatro chamadas em vez de 16. A mediana do tempo de banco por leitura completa passou de 47,00 para 38,81 ms. O volume ficou próximo de 619 kB por profissional. Esses tempos excluem internet e renderização. Para repetir, execute `bash fase5/nuvem/teste-historico-longo.sh` na raiz, separado dos demais testes com Docker.
 
 Consulte o [guia da unidade](fase5/nuvem/GUIA-PRIVACIDADE.md) e o [ensaio de recuperação](fase5/backup/LEIA-ME.md). Continue usando dados fictícios. Faltam o acesso real com autenticador, o aceite no celular, a cópia externa automática e a validação do WhatsApp oficial.
+
+## Piloto 19 • Teste no tablet
+
+O roteiro é opcional e exclusivo da demonstração. Na raiz do projeto, com Python 3, gere o arquivo com `python3 wv/tablet.py WV-Tablet.html`. Transfira somente esse HTML para o tablet. Abra em um navegador que execute scripts locais. A prévia do aplicativo de arquivos pode mostrar apenas uma página estática. Não é necessário reduzir as proteções do aparelho.
+
+Toque em **Abrir roteiro**. Feche para usar a demonstração, volte ao topo e marque cada teste. Copie o resumo antes de fechar ou recarregar. Use apenas os dados fictícios. Não digite sua senha nem informações reais. As marcações são manuais e não saem da página. O roteiro não comprova o funcionamento da conta, dos perfis reais ou do servidor.
+
+Com as ferramentas de teste do projeto disponíveis, execute `node wv/test-tablet.cjs WV-Tablet.html WV-Telas.pdf` para repetir os testes e gerar as seis telas estáticas. O PDF é opcional. O painel conectado do Piloto 18 permanece inalterado e escuta somente no computador onde foi iniciado.

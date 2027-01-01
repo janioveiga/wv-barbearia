@@ -198,3 +198,6 @@ PostgreSQL local | teste-banco.sh, teste.sh e teste-historico-longo.sh concluíd
 Supabase | rotina interna da agenda atualizada, definição conferida, permissões preservadas, 29 funções presentes. Reversão da rotina ensaiada localmente.
 Recuperação | cópia criptografada restaurada sem a origem, verificações de equipe, convites, segundo fator e permissões com identidades simuladas. Sem automação externa ativa.
 Chromium | teste-mfa, teste-senha, teste-https, teste-piloto, teste-api-feedback e teste-acesso-equipe passaram com autenticação simulada. Pacote extraído, painel 200, cliente 404, segundo fator simulado a 320 e 1366 px. Sem login do titular, aparelho físico ou mensagens reais.
+
+Piloto 19 | Demonstração para tablet
+Chromium sem rede, toque simulado, rotação nos dois sentidos nas dimensões 600×960, 768×1024, 820×1180 e 1024×1366. Dia, ficha aberta, período, seleção de reserva e respostas do roteiro preservados durante a sessão. Confirmação fictícia com Lucas nos quatro tamanhos. Nenhuma requisição HTTP observada. test-arquivo.cjs aprovado a 320, 390 e 1366 px. PDF de seis páginas conferido visualmente. Sem aparelho físico, Safari, login real ou publicação.

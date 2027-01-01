@@ -1,0 +1,46 @@
+<style>
+#ensaioWV{color:var(--text);background:var(--panel);font-size:14px}
+#ensaioWV summary{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;min-height:48px;gap:6px;padding-block:10px;font-weight:600;list-style:none}
+#ensaioWV summary::-webkit-details-marker{display:none}
+#ensaioWV output{color:var(--muted);font-weight:400}
+#ensaioWV p{margin:0 0 12px;max-width:68ch;color:var(--soft)}
+#ensaioWV label{display:flex;gap:12px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-block:8px;flex-wrap:wrap}
+#ensaioWV select{width:156px;background:var(--field);color:var(--text);font-size:16px}
+#ensaioWV textarea{width:100%;font-size:16px;margin:4px 0 16px}
+#ensaioWV summary:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+#ensaioWV[open] .abrirWV,#ensaioWV:not([open]) .fecharWV{display:none}
+</style>
+<details id="ensaioWV" class="wrap">
+<summary><span>Demonstração · <span class="abrirWV">Abrir roteiro</span><span class="fecharWV">Fechar roteiro</span></span><output aria-live="polite">0 de 5</output></summary>
+<p>Use apenas dados fictícios. Feche o roteiro para testar e volte ao topo para marcar o resultado. As respostas ficam nesta tela até recarregar. Copie o resumo antes de sair.</p>
+<noscript>Este visualizador não executa o aplicativo. Abra o arquivo em um navegador ou consulte o PDF.</noscript>
+<div></div>
+<label>Resumo para copiar<textarea readonly rows="6"></textarea></label>
+</details>
+<script>
+(()=>{
+ const guia=document.getElementById('ensaioWV')
+ const itens=[
+ ['Agenda','Como dono, escolha outro dia na Agenda. Gire o tablet e confira se o dia continua marcado.'],
+ ['Clientes','Em Clientes, abra uma ficha fictícia e volte à lista.'],
+ ['Métricas','Em Métricas, mude o período e confira os gráficos nas duas orientações.'],
+ ['Barbeiro','Troque Dono por Barbeiro. Confira a agenda e as métricas desse profissional.'],
+ ['Reserva','Escolha Cliente, selecione Lucas e um horário livre. Confirme a reserva simulada.']
+ ]
+ const escolhas=itens.map(([,texto])=>{
+   const linha=document.createElement('label')
+   linha.textContent=texto
+   const escolha=document.createElement('select')
+   for(const nome of ['Sem testar','Funcionou','Revisar'])escolha.add(new Option(nome,nome))
+   linha.append(escolha)
+   guia.querySelector('div').append(linha)
+   return escolha
+ })
+ function atualizar(){
+   guia.querySelector('output').textContent=escolhas.filter(s=>s.selectedIndex>0).length+' de '+itens.length
+   guia.querySelector('textarea').value=['WV • Teste no tablet',...itens.map(([nome],i)=>nome+' — '+escolhas[i].value)].join('\n')
+ }
+ guia.addEventListener('change',atualizar)
+ atualizar()
+})()
+</script>
