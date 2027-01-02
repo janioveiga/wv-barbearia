@@ -1,0 +1,16 @@
+{
+  "barbearia": "Barbearia Horizonte",
+  "responsavel": "Alex",
+  "conta": "00000000-0000-4000-8000-000000000001",
+  "dominio": "horizonte.example",
+  "cor": "#23564C",
+  "faixa": "#151515",
+  "whatsapp": "5511900000000",
+  "franquia": 300,
+  "inicio": "09:00",
+  "fim": "19:00",
+  "servicos": [
+    {"nome": "Corte", "minutos": 40, "valor": "45,00"},
+    {"nome": "Barba", "minutos": 25, "valor": "29,90"}
+  ]
+}
