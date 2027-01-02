@@ -12,7 +12,7 @@ def hora(valor):
 
 def montar(c,raiz):
     dominio=c.pop('dominio')
-    if not re.fullmatch(r'(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}',dominio):
+    if not re.fullmatch(r'(?=.{4,246}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}',dominio):
         raise ValueError('Informe o domínio sem protocolo ou caminho.')
     inicio,fim=hora(c.pop('inicio')),hora(c.pop('fim'))
     tel=c.pop('whatsapp')
@@ -56,6 +56,7 @@ def montar(c,raiz):
             texto=texto.replace('/WV.svg','/192.png').replace('width="76"','width="52"').replace('para a WV.', 'para este aplicativo.')
             texto=texto.replace('<title>',f'<link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/180.png"><meta name="theme-color" content="{faixa}"><script defer src="/instalar.js"></script><title>')
             texto=texto.replace('</header>',f'<button hidden id="instalar" aria-controls="ajuda-instalar" aria-expanded="false">Instalar aplicativo</button></header><p hidden id="ajuda-instalar">No iPhone ou iPad, abra no Safari, toque em Compartilhar e escolha Adicionar à Tela de Início. No Android, procure Instalar aplicativo ou Adicionar à tela inicial no menu do navegador.</p>').replace('Equipe · Ambiente',nome+' · Ambiente')
+        if f=='cadastro.html': texto=texto.replace('WV',nome)
         if f=='estilo.css': texto+='\n'+css+'#instalar{font-size:14px;background:transparent;color:inherit;border:0}'
         if f!='servidor.mjs': texto=texto.replace('WV Barbearia',nome)
         (app/f).write_text(texto)
@@ -64,11 +65,14 @@ def montar(c,raiz):
     if uri not in painel: raise ValueError('Confira o logotipo do painel.')
     (site/'wv/painel.html').write_text(painel.replace('WV Barbearia',nome).replace('Monte Carmelo, Montes Claros',nome).replace('</style>',css+'</style>',1))
     (app/'unidade.mjs').write_text(f"""import {{iniciar}} from './servidor.mjs'
-const local=process.argv[2]==='--local'
+const modo=process.argv[2]||'--equipe'
+if(!['--equipe','--local','--reservas'].includes(modo))throw Error('Modo inválido')
+const reservas=modo==='--reservas'
+const origem=reservas?'https://{dominio}':'https://equipe.{dominio}'
 const porta=Number(process.env.PORT||3000)
 if(!Number.isInteger(porta)||porta<1||porta>65535)throw Error('Porta inválida')
-iniciar({{...process.env,WV_MFA:'sim',WV_ORIGEM_HTTPS:'https://{dominio}'}},porta,
- local?{{equipe:true,cadastro:true}}:{{somenteEquipe:true,proxyPrivado:true}})
+iniciar({{...process.env,WV_MFA:'sim',WV_ORIGEM_HTTPS:origem}},porta,
+ modo==='--local'?{{equipe:true,cadastro:true}}:reservas?{{somenteCliente:true,cadastro:true,proxyPrivado:true}}:{{somenteEquipe:true,proxyPrivado:true}})
 """)
 
 if __name__=='__main__':

@@ -36,11 +36,14 @@ function observarPagina(){
  }
 }
 const tipos=new Set(['execucao','recurso','promessa','servico','limite','rede'])
-export function iniciar(env,porta=3000,{somenteEquipe=false,acesso=false,cadastro=false,equipe=false,avisos=false,feedback=false,proxyPrivado=false,registrarErro=e=>console.error(JSON.stringify(e))}={}){
+export function iniciar(env,porta=3000,{somenteEquipe=false,somenteCliente=false,acesso=false,cadastro=false,equipe=false,avisos=false,feedback=false,proxyPrivado=false,registrarErro=e=>console.error(JSON.stringify(e))}={}){
  // Somente para um servidor HTTPS no mesmo computador. Nunca confiar em X-Forwarded-Host.
+ if(somenteCliente&&(!proxyPrivado||somenteEquipe||acesso||equipe||avisos||feedback||env.WV_MFA!=='sim'))
+  throw Error('O domínio do cliente exige HTTPS e recursos da equipe desligados.')
+ const recursosCliente=new Set(['/cliente','/app.js','/estilo.css','/cliente.js','/cliente.css','/meus-dados.js','/monitor.js','/config','/Inter.ttf','/192.png','/180.png','/512.png','/reservas.webmanifest','/instalar.js'])
  let hostExterno
  if(proxyPrivado){
-  if(!somenteEquipe)throw Error('Modo HTTPS restrito à equipe.')
+  if(!somenteEquipe&&!somenteCliente)throw Error('Modo HTTPS restrito à equipe.')
   const origem=env.WV_ORIGEM_HTTPS
   const destino=URL.parse(origem)
   if(!destino||destino.protocol!=='https:'||destino.origin!==origem||destino.port==='0'||
@@ -86,6 +89,10 @@ export function iniciar(env,porta=3000,{somenteEquipe=false,acesso=false,cadastr
    res.setHeader('Strict-Transport-Security','max-age=86400')
    res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()')
   }
+  if(somenteCliente){
+   if(req.url==='/')return res.writeHead(302,{Location:'/cliente'}).end()
+   if(!recursosCliente.has(req.url.split('?')[0]))return res.writeHead(404).end()
+  }
   if(req.url==='/monitor.js')return res.writeHead(200,{'Content-Type':'text/javascript'}).end('('+observarPagina.toString()+')()')
   if(req.url==='/config')return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({url,key,vinculoWhatsApp,orcamentoWhatsApp,acesso:acessoAtivo,feedback:feedbackAtivo,avisos:avisos===true&&!somenteEquipe,mfa:somenteEquipe||env.WV_MFA==='sim',convites:!somenteEquipe,equipe:equipe===true&&!somenteEquipe}))
   if(req.url.split('?')[0]==='/painel')res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; sandbox allow-scripts allow-modals allow-forms"+(feedbackAtivo?' allow-downloads':''))
@@ -96,7 +103,7 @@ export function iniciar(env,porta=3000,{somenteEquipe=false,acesso=false,cadastr
    let body=await readFile(new URL(arquivo[0],import.meta.url))
    if(arquivo===arquivos.get('/'))body=body.toString().replace('<script type="module"', '<script src="/monitor.js"></script><script type="module"')
    if(arquivo===arquivos.get('/')&&req.url.split('?')[0]==='/cliente')body=body.toString().replace('href="/app.webmanifest"','href="/reservas.webmanifest"')
-   if(cadastro===true&&!somenteEquipe&&req.url==='/cliente'){
+   if(cadastro===true&&!somenteEquipe&&req.url.split('?')[0]==='/cliente'){
     const trecho=await readFile(new URL('cadastro.html',import.meta.url),'utf8')
     body=body.toString().replace('<!-- cadastro-local -->',trecho)
     if(acessoAtivo)body=body.replace('<form id="login"', '<button type="button" id="consultar-vagas">Ver horários sem entrar</button><form id="login"')

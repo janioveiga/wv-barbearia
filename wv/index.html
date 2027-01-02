@@ -2871,7 +2871,10 @@ function iniciarEquipe(){
   if(e.data.tema==='light'){theme='light';applyTheme()}
   atualizarRelogio()
   setInterval(atualizarRelogio,15000)
-  addEventListener('focus',()=>{atualizarRelogio();agendarLeitura()})
+  // O primeiro toque no painel também gera foco.
+  let saiu=false
+  addEventListener('blur',()=>saiu=true)
+  addEventListener('focus',()=>{atualizarRelogio();if(saiu)agendarLeitura()})
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)agendarLeitura()})
   $('sheet').addEventListener('close',()=>{if(adiado)agendarLeitura()})
   document.addEventListener('focusout',()=>{if(adiado)agendarLeitura()})

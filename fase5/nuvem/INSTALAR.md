@@ -13,8 +13,14 @@ Ferramenta interna para uma instalação por domínio, com um banco novo por uni
     node "$HOME/horizonte-piloto/site/fase5/nuvem/unidade.mjs" --local
 
 5. Abra http://127.0.0.1:3000/ para a equipe ou /cliente para o teste local de reservas. Em um navegador compatível, use Instalar aplicativo. A instalação não guarda a agenda sem conexão. No iPhone use Safari e Compartilhar. A sessão pode exigir novo login.
-6. Sem --local o servidor aceita só a equipe pelo domínio exato informado. Configure PORT diferente para cada processo, DNS, certificado e um proxy privado na mesma máquina que valide acesso e substitua Host e X-Forwarded-Proto. Não exponha a pasta como site estático. O acesso público de clientes exige validação separada. Não confunda domínio configurado com domínio registrado.
+6. Nos pacotes novos, o modo padrão --equipe exige HTTPS em equipe.DOMINIO, com acesso restrito pela hospedagem. Para testar o portal de reservas em DOMINIO, inicie um segundo processo com PORT diferente e --reservas. Separe os dois endereços no proxy local, valide o nome recebido, substitua Host e X-Forwarded-Proto e encaminhe para as portas corretas em 127.0.0.1. Use DNS e certificados próprios para ambos. Confira as URLs de retorno autorizadas no Supabase, com / para equipe e /cliente para reservas. Nunca publique a pasta inteira. O portal expõe a página de cadastro e exige login para os dados. Não libera a consulta anônima de horários. O isolamento de rotas não substitui as permissões do banco.
+
+   Atenção durante a migração. Se a equipe já usava o domínio principal, preserve a versão anterior até testar o subdomínio, atualizar os endereços de retorno e reinstalar o aplicativo no novo endereço. O modo local continua em 127.0.0.1.
 7. Verifique marca, ícones, login, MFA, turno, preço, reserva, autorização dos perfis, recuperação e consentimentos antes de abrir. O servidor registra categorias de erro no console sem coletar as mensagens ou nomes. O monitor não cobre o interior do painel isolado nem indisponibilidade total do servidor. Não há envio de alertas.
 8. Para atualizar a interface gere em nova pasta, preserve a anterior e substitua somente site após testes. Não reaplique banco.sql. Para voltar, restaure o site anterior e reinicie o processo.
 
 Para conferir o gerador no ambiente de desenvolvimento com Playwright e Chromium execute python3 fase5/nuvem/teste-instalar.py. Não há instalação automática de dependências.
+
+## Verificação independente
+
+Com PostgreSQL 17, GPG e OpenSSL locais, rode bash fase5/nuvem/teste-ciclo.sh. O ensaio cria uma instância temporária sem porta de rede e usa contas fictícias. As mensagens WV_CONTAS_AUSENTES e WV_FATOR_AUSENTE são rejeições esperadas antes de simular a recuperação de identidade. Execute node fase5/nuvem/teste-dominios.mjs para testar o isolamento das rotas. O arquivo demonstracao.py é destinado apenas a uma prévia privada com exemplos descartáveis, sem conexão com o Supabase.
